@@ -178,7 +178,12 @@ class ReversePlayer(
                     cancelled = { quit }
                 )
                 if (quit) return
-                result.file ?: return fail(result.fail ?: FinishReason.DECODE_FAILED)
+                result.file ?: return fail(
+                    when (result.fail) {
+                        ReverseCacheManager.DecodeFail.NO_AUDIO_TRACK -> FinishReason.NO_AUDIO_TRACK
+                        null, ReverseCacheManager.DecodeFail.DECODE_FAILED -> FinishReason.DECODE_FAILED
+                    }
+                )
             }
         val header = ReverseCacheManager.readHeader(file)
         if (header == null) return fail(FinishReason.DECODE_FAILED)

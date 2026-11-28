@@ -35,18 +35,16 @@ object ReverseCacheManager {
     /** PCM 文件头解析结果 */
     class PcmHeader(val sampleRate: Int, val channels: Int, val totalFrames: Long, val segStartMs: Long)
 
-    companion object {
-        private const val DIR_NAME = "reverse"
-        private const val MAGIC = "RVP2"
-        /** 文件头长度：魔数4 + 采样率4 + 声道4 + 总帧数8 + 段起始毫秒4 = 24 字节 */
-        const val HEADER_SIZE = 24
-        /** 缓存总上限（字节）：64MB ≈ 44.1kHz 立体声 16bit 约 6 分钟 PCM */
-        const val DEFAULT_MAX_BYTES = 64L * 1024L * 1024L
+    private const val DIR_NAME = "reverse"
+    private const val MAGIC = "RVP2"
+    /** 文件头长度：魔数4 + 采样率4 + 声道4 + 总帧数8 + 段起始毫秒4 = 24 字节 */
+    const val HEADER_SIZE = 24
+    /** 缓存总上限（字节）：64MB ≈ 44.1kHz 立体声 16bit 约 6 分钟 PCM */
+    const val DEFAULT_MAX_BYTES = 64L * 1024L * 1024L
 
-        /** 解码进度回调节流间隔（毫秒） */
-        private const val PROGRESS_INTERVAL_MS = 200L
-        private const val PREFETCH_THREAD_NAME = "ReversePrefetch"
-    }
+    /** 解码进度回调节流间隔（毫秒） */
+    private const val PROGRESS_INTERVAL_MS = 200L
+    private const val PREFETCH_THREAD_NAME = "ReversePrefetch"
 
     /** 解码互斥：预生成与用户触发共用，同曲只解一次 */
     private val decodeLock = Any()
