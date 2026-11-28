@@ -155,6 +155,12 @@
     <string name="settings_tint_reset_desc">回到 HyperOS 浅色（蓝 / 浅灰）</string>
     <string name="settings_tint_reset_done">已恢复默认配色</string>
 
+    <!-- MIMUX 自定义色（0.10.3）：对话框输入任意十六进制色值 -->
+    <string name="settings_tint_custom">自定义色</string>
+    <string name="settings_tint_custom_desc">输入十六进制色值（如 #6750A4）</string>
+    <string name="settings_tint_custom_hint">#RRGGBB 或 #AARRGGBB</string>
+    <string name="settings_tint_custom_invalid">色值无效，请输入 #RRGGBB 格式</string>
+
     <!-- 通用返回标签：WMD3 / MD3 / iPod 各域都可复用；
          原 ipod_back 曾被 WMD3 页面复用，为让 ipod_* 前缀严格属于 iPod 域
          而抽出的通用名（文本不变：‹ 返回） -->

@@ -1,20 +1,24 @@
 package com.fangcun.music.ui
 
 import android.content.Intent
+import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
+import android.text.InputType
 import android.text.TextUtils
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.widget.Button
+import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import com.fangcun.music.BuildConfig
@@ -292,8 +296,8 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         // —— MIMUX 调色（仅全局风格为 MIMUX 时展示，0.10.2）——
-        // 预设色板点选：强调色 11 点（首点默认 HyperOS 蓝）+ 页面底色 3 点
-        // （首点默认浅灰）+「恢复默认」；写入 player_prefs 后 recreate，
+        // 预设色板点选 +「自定义色」输入任意十六进制色值：强调色 11 点（首点默认 HyperOS 蓝）
+        // + 页面底色 3 点（首点默认浅灰）+「恢复默认」；写入 player_prefs 后 recreate，
         // ThemeManager.applyTheme 叠加 ThemeOverlay 即时全树生效
         if (ThemeManager.isMimux(this@SettingsActivity)) {
             label(getString(R.string.settings_tint_section))
@@ -303,12 +307,17 @@ class SettingsActivity : AppCompatActivity() {
                     ThemeManager.mimuxAccentPalette(this@SettingsActivity),
                     ThemeManager.getMimuxAccent(this@SettingsActivity)
                 ) { pickMimuxAccent(it) }
-                addView(dividerMd3())
+                row(getString(R.string.settings_tint_custom),
+                    getString(R.string.settings_tint_custom_desc),
+                    false, { showCustomColorDialog { pickMimuxAccent(it) } })
                 addSwatchSection(
                     getString(R.string.settings_tint_bg),
                     ThemeManager.mimuxBgPalette(this@SettingsActivity),
                     ThemeManager.getMimuxBg(this@SettingsActivity)
                 ) { pickMimuxBg(it) }
+                row(getString(R.string.settings_tint_custom),
+                    getString(R.string.settings_tint_custom_desc),
+                    false, { showCustomColorDialog { pickMimuxBg(it) } })
                 addView(dividerMd3())
                 row(getString(R.string.settings_tint_reset),
                     getString(R.string.settings_tint_reset_desc),
@@ -401,7 +410,7 @@ class SettingsActivity : AppCompatActivity() {
             )
         }
 
-        // MIMUX 调色（仅全局风格为 MIMUX 时展示，0.10.2）：预设色板点选，
+        // MIMUX 调色（仅全局风格为 MIMUX 时展示，0.10.2）：预设色板点选 + 自定义色输入，
         // 与 WMD3 皮肤同一套逻辑（见 addSwatchSection / pickMimuxAccent）
         if (ThemeManager.isMimux(this@SettingsActivity)) {
             addSectionLabel(getString(R.string.settings_tint_section))
@@ -411,12 +420,23 @@ class SettingsActivity : AppCompatActivity() {
                     ThemeManager.mimuxAccentPalette(this@SettingsActivity),
                     ThemeManager.getMimuxAccent(this@SettingsActivity)
                 ) { pickMimuxAccent(it) }
-                addView(dividerMd3())
+                addRow(
+                    title = getString(R.string.settings_tint_custom),
+                    value = getString(R.string.settings_tint_custom_desc),
+                    active = false,
+                    onClick = { showCustomColorDialog { pickMimuxAccent(it) } }
+                )
                 addSwatchSection(
                     getString(R.string.settings_tint_bg),
                     ThemeManager.mimuxBgPalette(this@SettingsActivity),
                     ThemeManager.getMimuxBg(this@SettingsActivity)
                 ) { pickMimuxBg(it) }
+                addRow(
+                    title = getString(R.string.settings_tint_custom),
+                    value = getString(R.string.settings_tint_custom_desc),
+                    active = false,
+                    onClick = { showCustomColorDialog { pickMimuxBg(it) } }
+                )
                 addView(dividerMd3())
                 addRow(
                     title = getString(R.string.settings_tint_reset),
@@ -599,6 +619,44 @@ class SettingsActivity : AppCompatActivity() {
     private fun pickMimuxBg(argb: Int) {
         ThemeManager.setMimuxBg(this, argb)
         recreate()
+    }
+
+    /**
+     * 自定义色对话框（0.10.3）：输入 #RGB / #RRGGBB / #AARRGGBB 任意十六进制色值，
+     * 合法则走 pickMimuxAccent / pickMimuxBg 的落盘 + recreate 链路，非法则提示。
+     */
+    private fun showCustomColorDialog(onPick: (Int) -> Unit) {
+        val input = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            hint = getString(R.string.settings_tint_custom_hint)
+            setSingleLine(true)
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        val wrap = FrameLayout(this).apply {
+            setPadding(dp(8), dp(4), dp(8), 0)
+            addView(input)
+        }
+        AlertDialog.Builder(this)
+            .setTitle(getString(R.string.settings_tint_custom))
+            .setView(wrap)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val color = parseHexColor(input.text.toString().trim())
+                if (color != null) {
+                    onPick(color)
+                } else {
+                    Toast.makeText(this, getString(R.string.settings_tint_custom_invalid),
+                        Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
+    }
+
+    /** 解析十六进制色值（须以 # 开头，拒绝 red 等颜色名单词）；非法返回 null */
+    private fun parseHexColor(text: String): Int? = try {
+        if (text.startsWith("#")) Color.parseColor(text) else null
+    } catch (_: IllegalArgumentException) {
+        null
     }
 
     /** 恢复默认 MIMUX 配色：强调色/底色偏好清零（0 = 出厂 HyperOS 浅色） */

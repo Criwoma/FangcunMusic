@@ -35,3 +35,7 @@ archive/
 .box-agent/
 .box-agent-scratch/
 flows/
+
+# 编排脚本输出的退出码/诊断小文件（杂物归 archive/，不入库）
+/build_exitcode.txt
+/build_diag_exit.txt
