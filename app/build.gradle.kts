@@ -2,14 +2,15 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
+    // AGP 9.0 起 Kotlin 支持已内置，不再需要（也不允许再应用）org.jetbrains.kotlin.android
+    id("org.jetbrains.kotlin.plugin.compose")
 }
 
 // 开源改造：正式签名（fangcun-release.jks）不再随仓库分发，明文口令已从本文件移除。
 // DW99 系统会清除 Debug 包，正式交付仍需 release 包——把本机保留的 keystore 通过
 // 下列任一方式提供给构建（两者都不入仓库）：
 //   ① 项目根目录新建 signing.properties（已被 .gitignore 排除）：
-//        fangcun.release.storeFile=<本机 keystore 绝对路径，如 D:\MimuMusic-keystore\fangcun-release.jks>
+//        fangcun.release.storeFile=<你的 keystore 绝对路径>
 //        fangcun.release.storePassword=<store 口令>
 //        fangcun.release.keyAlias=fangcun
 //        fangcun.release.keyPassword=<key 口令>
@@ -32,7 +33,11 @@ android {
 
     defaultConfig {
         applicationId = "com.fangcun.music"
-        minSdk = 21
+        // 0.10.3：minSdk 21 → 23。
+        // 原因：MIMUX 官方控件库（miuix-android 0.8.8）自身声明 minSdk 23，
+        // 低于 23 时 Manifest 合并会直接失败。目标设备 DW99 是 API 27，
+        // 提高下限不影响实际交付，反而让「声明支持」与「真实支持」一致。
+        minSdk = 23
         targetSdk = 33
         versionCode = 17
         versionName = "0.10.1-beta"
@@ -82,6 +87,14 @@ android {
     buildFeatures {
         // 生成 BuildConfig.VERSION_NAME，供设置页展示版本
         buildConfig = true
+        // 0.10.3：启用 Compose —— 用户解除「禁用 Compose」约束，UI 改用 MIMUX 官方控件
+        //（top.yukonga.miuix.kmp 为 Compose 实现，传统 View 无法直接套用其控件）
+        compose = true
+    }
+
+    composeOptions {
+        // Kotlin 2.x 起 Compose 编译器由 kotlin.plugin.compose 提供并自带版本对齐，
+        // 此处不再需要 kotlinCompilerExtensionVersion
     }
 
     lint {
@@ -96,9 +109,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
     }
+}
 
-    kotlinOptions {
-        jvmTarget = "1.8"
+// AGP 9.0 起 kotlinOptions 已被移除，Kotlin 编译参数改在顶层 kotlin {} 块配置
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_1_8)
     }
 }
 
@@ -117,4 +133,14 @@ dependencies {
     implementation("androidx.recyclerview:recyclerview:1.4.0")
     implementation("androidx.media:media:1.7.0") // MediaSessionCompat 支持通知栏/蓝牙媒体控制
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")
+
+    // 0.10.3：Compose + MIMUX 官方控件
+    // miuix-android 是 MIMU Pro 同源控件库（Compose 实现），提供 HyperOS 观感的
+    // 列表/卡片/开关/按钮/顶栏等，替代此前手工拼的「像 AOSP 一样简陋」的 View 组件。
+    implementation("androidx.compose.runtime:runtime-android:1.10.5")
+    implementation("androidx.compose.ui:ui-android:1.10.5")
+    implementation("androidx.compose.foundation:foundation-android:1.10.5")
+    implementation("androidx.compose.material3:material3-android:1.4.0")
+    implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("top.yukonga.miuix.kmp:miuix-android:0.8.8")
 }

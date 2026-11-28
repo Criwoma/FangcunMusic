@@ -354,32 +354,6 @@
                 </LinearLayout>
 
                 <LinearLayout
-                    android:id="@+id/option_style_wmd3"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:layout_marginTop="8dp"
-                    android:padding="12dp"
-                    android:background="?attr/skin_card">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="@string/style_native"
-                        android:textColor="?attr/skin_on_surface"
-                        android:textSize="15sp"
-                        android:fontFamily="sans-serif-medium" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="2dp"
-                        android:text="@string/style_native_desc"
-                        android:textColor="?attr/skin_on_surface_variant"
-                        android:textSize="12sp" />
-                </LinearLayout>
-
-                <LinearLayout
                     android:id="@+id/option_style_ipod"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

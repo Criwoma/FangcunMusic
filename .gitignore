@@ -23,6 +23,9 @@ captures/
 
 # 本地归档（历史杂物原样保留在本机，不入开源仓库）
 archive/
+原型/
+build_diag.log
+build_verify.log
 
 # 内部交接文档（含本机路径与签名口令位置，仅本地保留）
 必读.md
@@ -39,3 +42,4 @@ flows/
 # 编排脚本输出的退出码/诊断小文件（杂物归 archive/，不入库）
 /build_exitcode.txt
 /build_diag_exit.txt
+原型/

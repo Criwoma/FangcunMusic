@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- iPod 风格播放页（Now Playing 精简版，适配 DW99 方屏 368×448，浅色主题）：
-     顶部小标题栏歌名 → 中部艺术家/双端时间/细线性只读进度条 → 底部经典点击转盘（环带扫动=快进/快退）。
-     全部颜色取自 colors_ipod.xml 的 iPod 浅色色板（白底黑字蓝高亮，经典 iPod 观感）。
-     高度预算（448dp 屏 - 安全边距 12dp×2 = 424dp，宽度 368-24=344dp）：
-     歌名 26dp(24+2) + 艺术家 20dp(18+2) + 时间行 20dp(16+4) + 进度条 16dp(12+4)
-     + 转盘 weight 342dp = 424dp，恰好装满、无溢出；转盘直径 = min(344, 342) = 342dp -->
+<!-- iPod 风格播放页（0.10.3 重写）：
+     顶部封面 + 歌名/艺术家（点歌名进歌词，与原版 iPod 点击标题看歌词的习惯一致）
+     → 双端时间 + 细线性进度条 → 底部经典点击转盘（环带扫动 = 快进/快退）。
+     颜色全部取自 colors_ipod.xml（白底黑字蓝高亮）；歌词层为覆盖式浅色面板。
+     高度预算（448 - 安全边距 12×2 = 424，宽 368-24 = 344）：
+     封面 96dp + 歌名 22dp + 艺术家 16dp + 时间行 16dp + 进度条 12dp
+     = 162dp，转盘取剩余 262dp，直径 = min(344, 262) = 262dp，触控仍充裕。 -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -20,65 +21,108 @@
         android:paddingTop="@dimen/screen_safe_top"
         android:paddingBottom="@dimen/screen_safe_bottom">
 
-        <!-- 顶部小标题栏：歌名（环带扫动快进/快退时短暂显示 ‹‹ 快退 / ›› 快进），单行省略 -->
+        <!-- 返回键（0.10.3 新增）：iPod 播放页此前没有返回入口，
+             只能靠系统返回手势；方屏手表上单手返回不便，这里给一个明确按钮。 -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/btn_ipod_back"
+                android:layout_width="32dp"
+                android:layout_height="32dp"
+                android:background="@color/ipod_titlebar"
+                android:contentDescription="@string/back_label"
+                android:padding="7dp"
+                android:src="@drawable/ic_prev" />
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="@string/now_playing"
+                android:textColor="@color/ipod_text_secondary"
+                android:textSize="12sp" />
+
+            <!-- 与返回钮等宽占位，保证标题光学居中 -->
+            <View
+                android:layout_width="32dp"
+                android:layout_height="32dp" />
+        </LinearLayout>
+
+        <!-- 封面：经典 iPod 是方形封面，这里用圆角方形与整体观感一致 -->
+        <ImageView
+            android:id="@+id/img_ipod_cover"
+            android:layout_width="88dp"
+            android:layout_height="88dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="4dp"
+            android:background="@drawable/bg_art_thumb"
+            android:clipToOutline="true"
+            android:contentDescription="@string/now_playing"
+            android:padding="22dp"
+            android:scaleType="centerCrop"
+            android:src="@drawable/ic_music_note" />
+
+        <!-- 歌名：点击打开歌词（0.10.3：点击歌名进歌词） -->
         <TextView
             android:id="@+id/text_ipod_title"
             android:layout_width="match_parent"
-            android:layout_height="24dp"
-            android:layout_marginTop="2dp"
-            android:text="@string/unknown_title"
-            android:textColor="@color/ipod_text_primary"
-            android:textSize="16sp"
+            android:layout_height="22dp"
+            android:layout_marginTop="6dp"
+            android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:singleLine="true"
-            android:ellipsize="end" />
+            android:text="@string/unknown_title"
+            android:textColor="@color/ipod_text_primary"
+            android:textSize="15sp" />
 
-        <!-- 中部曲目信息：艺术家 -->
         <TextView
             android:id="@+id/text_ipod_artist"
             android:layout_width="match_parent"
-            android:layout_height="18dp"
-            android:layout_marginTop="2dp"
-            android:text="@string/unknown_artist"
-            android:textColor="@color/ipod_text_secondary"
-            android:textSize="12sp"
+            android:layout_height="16dp"
+            android:ellipsize="end"
             android:gravity="center"
             android:singleLine="true"
-            android:ellipsize="end" />
+            android:text="@string/unknown_artist"
+            android:textColor="@color/ipod_text_secondary"
+            android:textSize="12sp" />
 
-        <!-- 双端时间：左当前（深）/ 右总长（浅） -->
+        <!-- 双端时间 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="16dp"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="2dp"
             android:orientation="horizontal">
 
             <TextView
                 android:id="@+id/text_ipod_time_elapsed"
                 android:layout_width="0dp"
-                android:layout_weight="1"
                 android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center_vertical"
                 android:text="00:00"
                 android:textColor="@color/ipod_text_primary"
-                android:textSize="11sp"
-                android:gravity="center_vertical" />
+                android:textSize="11sp" />
 
             <TextView
                 android:id="@+id/text_ipod_time_total"
                 android:layout_width="wrap_content"
                 android:layout_height="match_parent"
+                android:gravity="center_vertical"
                 android:text="00:00"
                 android:textColor="@color/ipod_text_secondary"
-                android:textSize="11sp"
-                android:gravity="center_vertical" />
+                android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- 细线性只读进度条（浅灰轨 + 深灰进度，仅展示，不提供 seek 语义） -->
+        <!-- 细线性只读进度条（浅灰轨 + 深灰进度） -->
         <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="12dp"
-            android:layout_marginTop="4dp"
             android:paddingTop="4dp"
             android:paddingBottom="4dp">
 
@@ -93,12 +137,72 @@
                 android:progressTint="@color/ipod_progress" />
         </FrameLayout>
 
-        <!-- 底部：经典点击转盘（外环四分区 + 中心播放/暂停键 + 环带扫动快进/快退，音量拖动仅主菜单页用） -->
+        <!-- 底部：经典点击转盘 -->
         <com.fangcun.music.ui.ClickWheelView
             android:id="@+id/click_wheel"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:contentDescription="@string/ipod_wheel_desc" />
+    </LinearLayout>
+
+    <!-- 歌词覆盖层（0.10.3）：默认隐藏，点歌名或左滑呼出；右上角关闭钮/右滑收起 -->
+    <LinearLayout
+        android:id="@+id/ipod_lyrics_panel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/ipod_background"
+        android:orientation="vertical"
+        android:paddingLeft="@dimen/screen_safe_left"
+        android:paddingRight="@dimen/screen_safe_right"
+        android:paddingTop="@dimen/screen_safe_top"
+        android:paddingBottom="@dimen/screen_safe_bottom"
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:singleLine="true"
+                android:text="@string/lyrics_title"
+                android:textColor="@color/ipod_text_primary"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/btn_ipod_lyrics_close"
+                android:layout_width="wrap_content"
+                android:layout_height="32dp"
+                android:gravity="center"
+                android:paddingLeft="10dp"
+                android:paddingRight="10dp"
+                android:text="@string/lyrics_close"
+                android:textColor="@color/ipod_highlight"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <ScrollView
+            android:id="@+id/ipod_lyrics_scroll"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:id="@+id/ipod_lyric_lines"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingTop="8dp"
+                android:paddingBottom="24dp" />
+        </ScrollView>
     </LinearLayout>
 </FrameLayout>

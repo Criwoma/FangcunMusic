@@ -147,9 +147,6 @@ class GuideActivity : AppCompatActivity() {
         findViewById<LinearLayout>(R.id.option_style_arc).setOnClickListener {
             selectedStyle = STYLE_ARC; highlightStyle()
         }
-        findViewById<LinearLayout>(R.id.option_style_wmd3).setOnClickListener {
-            selectedStyle = STYLE_WMD3; highlightStyle()
-        }
         findViewById<LinearLayout>(R.id.option_style_ipod).setOnClickListener {
             selectedStyle = STYLE_IPOD; highlightStyle()
         }
@@ -158,7 +155,6 @@ class GuideActivity : AppCompatActivity() {
 
     private fun highlightStyle() {
         setCardActive(findViewById(R.id.option_style_arc), selectedStyle == STYLE_ARC)
-        setCardActive(findViewById(R.id.option_style_wmd3), selectedStyle == STYLE_WMD3)
         setCardActive(findViewById(R.id.option_style_ipod), selectedStyle == STYLE_IPOD)
     }
 

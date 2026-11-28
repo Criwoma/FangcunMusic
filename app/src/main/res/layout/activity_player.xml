@@ -8,6 +8,25 @@
     android:layout_height="match_parent"
     android:background="?attr/skin_background">
 
+    <!-- 模糊封面背景（0.10.3）：铺满整屏，由 BlurBackdropLoader 用封面程序化模糊生成。
+         放在最底层，上面再盖一层半透明遮罩保证文字可读；无封面时保持隐藏。 -->
+    <ImageView
+        android:id="@+id/img_blur_backdrop"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:scaleType="centerCrop"
+        android:visibility="gone" />
+
+    <!-- 可读性遮罩：白色半透明（MIMUX/浅色）压暗背景，让前景文字与进度环保持清晰。
+         不透明度写死在布局里而非主题 attr：这是纯功能性遮罩，不随皮肤变。 -->
+    <View
+        android:id="@+id/view_backdrop_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="#B3FFFFFF"
+        android:visibility="gone" />
+
     <!-- 播放器主体（手势观察层：向右滑收起歌词） -->
     <com.fangcun.music.ui.SwipeObserverLayout
         android:id="@+id/player_root"
@@ -21,14 +40,17 @@
         android:paddingTop="@dimen/screen_safe_top"
         android:paddingBottom="@dimen/screen_safe_bottom">
 
-        <!-- 弧形风格区：占满剩余空间 -->
+        <!-- 弧形风格区：占满剩余空间。
+             0.10.3：整体上移 —— 原来 center_vertical 让内容居中，方屏上看起来偏下、
+             底部留白过多。改为顶部对齐 + 负上边距，把歌名/时间/控制区整体提上来。 -->
         <LinearLayout
             android:id="@+id/arc_content"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
             android:orientation="vertical"
-            android:gravity="center_horizontal|center_vertical">
+            android:gravity="center_horizontal"
+            android:layout_marginTop="-10dp">
 
             <!-- 歌名：MD3 headline-small -->
             <TextView
@@ -97,20 +119,23 @@
 
             <!-- 播放/暂停 + 紧贴其周围的弧形进度环（seek 载体） -->
             <FrameLayout
-                android:layout_width="120dp"
-                android:layout_height="120dp"
+                android:layout_width="132dp"
+                android:layout_height="132dp"
                 android:layout_gravity="center"
                 android:clipChildren="false"
                 android:clipToPadding="false">
 
-                <!-- 弧形进度环：贴着播放键一圈，拖动 seek -->
-                <com.fangcun.music.ui.CircularCoverView
-                    android:id="@+id/cover_view"
+                <!-- WMD3 波浪进度环（0.10.3）：原为 CircularCoverView 封面环，
+                     按用户要求改为官方 WavyCircularProgressIndicator 形态 —— 已播段是
+                     主色波浪线、未播段是平直轨道，进度端点随播放位置顺时针推进。
+                     尺寸 120→132dp：波浪线比纯圆环需要更多呼吸空间，避免与 FAB 粘连。 -->
+                <com.fangcun.music.ui.WavyCircularProgressView
+                    android:id="@+id/wavy_progress"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:layout_gravity="center" />
 
-                <!-- 播放/暂停 FAB：居中，被进度环围着（72dp，留出与进度环的间隙） -->
+                <!-- 播放/暂停 FAB：居中，被波浪环围着 -->
                 <ImageButton
                     android:id="@+id/btn_play_pause"
                     android:layout_width="72dp"
@@ -229,8 +254,8 @@
                 android:layout_marginStart="3dp"
                 android:background="?attr/skin_pill_tonal"
                 android:padding="11dp"
-                android:src="@drawable/ic_library"
-                android:contentDescription="@string/library_title" />
+                android:src="@drawable/ic_prev"
+                android:contentDescription="@string/back_label" />
         </LinearLayout>
     </com.fangcun.music.ui.SwipeObserverLayout>
 

@@ -7,7 +7,6 @@ import android.content.IntentFilter
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.SystemClock
-import android.view.LayoutInflater
 import android.view.View
 import android.widget.Button
 import android.widget.ImageButton
@@ -24,21 +23,23 @@ import com.fangcun.music.R
 import com.fangcun.music.data.LyricLine
 import com.fangcun.music.data.LyricsData
 import com.fangcun.music.data.LyricsLoader
-import com.fangcun.music.data.MusicBrainzClient
 import com.fangcun.music.model.Song
 import com.fangcun.music.player.MusicService
 import com.fangcun.music.player.PlayMode
+import com.fangcun.music.player.PlaybackPrefs
 import com.fangcun.music.player.PlaylistManager
-import java.io.File
 import java.util.Locale
 
 /**
  * 播放界面（Wear MD3 · 弧形版）：
  * - 圆形弧形进度环（ArcProgressIndicator 形态）+ 中心大字当前时间，沿环拖动即可 seek；
- * - 点击弧环中心时间呼出/收起全屏歌词（带时间戳歌词逐行主色高亮 + 本地插值同步），
+ * - 点击歌名呼出/收起全屏歌词（带时间戳歌词逐行主色高亮 + 本地插值同步），
  *   向右滑亦可收起；歌词来源：同名 .lrc → LRCLIB 开源歌词库在线查询；
- * - 歌曲详情（开源曲库专辑/艺人信息与封面）收纳在右下角“更多”菜单；
- * - 「完全遵循 WMD3」与「iPod 转盘」均为独立页面，入口同样在“更多”菜单。
+ * - 右下角“更多”菜单（MIMUX 观感）：歌曲详情 / iPod 播放器 / 打开设置；
+ * - 「iPod 转盘」为独立页面，入口在“更多”菜单与设置页。
+ *
+ * 0.10.3：原「完全遵循 WMD3」独立播放页已下线（Wmd3PlayerActivity 停用），
+ *         其入口从“更多”菜单移除；历史偏好值 1 在读取时迁移为弧形版。
  */
 class PlayerActivity : AppCompatActivity() {
 
@@ -66,6 +67,13 @@ class PlayerActivity : AppCompatActivity() {
 
     // —— 公共视图 ——
     private lateinit var playerRoot: SwipeObserverLayout
+
+    /** 模糊封面背景与其遮罩（0.10.3：WMD3 风格的封面氛围背景） */
+    private lateinit var imgBlurBackdrop: android.widget.ImageView
+    private lateinit var viewBackdropScrim: View
+
+    /** 当前背景对应的歌曲路径，避免同一首歌反复触发计算 */
+    private var backdropKey: String? = null
     private lateinit var btnPlayPause: ImageButton
     private lateinit var btnPrevious: ImageButton
     private lateinit var btnNext: ImageButton
@@ -83,7 +91,7 @@ class PlayerActivity : AppCompatActivity() {
 
     // —— 弧形版视图 ——
     private lateinit var arcContent: LinearLayout
-    private lateinit var coverView: CircularCoverView
+    private lateinit var coverView: WavyCircularProgressView
     private lateinit var textNowTitle: TextView
     private lateinit var textNowArtist: TextView
     private lateinit var textCenterTime: TextView
@@ -122,10 +130,6 @@ class PlayerActivity : AppCompatActivity() {
     private val lyricViews = ArrayList<TextView>()
     private val lyricTimes = ArrayList<Long>()
 
-    /** 当前打开的歌曲详情对话框与对应歌曲（开源曲库异步回填用） */
-    private var detailsDialog: AlertDialog? = null
-    private var detailsKey: String? = null
-
     /** 接收播放服务广播，刷新界面 */
     private val stateReceiver = object : BroadcastReceiver() {
         // minSdk 21 需用旧版 getSerializableExtra；类型安全重载为 API 33+，故抑制该弃用警告
@@ -151,8 +155,10 @@ class PlayerActivity : AppCompatActivity() {
         resolveSkinColors()
 
         playerRoot = findViewById(R.id.player_root)
+        imgBlurBackdrop = findViewById(R.id.img_blur_backdrop)
+        viewBackdropScrim = findViewById(R.id.view_backdrop_scrim)
         arcContent = findViewById(R.id.arc_content)
-        coverView = findViewById(R.id.cover_view)
+        coverView = findViewById(R.id.wavy_progress)
         textNowTitle = findViewById(R.id.text_now_title)
         textNowArtist = findViewById(R.id.text_now_artist)
         textCenterTime = findViewById(R.id.text_center_time)
@@ -192,8 +198,12 @@ class PlayerActivity : AppCompatActivity() {
         // 点击弧形进度环中心时间：呼出/收起全屏歌词
         coverView.setOnClickListener { toggleLyrics() }
 
+        // 点击歌名同样呼出/收起歌词（0.10.3 用户要求：点歌名进歌词，直觉比点时间更直接）
+        textNowTitle.setOnClickListener { toggleLyrics() }
+        textNowArtist.setOnClickListener { toggleLyrics() }
+
         // 弧形进度环：拖动实时预览时间，松手跳转（等价原 SeekBar 行为）
-        coverView.onSeekListener = object : CircularCoverView.OnSeekListener {
+        coverView.onSeekListener = object : WavyCircularProgressView.OnSeekListener {
             override fun onSeekStart() {
                 isSeeking = true
             }
@@ -245,9 +255,6 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        // 详情对话框若在展示，随页销毁关闭，避免窗口泄漏
-        detailsDialog?.dismiss()
-        detailsDialog = null
         super.onDestroy()
     }
 
@@ -264,80 +271,48 @@ class PlayerActivity : AppCompatActivity() {
             .start()
     }
 
-    /** “更多”菜单：歌曲详情 / iPod 播放器 / 打开设置 / 完全遵循 WMD3 */
+    /**
+     * “更多”菜单：歌曲详情 / iPod 播放器 / 打开设置。
+     *
+     * 0.10.3：
+     * - 移除「完全遵循 WMD3」入口（该播放页已下线）；
+     * - 菜单改用 MIMUX 观感（`ThemeOverlay.WatchMusic.Mimux.Popup`）：无论当前是 MD3 还是
+     *   MIMUX 全局风格，右下角弹出菜单都呈现 HyperOS 浅色玻璃观感，与其他窗口统一。
+     *   PopupMenu 是独立 Window，不继承 Activity 主题，必须显式套 overlay，
+     *   否则会回落到 AppCompat 默认深色菜单。
+     */
     private fun showOverflowMenu(anchor: View) {
-        val popup = PopupMenu(this, anchor)
+        // 用带 MIMUX overlay 的 context 构造，使菜单窗口整体走 HyperOS 浅色样式
+        val themed = android.view.ContextThemeWrapper(this, R.style.ThemeOverlay_WatchMusic_Mimux_Popup)
+        val popup = PopupMenu(themed, anchor)
         popup.menu.add(0, 1, 0, getString(R.string.menu_song_details))
         popup.menu.add(0, 2, 0, getString(R.string.menu_ipod))
         popup.menu.add(0, 3, 0, getString(R.string.menu_open_settings))
-        popup.menu.add(0, 4, 0, getString(R.string.menu_wmd3))
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 1 -> showSongDetails()
                 2 -> startActivity(Intent(this, IpodPlayerActivity::class.java))
                 3 -> startActivity(Intent(this, SettingsActivity::class.java))
-                4 -> startActivity(Intent(this, Wmd3PlayerActivity::class.java))
             }
             true
         }
         popup.show()
     }
 
-    /** 歌曲详情对话框：封面图（开源封面库）+ 专辑/年份/艺人信息 + 本地文件信息 */
+    /**
+     * 歌曲详情：打开独立详情页（0.10.3 整页重做，原为 AlertDialog）。
+     * 对话框在 368×448 方屏上信息被截断，且窗口背景与 MIMUX 观感割裂；
+     * 现在交给 SongDetailsActivity（整页 MIMUX、信息卡片化、可滚动）。
+     */
     private fun showSongDetails() {
         val song = PlaylistManager.current
         if (song == null) {
             Toast.makeText(this, R.string.no_songs, Toast.LENGTH_SHORT).show()
             return
         }
-        val view = LayoutInflater.from(this).inflate(R.layout.dialog_song_details, null)
-        val imgCover = view.findViewById<ImageView>(R.id.img_dialog_cover)
-        val tvAlbum = view.findViewById<TextView>(R.id.dialog_album)
-        val tvYear = view.findViewById<TextView>(R.id.dialog_year)
-        val tvArtist = view.findViewById<TextView>(R.id.dialog_artist)
-        val tvArtistInfo = view.findViewById<TextView>(R.id.dialog_artist_info)
-        val tvDuration = view.findViewById<TextView>(R.id.dialog_duration)
-        val tvSize = view.findViewById<TextView>(R.id.dialog_size)
-        val tvFile = view.findViewById<TextView>(R.id.dialog_file)
-        val file = File(song.data)
-        // 本地已知信息先填；开源曲库（MusicBrainz + Cover Art Archive）数据异步补全
-        tvAlbum.text = song.album.ifBlank { getString(R.string.details_querying) }
-        tvArtist.text = song.artist.ifBlank { getString(R.string.unknown_artist) }
-        tvYear.text = getString(R.string.details_querying)
-        tvArtistInfo.text = getString(R.string.details_querying)
-        tvDuration.text = formatTime(song.duration.toInt())
-        tvSize.text = formatSize(file.length())
-        tvFile.text = file.name
-        detailsKey = song.data
-        detailsDialog = AlertDialog.Builder(this)
-            .setTitle(song.title.ifEmpty { getString(R.string.unknown_title) })
-            .setView(view)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
-        // 开源曲库扩展信息（后台线程 + 内存缓存）
-        MusicBrainzClient.load(song) { info ->
-            // 竞态/生命周期校验：歌曲切换或对话框已关则丢弃
-            if (detailsKey != song.data || detailsDialog?.isShowing != true) return@load
-            if (info == null) {
-                tvAlbum.text = song.album.ifBlank { getString(R.string.details_not_found) }
-                tvYear.text = getString(R.string.details_not_found)
-                tvArtistInfo.text = getString(R.string.details_not_found)
-                return@load
-            }
-            info.album?.let { tvAlbum.text = it }
-            tvYear.text = info.year ?: getString(R.string.details_not_found)
-            info.artist?.let { tvArtist.text = it }
-            tvArtistInfo.text = info.artistInfo ?: getString(R.string.details_not_found)
-            info.coverUrl?.let { url ->
-                MusicBrainzClient.loadCover(url) { bitmap ->
-                    if (detailsKey == song.data && detailsDialog?.isShowing == true && bitmap != null) {
-                        imgCover.setImageBitmap(bitmap)
-                        imgCover.setPadding(0, 0, 0, 0)
-                        imgCover.clipToOutline = true
-                    }
-                }
-            }
-        }
+        startActivity(Intent(this, SongDetailsActivity::class.java).apply {
+            putExtra(SongDetailsActivity.EXTRA_SONG_PATH, song.data)
+        })
     }
 
     /** 根据状态刷新界面 */
@@ -389,6 +364,8 @@ class PlayerActivity : AppCompatActivity() {
         btnMode.contentDescription = getString(mode.labelRes())
         // 歌词
         renderLyrics(song)
+        // 模糊封面背景（仅 WMD3 域；iPod 页有自己的浅色观感，不参与）
+        renderBlurBackdrop(song)
         if (lyricsPanel.visibility == View.VISIBLE) {
             updateLyricHighlight(display + LYRIC_LEAD_MS.toInt())
         }
@@ -409,6 +386,43 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     /** 呼出/收起全屏歌词 */
+    /**
+     * 模糊封面背景（0.10.3）。
+     *
+     * 用户要求：WMD3 风格播放页用歌曲封面**程序化模糊**后当背景（不是封面自带的模糊效果）。
+     * 实现见 [BlurBackdropLoader] + [StackBlur]（纯 CPU，因为 API 27 上 RenderEffect/
+     * RenderScript 都不可用）。这里只负责：切歌时触发一次加载、加淡入动画、无封面时回落到纯色。
+     */
+    private fun renderBlurBackdrop(song: Song) {
+        // 开关关闭时直接隐藏，且不触发任何解码/模糊计算
+        if (!PlaybackPrefs.isBackdropEnabled(this)) {
+            backdropKey = null
+            imgBlurBackdrop.visibility = View.GONE
+            viewBackdropScrim.visibility = View.GONE
+            return
+        }
+        val radius = PlaybackPrefs.backdropRadius(this)
+        // key 里带上半径：用户改了模糊程度再回来，必须重算而不是沿用旧图
+        val key = "${song.data}#$radius"
+        if (backdropKey == key) return
+        backdropKey = key
+        BlurBackdropLoader.load(song, radius) { bitmap ->
+            // 竞态校验：加载期间可能已经切歌或改了程度
+            if (backdropKey != key) return@load
+            if (bitmap == null) {
+                // 无内嵌封面：隐藏背景与遮罩，露出主题色底（不留黑块）
+                imgBlurBackdrop.visibility = View.GONE
+                viewBackdropScrim.visibility = View.GONE
+            } else {
+                imgBlurBackdrop.setImageBitmap(bitmap)
+                imgBlurBackdrop.visibility = View.VISIBLE
+                viewBackdropScrim.visibility = View.VISIBLE
+                imgBlurBackdrop.alpha = 0f
+                imgBlurBackdrop.animate().alpha(1f).setDuration(280).start()
+            }
+        }
+    }
+
     private fun toggleLyrics() {
         val show = lyricsPanel.visibility != View.VISIBLE
         lyricsPanel.visibility = if (show) View.VISIBLE else View.GONE

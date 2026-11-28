@@ -1,32 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- API 23+ 才支持 windowLightStatusBar：浅色界面用深色状态栏图标。
-     ★ 关键：这里必须保留与主 styles.xml 相同的 parent 链（SkinBase 提供 skin_* 属性），
-       只追加状态栏属性。若在此改 parent，会覆盖掉 SkinBase 继承，导致 ?attr/skin_* 解析
-       不到而在 Android 8.1 上 inflate 崩溃（已踩坑）。 -->
+
+     ★ 0.10.3 修复（真机 MIMUX 退化成 MD3 的根因）：
+       资源变体（values-v23）对该 style 是「整体覆盖主定义、无属性级合并」——
+       本文件声明的同名 style 会完全取代 values/styles.xml 里的同名 style，
+       未在此声明的 item 不会从主定义继承，只会沿 parent 链向上找。
+
+       此前本文件里 Theme.WatchMusic.Mimux 只声明了 5 项
+       （windowBackground / windowLightStatusBar / colorPrimaryDark /
+        skin_primary_variant / skin_seek_thumb_halo），
+       而主定义有 18 项 —— 于是 API 23+ 上另外 14 个 skin_*
+       （skin_background/surface/primary/card/fab/pill_*/seek_* 等）
+       全部沿 parent 回落到 SkinBase，也就是 MD3 青绿配色。
+       DW99 是 API 27，等于真机上 MIMUX 皮肤整体退化成 MD3。
+
+     ★ 现行结构：所有风格属性只在 values/styles.xml 的 .Base 里声明一次，
+       本文件与主定义的同名 style 都只做「parent 指向 .Base + 版本专属 item」，
+       这样两种资源变体语义（整体覆盖 / 属性合并）下结果都一致，也不会再漂移。
+       新增 skin_* 时只需改 .Base 一处，不必再两处同步。 -->
 <resources>
     <!-- MD3 主主题：深色界面用浅色状态栏图标（false） -->
-    <style name="Theme.WatchMusic" parent="Theme.WatchMusic.SkinBase">
+    <style name="Theme.WatchMusic" parent="Theme.WatchMusic.Base">
         <item name="android:windowLightStatusBar">false</item>
-        <!-- 与主 styles.xml 的 Theme.WatchMusic 保持一致：窗口底色 + 状态栏色 -->
-        <item name="android:windowBackground">@color/md3_surface</item>
-        <item name="colorPrimaryDark">@color/md3_surface</item>
     </style>
+
     <!-- MIMUX：HyperOS 浅色，状态栏用深色图标 -->
-    <style name="Theme.WatchMusic.Mimux" parent="Theme.WatchMusic.SkinBase">
+    <style name="Theme.WatchMusic.Mimux" parent="Theme.WatchMusic.Mimux.Base">
         <item name="android:windowLightStatusBar">true</item>
-        <!-- 与主 styles.xml 的 MIMUX 块保持一致：窗口底色 + 状态栏色
-             （API 23+ 变体整体覆盖主定义、无属性级合并，缺 windowBackground 会
-             回落到 AppCompat 深色底，浅色页面出现深色底/启动闪屏） -->
-        <item name="android:windowBackground">@color/mimux_background</item>
-        <item name="colorPrimaryDark">@color/mimux_background</item>
-        <!-- 0.10.2：与主 styles.xml 的 Mimux 同步声明 drawable 参数化所需派生色
-             （若变体间是整体覆盖，缺这两条会导致 ?attr 解析不到；加上后
-             「整体覆盖」与「属性合并」两种语义下均能解析到 MIMUX 基础值） -->
-        <item name="skin_primary_variant">@color/mimux_primary_variant</item>
-        <item name="skin_seek_thumb_halo">@color/mimux_thumb_halo</item>
     </style>
+
     <!-- iPod：浅色，状态栏用深色图标 -->
-    <style name="Theme.IpodLight" parent="Theme.AppCompat.Light.NoActionBar">
+    <style name="Theme.IpodLight" parent="Theme.IpodLight.Base">
         <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

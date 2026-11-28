@@ -94,6 +94,8 @@
     <string name="visual_no_permission">未授权麦克风，频谱已降级为静态刻度环（黑胶旋转不受影响）</string>
     <string name="action_lyrics">歌词</string>
     <string name="lyrics_none">未找到歌词\n可将同名 .lrc 放在歌曲同目录，或在联网时自动查询 LRCLIB</string>
+    <string name="lyrics_title">歌词</string>
+    <string name="lyrics_close">关闭</string>
     <string name="lyrics_info_album">专辑</string>
     <string name="lyrics_info_duration">时长</string>
     <string name="lyrics_info_size">大小</string>
@@ -195,4 +197,54 @@
     <string name="reverse_fail_decode">倒放准备失败：无法解码该曲目</string>
     <string name="reverse_fail_no_track">倒放失败：文件中没有音轨</string>
     <string name="reverse_fail_track">倒放失败：音频输出创建失败</string>
+
+    <!-- 通知栏控制（0.10.3）：模式/倒放/睡眠定时的按钮文案 -->
+    <string name="reverse_on">退出倒放</string>
+    <string name="reverse_off">倒放</string>
+    <string name="sleep_timer_quick">定时 15 分</string>
+    <string name="sleep_timer_cancel">取消定时</string>
+
+    <!-- 睡眠定时器（0.10.3）：到点自动暂停，手表睡前听歌场景 -->
+    <string name="sleep_timer_section">睡眠定时</string>
+    <string name="sleep_timer_entry">睡眠定时</string>
+    <string name="sleep_timer_off_label">关闭</string>
+    <string name="sleep_timer_set">%1$d 分钟后暂停播放</string>
+    <string name="sleep_timer_off">已关闭睡眠定时</string>
+    <string name="sleep_timer_remaining">剩余 %1$d 分钟</string>
+    <string name="sleep_timer_less_than_min">不足 1 分钟</string>
+    <string name="sleep_timer_paused">睡眠定时到点，已暂停播放</string>
+    <string name="sleep_timer_dialog_title">睡眠定时（到点自动暂停）</string>
+
+    <!-- 断点续播（0.10.3）：启动时恢复上次曲目与进度 -->
+    <string name="resume_last_enabled">启动时恢复上次播放</string>
+    <string name="resume_last_enabled_desc">打开应用自动定位到上次曲目与进度（不自动开始）</string>
+    <string name="resume_last_done">已恢复上次播放位置</string>
+
+    <!-- 丢失文件处理（0.10.3）：扫描时跳过不存在或无权限的条目 -->
+    <string name="scan_skipped_missing">已跳过 %1$d 首无法访问的文件</string>
+    <string name="playback_file_missing">文件不可访问，已跳过</string>
+
+    <!-- 模糊封面背景（0.10.3）：WMD3 播放页用封面程序化模糊当背景，程度可调 -->
+    <string name="backdrop_section">封面背景</string>
+    <string name="backdrop_enabled">模糊封面背景</string>
+    <string name="backdrop_enabled_desc">用当前歌曲封面模糊后作为播放页背景</string>
+    <string name="backdrop_level">模糊程度</string>
+    <string name="backdrop_level_fmt">%1$s（半径 %2$d）</string>
+    <string name="backdrop_light">轻</string>
+    <string name="backdrop_normal">标准</string>
+    <string name="backdrop_heavy">重</string>
+
+    <!-- 收藏与右滑操作（0.10.3） -->
+    <string name="favorite_add">收藏</string>
+    <string name="favorite_remove">取消收藏</string>
+    <string name="favorite_marked">已收藏</string>
+    <string name="favorite_added_toast">已收藏「%1$s」</string>
+    <string name="favorite_removed_toast">已取消收藏「%1$s」</string>
+    <string name="favorite_only_entry">只看收藏</string>
+    <string name="favorite_empty">还没有收藏的歌曲</string>
+
+    <!-- 歌曲详情页（0.10.3 整页重做） -->
+    <string name="details_album_info_title">曲库信息</string>
+    <string name="details_file_info_title">文件信息</string>
+    <string name="details_source_hint">专辑 / 年份 / 艺人信息来自 MusicBrainz，封面来自 Cover Art Archive</string>
 </resources>

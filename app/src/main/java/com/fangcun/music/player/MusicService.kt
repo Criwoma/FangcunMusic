@@ -23,7 +23,6 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.fangcun.music.R
 import com.fangcun.music.model.Song
-import com.fangcun.music.ui.PlayerActivity
 
 /**
  * 播放状态快照：Activity 进入播放页时可立即读取渲染，无需等待下一次广播。
@@ -35,7 +34,8 @@ data class PlaybackSnapshot(
     val duration: Int,
     val mode: PlayMode,
     val speed: Float,     // 当前倍速；负值表示倒放中
-    val sessionId: Int    // 播放器音频会话 ID（真实频谱可视化用）
+    val sessionId: Int,   // 播放器音频会话 ID（真实频谱可视化用）
+    val sleepMinutes: Int = 0  // 睡眠定时剩余档位（0 = 未启用；0.10.3）
 )
 
 /**
@@ -65,6 +65,14 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
 
         // 状态广播 action 与附加字段
         const val BROADCAST_STATE = "com.fangcun.music.STATE"
+
+        /**
+         * 全局停止广播（0.10.3 新增）：在「开始播放另一首」之前先行发出，
+         * 让界面/通知/任何监听者立即进入停止态。
+         * 之所以单独一条广播而不是复用 BROADCAST_STATE：状态广播必须携带 Song，
+         * 而停止时还没有新曲目，无法构造合法状态；用独立动作语义更清晰。
+         */
+        const val BROADCAST_GLOBAL_STOP = "com.fangcun.music.GLOBAL_STOP"
         const val EXTRA_SONG = "extra_song"
         const val EXTRA_PLAYING = "extra_playing"
         const val EXTRA_POSITION = "extra_position"
@@ -84,6 +92,10 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         private const val KEY_SPEED = "playback_speed"
         /** 弱硬件保底：仅倒放最近 N 分钟（0 = 关，默认关；只解码当前位置之前 N 分钟段） */
         private const val KEY_REVERSE_RECENT_MIN = "reverse_recent_minutes"
+
+        /** 睡眠定时档位（分钟），0 = 关闭；供设置页与播放页共用 */
+        const val ACTION_SLEEP_TIMER = "com.fangcun.music.action.SLEEP_TIMER"
+        const val EXTRA_SLEEP_MINUTES = "extra_sleep_minutes"
 
         /** 可循环的倍速档位（点击倍速按钮按此顺序切换） */
         val SPEED_STEPS = floatArrayOf(1.0f, 1.25f, 1.5f, 2.0f, 0.5f, 0.75f)
@@ -145,6 +157,24 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
     /** 倒放解码准备进度 0-100；-1 = 不在准备中 */
     @Volatile
     private var reversePreparePercent = -1
+
+    /**
+     * 睡眠定时器（0.10.3）：到点自动暂停。
+     * 回调里只暂停不停止 —— 暂停保留进度，手表端醒来按一下即可续听。
+     */
+    private val sleepTimer = SleepTimer(
+        onExpire = {
+            if (isPlaying || isReversing) {
+                pause()
+                Toast.makeText(this, R.string.sleep_timer_paused, Toast.LENGTH_SHORT).show()
+            }
+            broadcastState()
+        },
+        onTick = {
+            // 剩余时间变化时刷新一次状态（30 秒粒度，避免手表端 UI 反复重绘）
+            if (isPlaying) broadcastState()
+        }
+    )
 
     /** 播放期间定时广播进度的处理器 */
     private val tickerHandler = Handler(Looper.getMainLooper())
@@ -228,6 +258,22 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
             ACTION_MODE -> cyclePlayMode()
             ACTION_SPEED -> cycleSpeed()
             ACTION_REVERSE -> toggleReverse()
+            ACTION_SLEEP_TIMER -> {
+                // 通知栏 action 不带 extra（PendingIntent 只带 action），此时语义是「切换」：
+                // 未计时 → 设 15 分钟；已在计时 → 取消。设置页则显式传分钟数（0=取消）。
+                val hasExtra = intent.hasExtra(EXTRA_SLEEP_MINUTES)
+                val minutes = intent.getIntExtra(EXTRA_SLEEP_MINUTES, 0)
+                val effective = when {
+                    hasExtra -> minutes
+                    sleepTimer.isActive -> 0
+                    else -> 15
+                }
+                if (effective <= 0) sleepTimer.cancelWithToast(this)
+                else sleepTimer.set(this, effective)
+                // 档位落盘：设置页跨进程读取它渲染（Service 拿不到实例，只能靠偏好共享）
+                PlaybackPrefs.setSleepMinutes(this, sleepTimer.minutes)
+                broadcastState()
+            }
             null -> {
                 // 服务被系统重启但无指令：若已有列表则恢复播放当前曲目
                 if (PlaylistManager.current != null) play()
@@ -262,10 +308,19 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
                     loadedPath = song.data
                     applySpeed(player)   // prepare 后倍速会回到 1.0，需重新应用
                     loadLyricsForNotification(song)   // 通知栏歌词换源
+                    // 断点续播：首次装载该曲时若存在记忆进度，先跳到那里再播放。
+                    // 只在「刚装载」时做——同曲暂停后继续播必须保留当前进度，不能回跳。
+                    val resumeMs = ResumeStore.savedPositionFor(this, song.data)
+                    if (resumeMs > 0) {
+                        val dur = player.duration
+                        if (dur > 0) player.seekTo(resumeMs.coerceIn(0, dur))
+                    }
                 } else {
                     applySpeed(player)   // 同曲恢复也应用当前倍速（暂停态下改过档位的场景）
                 }
-                exitReverse()   // 手动恢复播放时退出倒放状态
+                // 无论是「从倒放恢复」还是「同曲暂停后继续」，都必须先让倒放通道彻底静音，
+                // 否则倒放 AudioTrack 与 MediaPlayer 会同时出声（0.10.3 修复）
+                exitReverse()
                 player.start()
                 isPlaying = true
                 startTicker()
@@ -274,10 +329,37 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
                 broadcastState()
                 prefetchReverseCache()   // 空闲时机后台预生成当前曲倒放缓存
             } catch (e: Exception) {
-                Toast.makeText(this, "播放失败：${e.message}", Toast.LENGTH_SHORT).show()
+                // 0.10.3：文件被删/无权限时不再只弹一句“播放失败”卡住，
+                // 而是提示后自动跳到下一首（与 onError 的兜底行为保持一致）
+                Toast.makeText(this, R.string.playback_file_missing, Toast.LENGTH_SHORT).show()
+                skipToNextAfterFailure(song)
             }
         }
     }
+
+    /**
+     * 播放失败后跳过当前曲目（0.10.3）。
+     *
+     * 只在**列表里还有其他曲目**时跳，避免整库只剩一首坏文件时无限递归；
+     * 单曲列表或已尝试一圈后停住，把失败如实留在界面上。
+     */
+    private fun skipToNextAfterFailure(failed: Song) {
+        val size = PlaylistManager.songs.size
+        if (size <= 1) return
+        // 记录本轮已跳过的曲目数，避免所有文件都坏时无限循环
+        consecutiveFailures++
+        if (consecutiveFailures >= size) {
+            consecutiveFailures = 0
+            isPlaying = false
+            updateSessionState()
+            broadcastState()
+            return
+        }
+        playSong(PlaylistManager.next())
+    }
+
+    /** 连续播放失败计数：全部失败时停止，避免死循环（成功播放时清零） */
+    private var consecutiveFailures = 0
 
     /** 暂停播放（保留进度） */
     private fun pause() {
@@ -291,11 +373,64 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         prefetchReverseCache()   // 空闲时机后台预生成当前曲倒放缓存
     }
 
+    /**
+     * 全局停止当前所有出声通道（0.10.3 新增）。
+     *
+     * 修复的真实缺陷：倒放用**独立的 AudioTrack**（ReversePlayer）播放，与 MediaPlayer 是
+     * 两条完全独立的音频通道。此前切歌/播下一首只 `mediaPlayer.reset()`，
+     * 倒放引擎的 AudioTrack 仍在写 PCM —— 结果上一首在倒放、下一首在正向播放，
+     * 两路声音叠在一起。
+     *
+     * 所以任何「开始播放另一首」的动作都必须先走这里：先广播通知全局停止，
+     * 再真正停掉两套引擎，最后才装载新曲。
+     *
+     * @param keepForwardPosition 是否保留正向播放器进度（切歌=false 会丢弃；暂停=true 保留）
+     */
+    private fun stopAllPlayback(keepForwardPosition: Boolean = false) {
+        // 1) 先广播「全局停止」：界面/通知/其他监听者立刻进入停止态，
+        //    不必等新曲 prepare 完成再刷新（prepare 可能耗时数百毫秒，期间 UI 会显示旧曲在播）
+        isPlaying = false
+        isReversing = false
+        reversePreparePercent = -1
+        stopTicker()
+        Intent(BROADCAST_GLOBAL_STOP).setPackage(packageName).also { sendBroadcast(it) }
+
+        // 2) 停倒放引擎（含工作线程与 AudioTrack），并重建以便下次使用
+        reversePlayer?.stop()
+        reversePlayer = null
+        initReversePlayer()
+        ReverseCacheManager.cancelPrefetches()   // 取消进行中的预生成，让出 CPU
+
+        // 3) 停正向播放器
+        mediaPlayer?.let { player ->
+            try {
+                if (player.isPlaying) player.pause()
+            } catch (e: Exception) {
+                // 播放器可能已被释放，忽略
+            }
+            if (!keepForwardPosition) {
+                try {
+                    player.reset()   // 丢弃数据源，确保不再出声
+                } catch (e: Exception) {
+                    // reset 失败时至少已 pause，不影响后续重建
+                }
+                loadedPath = null
+            }
+        }
+
+        // 4) 同步系统侧状态：通知栏与 MediaSession 也进入暂停态，
+        //    避免「音乐已停但通知栏还显示暂停键/进度在走」的错觉
+        updateSessionState()
+        PlaylistManager.current?.let { showNotification(it) }
+    }
+
     /** 切到指定曲目并从头播放 */
     private fun playSong(song: Song?) {
         if (song == null) return
+        // 关键：先把当前所有出声通道停干净（尤其是倒放的独立 AudioTrack），
+        // 否则倒放中的上一首会与新曲同时发声
+        stopAllPlayback(keepForwardPosition = false)
         mediaPlayer?.apply {
-            reset()
             setOnCompletionListener(this@MusicService)
             setOnErrorListener(this@MusicService)
             try {
@@ -306,8 +441,11 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
                 start()
                 loadedPath = song.data
                 isReversing = false   // 切歌永远回到正向播放
+                consecutiveFailures = 0   // 成功播放即清零失败计数
             } catch (e: Exception) {
-                Toast.makeText(this@MusicService, "播放失败：${e.message}", Toast.LENGTH_SHORT).show()
+                // 0.10.3：切到坏文件（被删/无权限）时跳过，不再停在错误提示上
+                Toast.makeText(this@MusicService, R.string.playback_file_missing, Toast.LENGTH_SHORT).show()
+                skipToNextAfterFailure(song)
                 return
             }
         } ?: run {
@@ -388,8 +526,13 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         if (isReversing) {
             // 再按一次退出/取消：停掉软件倒放，从当前反向进度（或发起位置）恢复正向播放
             val cancelled = reversePlayer?.isPreparing == true
+            // 关键顺序（0.10.3 修复）：先取倒放当前所在位置，再 exitReverse 释放引擎。
+            // 原实现在 exitReverse 之后才恢复，此时 reversePlayer 已被置空，
+            // 位置只能回落到「发起倒放处」——倒放到一半退出会白跳回去。
+            val resumeAt = if (cancelled) reverseResumePositionMs
+            else reversePlayer?.currentPositionMs ?: reverseResumePositionMs
             exitReverse()
-            restoreForwardAfterReverse()
+            restoreForwardFrom(resumeAt)
             if (cancelled) {
                 Toast.makeText(this, R.string.reverse_prepare_cancelled, Toast.LENGTH_SHORT).show()
             }
@@ -433,7 +576,15 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
                     isReversing = false
                     reversePreparePercent = -1
                     if (reason == ReversePlayer.FinishReason.NATURAL_END) {
-                        restoreForwardAfterReverse()
+                        // 关键顺序（0.10.3）：先读引擎当前位置，再释放引擎，最后恢复正向。
+                        // 引擎此时仍持有 AudioTrack，必须先 stop 再恢复，否则会有残留通道。
+                        val endPos = reversePlayer?.currentPositionMs
+                        reversePlayer?.stop()
+                        reversePlayer = null
+                        initReversePlayer()
+                        restoreForwardFrom(
+                            if (endPos != null && endPos >= 0) endPos else reverseResumePositionMs
+                        )
                     } else {
                         // 失败可见：停引擎并按原因提示，正向播放器保持在发起倒放时的位置
                         reversePlayer?.stop()
@@ -454,13 +605,20 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
     }
 
     /** 倒放结束后恢复正向播放（在主线程调用） */
-    private fun restoreForwardAfterReverse() {
+    /**
+     * 从指定位置恢复正向播放（0.10.3）。
+     * 抽出来是为了让「退出倒放」能先把位置读进局部变量、释放引擎后再恢复，
+     * 避免依赖已被置空的引擎实例。
+     */
+    private fun restoreForwardFrom(resumeMs: Int) {
         val player = mediaPlayer ?: return
         if (loadedPath == null) return
         try {
             if (player.duration > 0) {
-                player.seekTo(reverseResumePositionMs.coerceIn(0, player.duration))
+                player.seekTo(resumeMs.coerceIn(0, player.duration))
             }
+            // 恢复时重新应用当前倍速：倒放期间倍速可能被改过，且 seek 后引擎会回到 1.0x
+            applySpeed(player)
             player.start()
             isPlaying = true
             startTicker()
@@ -469,6 +627,19 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         }
         updateSessionState()
         broadcastState()
+    }
+
+    /**
+     * 倒放结束（自然播到段首）后恢复正向播放（0.10.3 修正）。
+     *
+     * 原实现的错误：无论倒放到哪里，都用 `reverseResumePositionMs`（发起倒放时的位置）恢复，
+     * 于是「倒放到曲首」后会瞬间跳回发起处——听起来像倒放白做了。
+     * 自然结束时引擎已把 currentPositionMs 归到段首/曲首，那正是应当继续的位置。
+     */
+    private fun restoreForwardAfterReverse() {
+        val atEnd = reversePlayer?.currentPositionMs
+        val resumeMs = if (atEnd != null && atEnd >= 0) atEnd else reverseResumePositionMs
+        restoreForwardFrom(resumeMs)
     }
 
     /** 把指定速度应用到播放器（仅在已 prepare 的实例上调用；异常静默保证播放继续） */
@@ -546,8 +717,16 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
      * 注意：这里只负责停倒放，不负责恢复正向播放——调用方（play/seekTo）自行 start 播放器；
      * 仅当倒放自然播到开头时，才由 onFinish → restoreForwardAfterReverse 恢复正向。
      */
+    /**
+     * 退出倒放并确保倒放通道静音（0.10.3 加固）。
+     *
+     * 原实现有 `if (!isReversing) return` 的早退：当状态标志与引擎实际状态不同步时
+     * （例如上一首的倒放引擎还在跑、但标志已被别处清掉），这条早退会让 AudioTrack
+     * 继续出声。现在改为**无条件停引擎**，只是标志已为 false 时少做一次重建。
+     */
     private fun exitReverse() {
-        if (!isReversing) return
+        val hadEngine = reversePlayer != null
+        if (!isReversing && !hadEngine) return
         isReversing = false
         reversePreparePercent = -1
         ReverseCacheManager.cancelPrefetches()   // 倒放结束，取消后台预生成让路
@@ -593,7 +772,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
     }
 
     override fun onError(mp: MediaPlayer?, what: Int, extra: Int): Boolean {
-        Toast.makeText(this, "播放出错，已跳过", Toast.LENGTH_SHORT).show()
+        // 0.10.3：出错时不再只弹一句提示，走统一的跳过逻辑（含死循环保护）
         // 出错时若在倒放，先彻底停掉软件倒放引擎再切歌
         if (isReversing) {
             isReversing = false
@@ -601,7 +780,13 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
             reversePlayer = null
             initReversePlayer()
         }
-        playSong(PlaylistManager.next())
+        Toast.makeText(this, R.string.playback_file_missing, Toast.LENGTH_SHORT).show()
+        val failed = PlaylistManager.current
+        if (failed != null) skipToNextAfterFailure(failed) else {
+            isPlaying = false
+            updateSessionState()
+            broadcastState()
+        }
         return true
     }
 
@@ -642,7 +827,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         val preparePercent = if (isReversing && reversePlayer?.isPreparing == true)
             reversePreparePercent.coerceIn(0, 100) else -1
         val sessionId = if (loadedPath != null) (mediaPlayer?.audioSessionId ?: 0) else 0
-        lastSnapshot = PlaybackSnapshot(song, playingNow, position, duration, PlaylistManager.mode, currentSpeed, sessionId)
+        lastSnapshot = PlaybackSnapshot(song, playingNow, position, duration, PlaylistManager.mode, currentSpeed, sessionId, sleepTimer.minutes)
         Intent(BROADCAST_STATE).apply {
             putExtra(EXTRA_SONG, song)
             putExtra(EXTRA_PLAYING, playingNow)
@@ -652,8 +837,11 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
             putExtra(EXTRA_SPEED, currentSpeed)
             putExtra(EXTRA_SESSION_ID, sessionId)
             putExtra(EXTRA_REVERSE_PREPARE, preparePercent)
+            putExtra(EXTRA_SLEEP_MINUTES, sleepTimer.minutes)
             setPackage(packageName)
         }.also { sendBroadcast(it) }
+        // 断点续播：每次广播状态时顺手落盘（进度按 5 秒粒度取整，避免无意义写盘）
+        ResumeStore.save(this, song, position)
     }
 
     /** 确保 startForeground 已被调用（无论是否有正在播放的曲目） */
@@ -670,7 +858,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
     private fun startIdleNotification() {
         val openApp = PendingIntent.getActivity(
             this, 0,
-            Intent(this, PlayerActivity::class.java),
+            PlayerRouter.intent(this),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
@@ -683,8 +871,6 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
             .build()
         startForeground(1, notification)
     }
-
-    /** 创建通知渠道（仅 Android 8.0+ 需要） */
     private fun createNotificationChannel() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
@@ -696,11 +882,26 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         }
     }
 
-    /** 显示前台通知，附带上一首/播放暂停/下一首控制按钮 */
+
+    /**
+     * 播放通知（0.10.3 重做）：在原有「上一首 / 播放暂停 / 下一首」基础上补齐常用控制。
+     *
+     * 设计依据：手表上解锁进应用操作成本高，能直接在通知上完成的操作就不该进应用。
+     * 因此把「播放模式 / 倒放 / 睡眠定时」也搬上来，并让模式与倒放的**当前状态**
+     * 直接体现在按钮标题上（如「顺序播放」→点一下变「列表循环」），
+     * 用户不必进应用确认现在是哪种模式。
+     *
+     * 两点约束（改代码时别破坏）：
+     * - Android 通知最多展示 3 个 action（Wear/部分 ROM 会折叠），所以核心三键
+     *   固定在前三位；扩展项（模式/倒放）放在后面，超出部分在折叠视图中不可见，
+     *   折叠时仍能完成最基本的播放控制；
+     * - 所有 action 都走 PendingIntent.getService 直达 MusicService，
+     *   不经过 Activity，锁屏/后台都能生效。
+     */
     private fun showNotification(song: Song) {
         val openApp = PendingIntent.getActivity(
             this, 0,
-            Intent(this, PlayerActivity::class.java),
+            PlayerRouter.intent(this),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
@@ -717,21 +918,25 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         val duration = (mediaPlayer?.duration?.takeIf { it > 0 }) ?: song.duration.toInt()
         val progress = if (duration > 0) (position * 1000 / duration).coerceIn(0, 1000) else 0
         val lyric = activeLyricLine(position)
+
+        // 模式与倒放的当前状态直接写进 action 标题，用户不用猜
+        val modeLabel = getString(PlaylistManager.mode.labelRes())
+        val reverseLabel = if (isReversing) getString(R.string.reverse_on) else getString(R.string.reverse_off)
+        val sleepActive = PlaybackPrefs.sleepMinutes(this) > 0
+
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle(song.title)
+            // 有歌词行就显示歌词，否则退化为艺术家
             .setContentText(lyric ?: song.artist)
             .setSubText(song.artist)
             .setProgress(1000, progress, false)
             .setContentIntent(openApp)
             .setOngoing(isPlaying)
             .setOnlyAlertOnce(true)
-            .addAction(
-                controlAction(
-                    ACTION_PREV, getString(R.string.action_previous),
-                    android.R.drawable.ic_media_previous
-                )
-            )
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            // 核心三键：锁屏折叠时也能用
+            .addAction(controlAction(ACTION_PREV, getString(R.string.action_previous), android.R.drawable.ic_media_previous))
             .addAction(
                 controlAction(
                     if (isPlaying) ACTION_PAUSE else ACTION_PLAY,
@@ -739,14 +944,28 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
                     if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play
                 )
             )
+            .addAction(controlAction(ACTION_NEXT, getString(R.string.action_next), android.R.drawable.ic_media_next))
+            // 扩展项：模式切换（标题即当前模式）、倒放开关（标题即当前状态）
             .addAction(
                 controlAction(
-                    ACTION_NEXT, getString(R.string.action_next),
-                    android.R.drawable.ic_media_next
+                    ACTION_MODE, modeLabel, android.R.drawable.ic_menu_rotate
+                )
+            )
+            .addAction(
+                controlAction(
+                    ACTION_REVERSE, reverseLabel, android.R.drawable.ic_media_ff
+                )
+            )
+            // 睡眠定时：点一下就设 15 分钟；已在计时则点击取消
+            .addAction(
+                controlAction(
+                    ACTION_SLEEP_TIMER,
+                    if (sleepActive) getString(R.string.sleep_timer_cancel) else getString(R.string.sleep_timer_quick),
+                    android.R.drawable.ic_lock_idle_alarm
                 )
             )
             .build()
-
+        // 保持前台服务存活（Android 8+ 要求 startForegroundService 后必须转前台）
         startForeground(1, notification)
     }
 
@@ -754,6 +973,9 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
 
     override fun onDestroy() {
         stopTicker()
+        // 睡眠定时器持有 Service 引用（主线程 Handler），必须显式取消，
+        // 否则销毁后仍可能触发回调
+        sleepTimer.cancel()
         // 释放软件倒放引擎（含工作线程）与预生成线程，避免线程与 AudioTrack 泄漏
         isReversing = false
         reversePreparePercent = -1

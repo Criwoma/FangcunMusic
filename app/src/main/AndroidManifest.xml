@@ -32,12 +32,13 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.WatchMusicPlayer">
 
-        <!-- 主界面：歌曲列表 -->
+        <!-- 主界面：我的音乐（0.10.3 改为 Compose + MIMUX 官方控件） -->
         <activity
             android:name=".ui.MainActivity"
             android:exported="true"
             android:label="@string/app_name"
-            android:launchMode="singleTask">
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.WatchMusic.Mimux.Window">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -49,6 +50,12 @@
             android:name=".ui.PlayerActivity"
             android:exported="false"
             android:launchMode="singleTask" />
+
+        <!-- 歌曲详情页（0.10.3 整页重做）：独立页面，整页固定 MIMUX 观感 -->
+        <activity
+            android:name=".ui.SongDetailsActivity"
+            android:exported="false"
+            android:theme="@style/Theme.WatchMusic.Mimux.Window" />
 
         <!-- iPod 风格播放页：经典点击转盘（Now Playing 音量版，浅色主题） -->
         <activity
@@ -62,11 +69,6 @@
             android:exported="false"
             android:theme="@style/Theme.IpodLight" />
 
-        <!-- 完全遵循 WMD3 播放页（独立页面，官方波浪进度条形态） -->
-        <activity
-            android:name=".ui.Wmd3PlayerActivity"
-            android:exported="false" />
-
         <!-- 设置页：外观/样式/音乐管理/关于/致谢（按样式换肤） -->
         <activity
             android:name=".ui.SettingsActivity"
@@ -77,10 +79,11 @@
             android:name=".ui.GuideActivity"
             android:exported="false" />
 
-        <!-- 回收站：已删除音乐可恢复或永久删除 -->
+        <!-- 回收站：已删除音乐可恢复或永久删除（0.10.3 改为 MIMUX，显式指定窗口主题消除进页黑屏） -->
         <activity
             android:name=".ui.TrashActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:theme="@style/Theme.WatchMusic.Mimux.Window" />
 
         <!-- 音乐播放前台服务 -->
         <service

@@ -55,6 +55,13 @@ class ReversePlayer(
     /** 本次反向播放的起始正曲位置（毫秒） */
     private var fromMs = 0
 
+    /**
+     * 倒放倍速（0.10.3 新增）：沿用正向播放的当前档位。
+     * 旧版倒放恒定 1.0x（AudioTrack 未设 playbackParams），用户切成 1.5x 再倒放会觉得「倍速失灵」。
+     * AudioTrack.setPlaybackParams 自 API 23 起支持，DW99 是 API 27，满足条件。
+     */
+    private var reverseSpeed = 1.0f
+
     /** 本次反向播放的曲目总时长提示（毫秒），进度回调用 */
     var durationMs = 0
         private set
@@ -111,10 +118,12 @@ class ReversePlayer(
      * recentLimitMinutes > 0 时只解码 fromMs 所在分钟段起的 N 分钟（弱硬件保底，默认 0 整曲）。
      * PCM 缓存命中即秒开；未命中先解码，期间 isPreparing=true 且 onPrepareProgress 回报 0-100%。
      */
-    fun startReverse(sourcePath: String, fromMs: Int, durationHintMs: Int, recentLimitMinutes: Int = 0) {
+    fun startReverse(sourcePath: String, fromMs: Int, durationHintMs: Int, recentLimitMinutes: Int = 0, speed: Float = 1.0f) {
         val start = fromMs.coerceAtLeast(0)
         this.fromMs = start
         this.durationMs = durationHintMs.coerceAtLeast(0)
+        // 倍速限定在合理范围：低于 0.25x 基本听不清，高于 3x 在 8541E 上解码跟不上
+        this.reverseSpeed = speed.coerceIn(0.25f, 3.0f)
         playCursorBytes = -1L
         reverseRequested = true
         quit = false
@@ -233,6 +242,8 @@ class ReversePlayer(
         // 修复旧版 bug：从 fromMs 对应的 PCM 位置开始反向读，而不是恒从数据区末尾
         val startByte = startByteFor(fromMs, dataLen, bytesPerSec)
         val startPos0 = startByte
+        // 暂停后恢复：playCursorBytes 存的是「下一块要读的终点」= 已写入块的起点，
+        // 从它继续往前读不会重复播放已听过的块（写入成功后才更新，见循环内）。
         var endPos = playCursorBytes.takeIf { it in 1L..dataLen } ?: startByte
         try {
             RandomAccessFile(file, "r").use { raf ->
@@ -306,7 +317,20 @@ class ReversePlayer(
             )
         } catch (e: Exception) {
             null
-        }.also { audioTrack = it }
+        }.also { track ->
+            audioTrack = track
+            // 倒放倍速（0.10.3）：AudioTrack 自 API 23 起支持 playbackParams，
+            // 与正向播放的倍速档位保持一致；失败则退回 1.0x 正常倒放（不影响可用性）
+            if (track != null && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M
+                && Math.abs(reverseSpeed - 1.0f) > 0.01f
+            ) {
+                try {
+                    track.playbackParams = track.playbackParams.setSpeed(reverseSpeed)
+                } catch (e: Exception) {
+                    // 个别设备不支持变速：忽略，仍以原速倒放
+                }
+            }
+        }
     }
 
     private fun releaseTrack() {

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 收藏星标（0.10.3）：实心五角星，颜色由代码 setColorFilter 染成当前主色。
+     viewport 24×24、路径留 2dp 内边距，保证 14dp 小尺寸下仍然清晰。 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,3.6l2.6,5.27 5.82,0.85 -4.21,4.1 0.99,5.79L12,16.87l-5.2,2.74 0.99,-5.79 -4.21,-4.1 5.82,-0.85z" />
+</vector>
