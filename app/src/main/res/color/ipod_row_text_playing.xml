@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 正在播放行文字颜色：默认经典 iPod 蓝强调，按下=白色（蓝底白字，
+     与普通行 @color/ipod_row_text 的按压观感一致；置纯蓝会蓝字蓝底不可读） -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true" android:color="@android:color/white" />
+    <item android:color="@color/ipod_highlight" />
+</selector>

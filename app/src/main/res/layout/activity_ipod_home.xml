@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iPod 主界面（照抄经典 iPod 主菜单，浅色）：
+     顶部银灰标题栏「iPod」居中 + 白底菜单列表（黑色行文字、右侧灰色箭头、底部细分割线、
+     按压蓝色高亮白字）。菜单项由 IpodHomeActivity 动态填充 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/ipod_background">
+
+    <!-- 经典 iPod 标题栏：银灰底 + 居中黑体「iPod」 -->
+    <TextView
+        android:id="@+id/text_ipod_home_title"
+        android:layout_width="match_parent"
+        android:layout_height="40dp"
+        android:gravity="center"
+        android:text="@string/ipod_home_title"
+        android:textColor="@color/ipod_text_primary"
+        android:textSize="17sp"
+        android:fontFamily="sans-serif-medium"
+        android:background="@color/ipod_titlebar"
+        android:textStyle="bold" />
+
+    <!-- 菜单列表：行由代码填充（含底部细分割线与右侧箭头）；仅主菜单模式可见 -->
+    <ScrollView
+        android:id="@+id/ipod_menu_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false">
+
+        <LinearLayout
+            android:id="@+id/ipod_home_menu"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingTop="4dp" />
+    </ScrollView>
+
+    <!-- 歌曲列表子视图：RecyclerView 虚拟化（0.10.1：替代逐行 addView 进 LinearLayout，
+         几百首歌时只构建可见行）；行观感由 item_ipod_song 定义，主菜单模式时隐藏 -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/ipod_song_list"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone" />
+</LinearLayout>

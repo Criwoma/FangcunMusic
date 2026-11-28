@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iPod 歌曲列表行（经典 iPod 观感）：白底黑字标题行 + 右侧时长/箭头 + 底部细分割线，
+     按压整行蓝色高亮白字（@drawable/ipod_row_bg + @color/ipod_row_text）。
+     由 IpodSongAdapter 以 RecyclerView 复用填充（0.10.1：替代逐行 addView）。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="38dp"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:background="@drawable/ipod_row_bg"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp">
+
+        <TextView
+            android:id="@+id/text_ipod_row_label"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/ipod_row_text"
+            android:textSize="15sp"
+            android:maxLines="1"
+            android:ellipsize="end" />
+
+        <!-- 右侧时长：观感对齐主列表 SongAdapter 的次要文字（mm:ss） -->
+        <TextView
+            android:id="@+id/text_ipod_row_duration"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:textColor="@color/ipod_chevron"
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/text_ipod_row_chevron"
+            android:layout_width="16dp"
+            android:layout_height="wrap_content"
+            android:text="›"
+            android:textSize="18sp"
+            android:textColor="@color/ipod_chevron"
+            android:gravity="center" />
+    </LinearLayout>
+
+    <!-- 底部细分割线（经典 iPod 列表分隔，不在按压高亮区内） -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/ipod_divider" />
+</LinearLayout>

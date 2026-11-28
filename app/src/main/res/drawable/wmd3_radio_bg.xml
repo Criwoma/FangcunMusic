@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- WMD3 设置项单选圈底：surface 变体圆盘 + 按压涟漪（Wear OS 圆形单选件） -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/ripple">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/md3_surface_variant" />
+        </shape>
+    </item>
+</ripple>

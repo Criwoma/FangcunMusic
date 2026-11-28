@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iPod 列表行文字颜色：按下=白色（蓝底白字，经典 iPod 选中观感），其余=正文近黑 -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true" android:color="@android:color/white" />
+    <item android:color="@color/ipod_text_primary" />
+</selector>

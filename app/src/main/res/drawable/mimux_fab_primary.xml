@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MIMUX 主色圆形播放键（FAB）：强调色 → 渐变尾色 + 白色图标。
+     对应 MD3 的 bg_fab_primary，换成 MIMUX 蓝阶。
+     0.10.2 调色改造：主色/尾色由写死的 @color/mimux_primary( 一_variant )
+     改为语义 attr —— 随 Theme.WatchMusic.Mimux 基础值或
+     styles_mimux_accent.xml 的 ThemeOverlay 走，用户自选强调色全树生效。
+     （drawable 内 theme attr 为 API 21+ 能力；实机 8.1 = API 27 可用） -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/mimux_ripple">
+    <item>
+        <shape android:shape="oval">
+            <gradient
+                android:angle="270"
+                android:startColor="?attr/skin_primary"
+                android:endColor="?attr/skin_primary_variant" />
+        </shape>
+    </item>
+</ripple>

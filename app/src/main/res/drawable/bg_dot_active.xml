@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 页码点指示器：当前步（激活）— 椭圆拉长 + 主色 -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/md3_primary" />
+    <corners android:radius="4dp" />
+    <size android:width="20dp" android:height="8dp" />
+</shape>

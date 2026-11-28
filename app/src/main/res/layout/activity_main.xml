@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主界面（Wear MD3）：标题栏（居中标题 + 圆形设置钮）+ 圆形封面歌曲列表 + 空状态 + 胶囊按钮 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/skin_background"
+    android:paddingLeft="@dimen/screen_safe_left"
+    android:paddingRight="@dimen/screen_safe_right"
+    android:paddingTop="@dimen/screen_safe_top"
+    android:paddingBottom="@dimen/screen_safe_bottom">
+
+    <!-- 标题栏：左右各占位 44dp 保证标题光学居中，右侧圆形设置钮（WMD3 IconButton） -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="8dp">
+
+        <View
+            android:layout_width="44dp"
+            android:layout_height="44dp" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/library_title"
+            android:textColor="?attr/skin_on_surface"
+            android:textSize="20sp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center" />
+
+        <ImageButton
+            android:id="@+id/btn_settings"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:background="?attr/skin_button_circle"
+            android:padding="10dp"
+            android:src="@drawable/ic_settings"
+            android:contentDescription="@string/settings_title" />
+    </LinearLayout>
+
+    <!-- 歌曲列表（MD3 卡片式列表项，圆形封面） -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recycler_songs"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="4dp" />
+
+    <!-- 空状态：大音符图标 + 提示（WMD3 空状态语言） -->
+    <LinearLayout
+        android:id="@+id/text_empty"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/ic_music_note"
+            android:alpha="0.55"
+            android:contentDescription="@string/no_songs" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:textColor="?attr/skin_on_surface_variant"
+            android:textSize="14sp"
+            android:text="@string/no_songs_hint"
+            android:paddingTop="10dp" />
+    </LinearLayout>
+
+    <!-- MD3 主色胶囊按钮：进入播放界面 -->
+    <Button
+        android:id="@+id/btn_open_player"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/now_playing" />
+
+</LinearLayout>

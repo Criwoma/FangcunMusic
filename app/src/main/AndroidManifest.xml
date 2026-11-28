@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 读取本地音乐文件：Android 8.1 使用存储权限；Android 13+ 使用细粒度音频权限 -->
+    <uses-permission
+        android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+
+    <!-- 回收站写共享存储（0.10.1 修复）：删除=把 /sdcard 上的音频移入应用私有目录、
+         恢复=移回原路径，均需对共享存储做移动/复制/删除；Android 8.1（API 27）走传统
+         存储模型，这些操作需要 WRITE_EXTERNAL_STORAGE（dangerous 运行时权限）。
+         API 33+ 走 READ_MEDIA_AUDIO，且回收站目录是应用私有 files/trash/，无需写权限，
+         故 maxSdkVersion 限制到 32（与读权限一致，由 MainActivity 在 API ≤32 时一并申请）。 -->
+    <uses-permission
+        android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="32" />
+
+    <!-- 前台播放服务所需权限 -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <!-- 歌词在线查询：LRCLIB 开源歌词库（免费公开 API，离线时自动跳过） -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:largeHeap="true"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.WatchMusicPlayer">
+
+        <!-- 主界面：歌曲列表 -->
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:launchMode="singleTask">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- 播放界面：适配手表小屏 -->
+        <activity
+            android:name=".ui.PlayerActivity"
+            android:exported="false"
+            android:launchMode="singleTask" />
+
+        <!-- iPod 风格播放页：经典点击转盘（Now Playing 音量版，浅色主题） -->
+        <activity
+            android:name=".ui.IpodPlayerActivity"
+            android:exported="false"
+            android:theme="@style/Theme.IpodLight" />
+
+        <!-- iPod 主界面：仿经典 iPod 主菜单（浅色主题） -->
+        <activity
+            android:name=".ui.IpodHomeActivity"
+            android:exported="false"
+            android:theme="@style/Theme.IpodLight" />
+
+        <!-- 完全遵循 WMD3 播放页（独立页面，官方波浪进度条形态） -->
+        <activity
+            android:name=".ui.Wmd3PlayerActivity"
+            android:exported="false" />
+
+        <!-- 设置页：外观/样式/音乐管理/关于/致谢（按样式换肤） -->
+        <activity
+            android:name=".ui.SettingsActivity"
+            android:exported="false" />
+
+        <!-- 激活向导 / 使用指南：首启自动出现，也可在设置里手动重看 -->
+        <activity
+            android:name=".ui.GuideActivity"
+            android:exported="false" />
+
+        <!-- 回收站：已删除音乐可恢复或永久删除 -->
+        <activity
+            android:name=".ui.TrashActivity"
+            android:exported="false" />
+
+        <!-- 音乐播放前台服务 -->
+        <service
+            android:name=".player.MusicService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+
+        <!-- 蓝牙/耳机媒体按键接收器（蓝牙控制播放） -->
+        <receiver
+            android:name="androidx.media.session.MediaButtonReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MEDIA_BUTTON" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+
+</manifest>

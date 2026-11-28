@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iPod 风格播放页（Now Playing 精简版，适配 DW99 方屏 368×448，浅色主题）：
+     顶部小标题栏歌名 → 中部艺术家/双端时间/细线性只读进度条 → 底部经典点击转盘（环带扫动=快进/快退）。
+     全部颜色取自 colors_ipod.xml 的 iPod 浅色色板（白底黑字蓝高亮，经典 iPod 观感）。
+     高度预算（448dp 屏 - 安全边距 12dp×2 = 424dp，宽度 368-24=344dp）：
+     歌名 26dp(24+2) + 艺术家 20dp(18+2) + 时间行 20dp(16+4) + 进度条 16dp(12+4)
+     + 转盘 weight 342dp = 424dp，恰好装满、无溢出；转盘直径 = min(344, 342) = 342dp -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/ipod_background">
+
+    <LinearLayout
+        android:id="@+id/ipod_content"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical"
+        android:paddingLeft="@dimen/screen_safe_left"
+        android:paddingRight="@dimen/screen_safe_right"
+        android:paddingTop="@dimen/screen_safe_top"
+        android:paddingBottom="@dimen/screen_safe_bottom">
+
+        <!-- 顶部小标题栏：歌名（环带扫动快进/快退时短暂显示 ‹‹ 快退 / ›› 快进），单行省略 -->
+        <TextView
+            android:id="@+id/text_ipod_title"
+            android:layout_width="match_parent"
+            android:layout_height="24dp"
+            android:layout_marginTop="2dp"
+            android:text="@string/unknown_title"
+            android:textColor="@color/ipod_text_primary"
+            android:textSize="16sp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:singleLine="true"
+            android:ellipsize="end" />
+
+        <!-- 中部曲目信息：艺术家 -->
+        <TextView
+            android:id="@+id/text_ipod_artist"
+            android:layout_width="match_parent"
+            android:layout_height="18dp"
+            android:layout_marginTop="2dp"
+            android:text="@string/unknown_artist"
+            android:textColor="@color/ipod_text_secondary"
+            android:textSize="12sp"
+            android:gravity="center"
+            android:singleLine="true"
+            android:ellipsize="end" />
+
+        <!-- 双端时间：左当前（深）/ 右总长（浅） -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="16dp"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/text_ipod_time_elapsed"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:layout_height="match_parent"
+                android:text="00:00"
+                android:textColor="@color/ipod_text_primary"
+                android:textSize="11sp"
+                android:gravity="center_vertical" />
+
+            <TextView
+                android:id="@+id/text_ipod_time_total"
+                android:layout_width="wrap_content"
+                android:layout_height="match_parent"
+                android:text="00:00"
+                android:textColor="@color/ipod_text_secondary"
+                android:textSize="11sp"
+                android:gravity="center_vertical" />
+        </LinearLayout>
+
+        <!-- 细线性只读进度条（浅灰轨 + 深灰进度，仅展示，不提供 seek 语义） -->
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="12dp"
+            android:layout_marginTop="4dp"
+            android:paddingTop="4dp"
+            android:paddingBottom="4dp">
+
+            <ProgressBar
+                android:id="@+id/progress_ipod"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:max="1000"
+                android:progress="0"
+                android:progressBackgroundTint="@color/ipod_track"
+                android:progressTint="@color/ipod_progress" />
+        </FrameLayout>
+
+        <!-- 底部：经典点击转盘（外环四分区 + 中心播放/暂停键 + 环带扫动快进/快退，音量拖动仅主菜单页用） -->
+        <com.fangcun.music.ui.ClickWheelView
+            android:id="@+id/click_wheel"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:contentDescription="@string/ipod_wheel_desc" />
+    </LinearLayout>
+</FrameLayout>

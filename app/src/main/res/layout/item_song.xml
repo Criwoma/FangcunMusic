@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MD3 卡片式列表项：封面缩略图 + 标题/副标题 + 右侧时长 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:background="?attr/skin_card"
+    android:padding="12dp"
+    android:layout_marginBottom="6dp"
+    android:minHeight="56dp"
+    android:gravity="center_vertical">
+
+    <!-- 专辑封面缩略图：无内嵌封面时显示音符占位图 -->
+    <ImageView
+        android:id="@+id/img_art"
+        android:layout_width="44dp"
+        android:layout_height="44dp"
+        android:background="@drawable/bg_art_thumb"
+        android:padding="10dp"
+        android:src="@drawable/ic_music_note"
+        android:scaleType="centerCrop"
+        android:contentDescription="@string/now_playing" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:layout_marginStart="10dp"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/text_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="?attr/skin_on_surface"
+            android:textSize="15sp"
+            android:fontFamily="sans-serif-medium"
+            android:singleLine="true"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/text_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textColor="?attr/skin_on_surface_variant"
+            android:textSize="12sp"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:paddingTop="2dp" />
+    </LinearLayout>
+
+    <!-- 右侧时长：mm:ss -->
+    <TextView
+        android:id="@+id/text_duration"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:textColor="?attr/skin_on_surface_variant"
+        android:textSize="12sp" />
+
+</LinearLayout>

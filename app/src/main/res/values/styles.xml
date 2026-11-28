@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Wear MD3 深色主题：以 AppCompat 为基底，套用 Material 3 的色值与排版语义 -->
+    <style name="Theme.WatchMusicPlayer" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">@color/md3_primary</item>
+        <item name="colorPrimaryDark">@color/md3_surface</item>
+        <item name="colorAccent">@color/md3_primary</item>
+        <item name="android:windowBackground">@color/md3_surface</item>
+        <item name="android:textColorPrimary">@color/md3_on_surface</item>
+        <item name="android:textColorSecondary">@color/md3_on_surface_variant</item>
+        <!-- 药丸按钮的默认文字样式 -->
+        <item name="buttonStyle">@style/Widget.WatchMusic.PillButton</item>
+    </style>
+
+    <!-- 药丸按钮（皮肤语义入口）：
+         parent 保留 AppCompat.Button（保证按钮基类行为），
+         背景与文字色改用 skin_* 语义 attr —— MD3 主题解析成青绿 tonal，
+         MIMUX 主题解析成 HyperOS 蓝阶，整树随全局风格套用，
+         不再写死某一套 drawable。 -->
+    <style name="Widget.WatchMusic.PillButton" parent="Widget.AppCompat.Button">
+        <item name="android:background">?attr/skin_pill_primary</item>
+        <item name="android:textColor">?attr/skin_on_primary</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:minHeight">48dp</item>
+    </style>
+
+    <!-- 次要药丸按钮：skin_pill_tonal（MD3 表面容器 / MIMUX 浅灰蓝） -->
+    <style name="Widget.WatchMusic.PillButton.Tonal" parent="Widget.WatchMusic.PillButton">
+        <item name="android:background">?attr/skin_pill_tonal</item>
+        <item name="android:textColor">?attr/skin_on_surface</item>
+    </style>
+
+    <!-- MD3 标题排版：headline-small -->
+    <style name="Text.WatchMusic.Headline" parent="TextAppearance.AppCompat">
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textColor">@color/md3_on_surface</item>
+    </style>
+
+    <!-- MD3 正文排版：body-medium -->
+    <style name="Text.WatchMusic.Body" parent="TextAppearance.AppCompat">
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/md3_on_surface</item>
+    </style>
+
+    <!-- iPod 浅色主题：完全遵循经典 iPod 观感（白底黑字蓝高亮），
+         仅用于 IpodHomeActivity / IpodPlayerActivity，色板见 colors_ipod.xml -->
+    <style name="Theme.IpodLight" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/ipod_background</item>
+        <item name="android:textColorPrimary">@color/ipod_text_primary</item>
+        <item name="android:textColorSecondary">@color/ipod_text_secondary</item>
+    </style>
+
+    <!-- =====================================================================
+         全局风格主题（0.10.0）—— 语义 attr → 具体风格资源。
+
+         布局与代码只引用 skin_* 语义属性；下面两套主题把同一批属性分别映射到
+         Wear MD3（青绿 tonal）与 MIMUX（HyperOS 浅色玻璃）的真实风格资源。
+         ThemeManager.applyTheme() 在 setContentView 之前按全局风格选择其一，
+         整棵视图树即套用整套风格——这是「套用风格库」而非运行时逐 View 着色。
+
+         两套主题共同继承，公共骨架放在 SkinBase，避免重复声明。
+         ===================================================================== -->
+
+    <!-- 风格基座：声明 skin_* 属性默认值（被子风格覆盖）。 -->
+    <style name="Theme.WatchMusic.SkinBase" parent="Theme.AppCompat.NoActionBar">
+        <item name="skin_background">@color/md3_surface</item>
+        <item name="skin_surface">@color/md3_surface_container</item>
+        <item name="skin_on_surface">@color/md3_on_surface</item>
+        <item name="skin_on_surface_variant">@color/md3_on_surface_variant</item>
+        <item name="skin_primary">@color/md3_primary</item>
+        <item name="skin_on_primary">@color/md3_on_primary</item>
+        <item name="skin_primary_variant">@color/md3_primary_deep</item>
+        <item name="skin_seek_thumb_halo">#335EEAD4</item>
+        <item name="skin_card">@drawable/bg_card</item>
+        <item name="skin_card_selected">@drawable/bg_card_selected</item>
+        <item name="skin_button_circle">@drawable/bg_button_tonal_circle</item>
+        <item name="skin_fab">@drawable/bg_fab_primary</item>
+        <item name="skin_pill_primary">@drawable/bg_pill_primary</item>
+        <item name="skin_pill_tonal">@drawable/bg_pill_tonal</item>
+        <item name="skin_seek_track">@drawable/seek_bar_track</item>
+        <item name="skin_seek_thumb">@drawable/seek_bar_thumb</item>
+    </style>
+
+    <!-- MD3 风格（默认）：Wear Material 3 青绿 tonal。 -->
+    <style name="Theme.WatchMusic" parent="Theme.WatchMusic.SkinBase">
+        <!-- 公共骨架已由 SkinBase 提供；此处保留原 MD3 主题入口，便于旧引用兼容 -->
+        <!-- 窗口底色与状态栏色：与 MIMUX/应用级主题对称，避免回落 AppCompat 默认色、
+             深浅色切换（values-night/colors_theme.xml）时状态栏底色不受控 -->
+        <item name="android:windowBackground">@color/md3_surface</item>
+        <item name="colorPrimaryDark">@color/md3_surface</item>
+    </style>
+
+    <!-- MIMUX 风格：澎湃 OS（HyperOS）浅色玻璃，资源取自 com.mimu.ui.pro。
+         MIMUX 固定走 HyperOS 浅色（不随深浅色模式翻转），与其原生观感一致。 -->
+    <style name="Theme.WatchMusic.Mimux" parent="Theme.WatchMusic.SkinBase">
+        <item name="skin_background">@color/mimux_background</item>
+        <item name="skin_surface">@color/mimux_surface</item>
+        <item name="skin_on_surface">@color/mimux_text_primary</item>
+        <item name="skin_on_surface_variant">@color/mimux_text_secondary</item>
+        <item name="skin_primary">@color/mimux_primary</item>
+        <item name="skin_on_primary">@color/mimux_on_primary</item>
+        <item name="skin_primary_variant">@color/mimux_primary_variant</item>
+        <item name="skin_seek_thumb_halo">@color/mimux_thumb_halo</item>
+        <item name="skin_card">@drawable/mimux_card</item>
+        <item name="skin_card_selected">@drawable/mimux_card_selected</item>
+        <item name="skin_button_circle">@drawable/mimux_button_circle</item>
+        <item name="skin_fab">@drawable/mimux_fab_primary</item>
+        <item name="skin_pill_primary">@drawable/mimux_pill_primary</item>
+        <item name="skin_pill_tonal">@drawable/mimux_pill_tonal</item>
+        <item name="skin_seek_track">@drawable/mimux_seek_bar_track</item>
+        <item name="skin_seek_thumb">@drawable/mimux_seek_bar_thumb</item>
+        <!-- HyperOS 浅色：状态栏文字用深色；补 colorPrimaryDark 与 MD3 版对称 -->
+        <item name="android:windowBackground">@color/mimux_background</item>
+        <item name="colorPrimaryDark">@color/mimux_background</item>
+    </style>
+
+    <!-- （MIMUX 药丸按钮已并入 Widget.WatchMusic.PillButton(.Tonal)，
+         通过 skin_* 语义 attr 套用，不再单列样式） -->
+</resources>

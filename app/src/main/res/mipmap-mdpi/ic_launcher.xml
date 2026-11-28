@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 低版本（Android 8.0 以下）启动图标兜底：深色圆角方块，保证 API 21-25 也能找到 @mipmap/ic_launcher -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="@color/ic_launcher_background" />
+    <corners android:radius="8dp" />
+    <size android:width="48dp" android:height="48dp" />
+</shape>

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iPod 列表行按压态：按下=经典 iPod 高亮蓝，其余=透明
+     （对齐 IpodHomeActivity 原 rowBackground() 的 StateListDrawable 代码实现，改由资源提供以便 RecyclerView 行复用） -->
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_pressed="true" android:drawable="@color/ipod_highlight" />
+    <item android:drawable="@android:color/transparent" />
+</selector>

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iPod 浅色色板（完全遵循经典 iPod 观感：白底黑字蓝高亮，仅 iPod 两个页面使用） -->
+<resources>
+    <!-- 页面背景：近白 -->
+    <color name="ipod_background">#FAFAFA</color>
+
+    <color name="ipod_titlebar">#C9CED8</color>
+    <color name="ipod_divider">#D6D6D6</color>
+    <color name="ipod_chevron">#9A9A9A</color>
+    <!-- 面板 / 标题栏 / 中心键：浅灰 -->
+    <color name="ipod_panel">#D9D9D9</color>
+    <!-- 转盘环带：浅灰 -->
+    <color name="ipod_wheel">#C8C8C8</color>
+    <!-- 转盘外缘描边：比环带深一档的灰 -->
+    <color name="ipod_wheel_edge">#ADADAD</color>
+    <!-- 进度条轨道：浅灰 -->
+    <color name="ipod_track">#C8C8C8</color>
+    <!-- 进度条进度：深灰 -->
+    <color name="ipod_progress">#3C3C3C</color>
+    <!-- 正文：近黑 -->
+    <color name="ipod_text_primary">#1A1A1A</color>
+    <!-- 次要文字：中灰 -->
+    <color name="ipod_text_secondary">#6E6E6E</color>
+    <!-- 选中/按压高亮：经典 iPod 蓝 -->
+    <color name="ipod_highlight">#4E7FDB</color>
+</resources>

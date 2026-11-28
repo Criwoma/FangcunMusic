@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- =====================================================================
+     MIMUX 风格尺寸 token（0.10.0）—— 来源：com.mimu.ui.pro。
+
+     圆角与间距取自 core/Palette.kt 的全局尺寸常量：
+       RADIUS_CARD = 16dp   卡片圆角（WatchTheme 的 MiuixValues 亦用 18dp 克制档）
+       RADIUS_BUTTON = 16dp 按钮/胶囊圆角
+       HEIGHT_BUTTON = 40dp 按钮最小高度
+       PAGE_PADDING = 16dp  页面左右留白
+       SECTION_GAP = 14dp   分组间距
+
+     control_radius 取自 core/StylePref.kt 的 ViewTokens MIUIX 分支：
+       controlRadiusDp = 20dp（圆形控件半径）
+     ===================================================================== -->
+<resources>
+    <!-- 圆角 -->
+    <dimen name="mimux_radius_card">16dp</dimen>
+    <dimen name="mimux_radius_button">16dp</dimen>
+    <dimen name="mimux_radius_control">20dp</dimen>
+
+    <!-- 尺寸 -->
+    <dimen name="mimux_height_button">40dp</dimen>
+    <dimen name="mimux_page_padding">16dp</dimen>
+    <dimen name="mimux_section_gap">14dp</dimen>
+</resources>

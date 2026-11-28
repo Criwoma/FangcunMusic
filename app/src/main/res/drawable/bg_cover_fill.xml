@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 大封面兜底：primary_container → surface_container 渐变圆角底（无内嵌封面时可见） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="135"
+        android:startColor="@color/md3_primary_container"
+        android:endColor="@color/md3_surface_container" />
+    <corners android:radius="28dp" />
+</shape>

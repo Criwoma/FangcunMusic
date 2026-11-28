@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- ============ Wear Material 3 · 主题色 ============ -->
+    <!-- 说明：0.10.0 起新增深色/浅色双主题。所有 md3_* 色键的真实值已迁移到
+         values/colors_theme.xml（浅色）与 values-night/colors_theme.xml（深色），
+         由 ThemeManager 按“用户设置 + 系统深浅色”切换；此文件只保留向后兼容别名，
+         供旧代码/布局继续引用，勿在此再定义 md3_* 实体色，以免与限定符冲突。 -->
+    <color name="colorPrimary">@color/md3_primary</color>
+    <color name="colorPrimaryDark">@color/md3_surface</color>
+    <color name="colorAccent">@color/md3_primary</color>
+    <color name="bg_dark">@color/md3_surface</color>
+    <color name="bg_surface">@color/md3_surface_container</color>
+    <color name="text_primary">@color/md3_on_surface</color>
+    <color name="text_secondary">@color/md3_on_surface_variant</color>
+    <color name="divider">@color/md3_outline_variant</color>
+    <!-- ripple 状态层：由主题文件按深浅色提供，此处保留别名 -->
+    <color name="ripple_legacy">@color/md3_primary</color>
+</resources>

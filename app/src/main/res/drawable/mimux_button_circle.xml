@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MIMUX 圆形控件底（切歌 / 返回等图标按钮）：
+     20dp 控件圆角近似圆形 + 浅灰蓝填充（secondary #DCE2EA），
+     来源 StylePref.ViewTokens MIUIX 分支 controlRadiusDp=20f。
+     HyperOS 图标按钮是浅色底 + 深色图标，非深灰面板。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/mimux_ripple">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/mimux_secondary" />
+        </shape>
+    </item>
+</ripple>

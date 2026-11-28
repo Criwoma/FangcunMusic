@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MIMUX SeekBar 轨道：浅灰底轨（#E8E9EB）+ 强调色已播段，6dp 圆头。
+     0.10.2 调色改造：已播段由写死的 @color/mimux_primary 改为 ?attr/skin_primary，
+     随 Mimux 基础值或 styles_mimux_accent.xml 的 ThemeOverlay 走。 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:id="@android:id/background">
+        <shape android:shape="rectangle">
+            <size android:height="6dp" />
+            <corners android:radius="3dp" />
+            <solid android:color="@color/mimux_slider_track" />
+        </shape>
+    </item>
+    <item android:id="@android:id/progress">
+        <clip>
+            <shape android:shape="rectangle">
+                <corners android:radius="3dp" />
+                <solid android:color="?attr/skin_primary" />
+            </shape>
+        </clip>
+    </item>
+</layer-list>

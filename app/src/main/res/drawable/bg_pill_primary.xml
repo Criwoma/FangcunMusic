@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MD3 主色药丸按钮：带状态层涟漪的实心强调色胶囊 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/ripple">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/md3_primary" />
+            <corners android:radius="999dp" />
+        </shape>
+    </item>
+</ripple>
