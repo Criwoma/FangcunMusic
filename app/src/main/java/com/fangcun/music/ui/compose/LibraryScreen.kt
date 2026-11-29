@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +39,11 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import com.fangcun.music.player.MusicService
+import android.content.Context
+import android.provider.MediaStore
+import com.fangcun.music.player.PlayHistory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -132,6 +138,18 @@ fun LibraryScreen(
                     tint = c.onBackgroundVariant
                 )
             }
+            IconButton(onClick = {
+                ctx.startActivity(
+                    android.content.Intent(ctx, com.fangcun.music.ui.PlaylistActivity::class.java)
+                )
+            }) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_playlist),
+                    contentDescription = "歌单",
+                    modifier = Modifier.size(18.dp),
+                    tint = c.onBackgroundVariant
+                )
+            }
             IconButton(onClick = onToggleFavoriteOnly) {
                 Icon(
                     painter = painterResource(R.drawable.ic_star),
@@ -181,6 +199,16 @@ fun LibraryScreen(
             )
         }
 
+        // 0.10.6：最近播放（本地历史）/ 最近添加（MediaStore date_added 倒序）
+        var recentlyPlayed by remember { mutableStateOf(emptyList<Song>()) }
+        var recentlyAdded by remember { mutableStateOf(emptyList<Song>()) }
+        LaunchedEffect(songs) {
+            recentlyPlayed = PlayHistory.recent(ctx)
+                .filter { r -> songs.any { it.data == r.data } }
+                .take(3)
+            recentlyAdded = withContext(Dispatchers.IO) { queryRecentlyAdded(ctx, songs) }
+        }
+
         // ── 列表：数量并入标题行，省掉一个独立分区标题的高度 ──
         Row(
             Modifier
@@ -193,7 +221,7 @@ fun LibraryScreen(
                     favoriteOnly && query.isNotEmpty() -> "收藏 · 搜索"
                     favoriteOnly -> "收藏"
                     query.isNotEmpty() -> "搜索结果"
-                    else -> "全部歌曲"
+                    else -> "曲库"
                 },
                 fontSize = 12.5.sp,
                 // 0.10.4：不用 Medium —— 设备 CJK 字库只有 400 档，非 400 会让繁体字变 □
@@ -223,6 +251,60 @@ fun LibraryScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 14.dp)
         ) {
+            if (!favoriteOnly && query.isEmpty() && recentlyPlayed.isNotEmpty()) {
+                item {
+                    Text(
+                        text = "最近播放",
+                        fontSize = 12.5.sp,
+                        color = c.primary,
+                        modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp)
+                    )
+                }
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(5.dp)) {
+                            recentlyPlayed.forEach { song ->
+                                val idx = songs.indexOfFirst { it.data == song.data }.coerceAtLeast(0)
+                                SongRow(
+                                    song = song,
+                                    favorite = favoriteIds.contains(song.data),
+                                    playing = song.data == currentPath,
+                                    onClick = { onSongClick(idx) },
+                                    onToggleFavorite = { onToggleFavorite(song) },
+                                    onDelete = { onDelete(song) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (!favoriteOnly && query.isEmpty() && recentlyAdded.isNotEmpty()) {
+                item {
+                    Text(
+                        text = "最近添加",
+                        fontSize = 12.5.sp,
+                        color = c.primary,
+                        modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp)
+                    )
+                }
+                item {
+                    Card(Modifier.fillMaxWidth()) {
+                        Column(Modifier.padding(5.dp)) {
+                            recentlyAdded.forEach { song ->
+                                val idx = songs.indexOfFirst { it.data == song.data }.coerceAtLeast(0)
+                                SongRow(
+                                    song = song,
+                                    favorite = favoriteIds.contains(song.data),
+                                    playing = song.data == currentPath,
+                                    onClick = { onSongClick(idx) },
+                                    onToggleFavorite = { onToggleFavorite(song) },
+                                    onDelete = { onDelete(song) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(5.dp)) {
@@ -438,9 +520,29 @@ private fun SmallIconTap(onClick: () -> Unit, content: @Composable () -> Unit) {
     ) { content() }
 }
 
+private fun queryRecentlyAdded(context: Context, songs: List<Song>): List<Song> {
+    val byData = songs.associateBy { it.data }
+    val result = mutableListOf<Song>()
+    try {
+        context.contentResolver.query(
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+            arrayOf(MediaStore.Audio.Media.DATA),
+            null,
+            null,
+            "${MediaStore.Audio.Media.DATE_ADDED} DESC"
+        )?.use { cursor ->
+            while (cursor.moveToNext() && result.size < 3) {
+                byData[cursor.getString(0)]?.let { result.add(it) }
+            }
+        }
+    } catch (_: Exception) {
+        // 没授权或媒体库异常：当作没有「最近添加」，不影响其它分区
+    }
+    return result
+}
+
 @Composable
-private fun PlayingBars(color: Color) {
-    val transition = rememberInfiniteTransition(label = "playing-bars")
+private fun PlayingBars(color: Color) {    val transition = rememberInfiniteTransition(label = "playing-bars")
     Row(
         verticalAlignment = Alignment.Bottom,
         horizontalArrangement = Arrangement.spacedBy(2.dp)

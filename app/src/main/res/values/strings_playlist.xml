@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 本地歌单页（0.10.7）：列表态 / 详情态文案。
+         本功能专属，集中放这里，不改动 strings.xml 与 strings_library.xml。 -->
+
+    <!-- 通用 -->
+    <string name="pl_title">歌单</string>
+    <string name="pl_back">返回</string>
+    <string name="pl_ok">确定</string>
+    <string name="pl_cancel">取消</string>
+    <string name="pl_loading">正在读取…</string>
+    <string name="pl_unknown_title">未知曲目</string>
+    <string name="pl_unknown_artist">未知艺术家</string>
+
+    <!-- 列表态：新建歌单 -->
+    <string name="pl_new_hint">新歌单名称</string>
+    <string name="pl_new_action">新建</string>
+    <string name="pl_name_hint">歌单名称</string>
+    <string name="pl_name_invalid">歌单名称不能为空</string>
+    <string name="pl_name_exists">已经有同名歌单</string>
+    <string name="pl_created_fmt">已创建歌单「%1$s」</string>
+    <string name="pl_create_failed">新建失败，请重试</string>
+
+    <!-- 列表态：歌单行 -->
+    <string name="pl_count_fmt">%1$d 首</string>
+    <string name="pl_more">歌单操作</string>
+    <string name="pl_empty_list">还没有歌单，在上面输入名称新建</string>
+
+    <!-- 列表态：更多菜单 / 改名 / 删除 -->
+    <string name="pl_rename">改名</string>
+    <string name="pl_delete">删除</string>
+    <string name="pl_rename_title">歌单改名</string>
+    <string name="pl_renamed_fmt">已改名为「%1$s」</string>
+    <string name="pl_rename_failed">改名失败，名称无效或已存在</string>
+    <string name="pl_delete_title">删除歌单</string>
+    <string name="pl_delete_confirm_fmt">确定删除歌单「%1$s」？只会删除歌单记录，不会删除歌曲文件。</string>
+    <string name="pl_deleted_fmt">已删除歌单「%1$s」</string>
+
+    <!-- 详情态 -->
+    <string name="pl_play_all">播放全部</string>
+    <string name="pl_empty_detail">歌单里还没有歌曲</string>
+    <string name="pl_file_missing">文件已不存在</string>
+    <string name="pl_remove">从歌单移除</string>
+    <string name="pl_removed">已从歌单移除</string>
+    <string name="pl_nothing_to_play">歌单里没有可播放的文件</string>
+</resources>
