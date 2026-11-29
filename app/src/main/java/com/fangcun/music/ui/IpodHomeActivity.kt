@@ -26,7 +26,7 @@ import com.fangcun.music.player.PlayMode
 import com.fangcun.music.player.PlaylistManager
 
 /**
- * iPod 主界面（照抄经典 iPod 主菜单，浅色，适配 DW99 方屏 368×448）：
+ * iPod 主界面（照抄经典 iPod 主菜单，浅色，适配目标设备方屏 368×448）：
  * - 顶部银灰标题栏「iPod」居中；下方菜单列表（白底、黑色行文字、右侧灰色箭头 ›、
  *   底部细分割线、按压蓝色高亮白字）——与真 iPod 主菜单一致的观感；
  * - 菜单项：音乐（歌曲列表子视图）/ 随机播放（开启随机并切歌）/ 设置 / 正在播放 /

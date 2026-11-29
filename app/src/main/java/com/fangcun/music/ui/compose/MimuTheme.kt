@@ -16,7 +16,7 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
  * 否则取到的是默认色板、观感不对。
  *
  * ★ 0.10.4 修复「繁体字变方块」（真机实测的真 bug）：
- *   DW99 的 /system/fonts/NotoSansCJK-Regular.ttc 只注册了 **400 字重**，
+ *   目标设备的 /system/fonts/NotoSansCJK-Regular.ttc 只注册了 **400 字重**，
  *   而 `sans-serif` 家族里只有 Roboto（无 CJK 字形）。
  *   当文本用 FontWeight.Medium(500) / Bold(700) 时，系统在 500/700 里
  *   找不到带中文的字体，回退到 Roboto → `師 / 東 / 鳳` 等字显示成 □。

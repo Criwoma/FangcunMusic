@@ -110,7 +110,7 @@
          MIMUX 固定走 HyperOS 浅色（不随深浅色模式翻转），与其原生观感一致。
          ★ 0.10.3 修复（真机 MIMUX 退化成 MD3 的根因）：16 个 skin_* 全部只在
          .Base 声明一次。此前 values 声明 16 项、values-v23 只同步 2 项，
-         而资源变体整体覆盖主定义 —— DW99 是 API 27，v23 生效后其余 14 个
+         而资源变体整体覆盖主定义 —— 目标设备是 API 27，v23 生效后其余 14 个
          skin_* 全部回落到父级 SkinBase（= MD3 青绿），MIMUX 蓝/白卡/无描边
          在真机上全部不生效。 -->
     <style name="Theme.WatchMusic.Mimux.Base" parent="Theme.WatchMusic.SkinBase">

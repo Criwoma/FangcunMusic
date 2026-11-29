@@ -32,7 +32,7 @@
     <string name="about_app_name">应用名</string>
     <string name="about_version">版本</string>
     <string name="about_device">目标设备</string>
-    <string name="about_device_value">DW99 · Android 8.1 · MIMU UI</string>
+    <string name="about_device_value">方屏智能手表 · Android 8.1 · MIMU UI</string>
     <string name="credit_kotlin_title">Kotlin</string>
     <string name="credit_kotlin_desc">开发语言 · JetBrains · Apache 2.0</string>
     <string name="credit_android_title">Android SDK · AndroidX</string>
@@ -49,8 +49,8 @@
     <string name="credit_design_desc">frontend-design · taste-skill 方法论参考</string>
     <string name="credit_ai_title">AutoClaw 智能体（GLM · 智谱）</string>
     <string name="credit_ai_desc">代码实现 / 视觉设计稿 / 迭代协作</string>
-    <string name="credit_watch_title">展锐 8541E · DW99</string>
-    <string name="credit_watch_desc">真机运行平台 · MIMU UI 1.2</string>
+    <string name="credit_watch_title">展锐 8541E · 方屏智能手表</string>
+    <string name="credit_watch_desc">真机运行平台 · MIMU UI 2.1.1</string>
     <string name="credit_font_title">系统字体</string>
     <string name="credit_font_desc">sans-serif 家族 · MIMU UI 内置中文字体</string>
     <string name="credit_lrclib_title">LRCLIB 开源歌词库</string>

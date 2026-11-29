@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 方屏内边距：DW99 为方形表盘，统一使用固定安全间距即可 -->
+    <!-- 方屏内边距：目标设备为方形表盘，统一使用固定安全间距即可 -->
     <dimen name="screen_safe_left">12dp</dimen>
     <dimen name="screen_safe_right">12dp</dimen>
     <dimen name="screen_safe_top">12dp</dimen>

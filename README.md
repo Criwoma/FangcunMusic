@@ -17,9 +17,9 @@
 
 | 项 | 值 |
 | --- | --- |
-| 设备 | DW99 方屏智能手表 |
+| 设备 | 搭载 MIMU UI 的方屏智能手表 |
 | 芯片 | 展锐 8541E（ARM64，`arm64-v8a` 单 ABI） |
-| 系统 | Android 8.1（API 27，MIMU UI 1.2 定制） |
+| 系统 | Android 8.1（API 27，MIMU UI 2.1.1） |
 | 屏幕 | **368 × 448 方屏**（不是圆屏，无圆形安全区适配） |
 
 编译配置：`compileSdk 36 / minSdk 23 / targetSdk 33`。

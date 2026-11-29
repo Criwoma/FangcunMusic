@@ -7,7 +7,7 @@ plugins {
 }
 
 // 开源改造：正式签名（fangcun-release.jks）不再随仓库分发，明文口令已从本文件移除。
-// DW99 系统会清除 Debug 包，正式交付仍需 release 包——把本机保留的 keystore 通过
+// 目标设备系统会清除 Debug 包，正式交付仍需 release 包——把本机保留的 keystore 通过
 // 下列任一方式提供给构建（两者都不入仓库）：
 //   ① 项目根目录新建 signing.properties（已被 .gitignore 排除）：
 //        fangcun.release.storeFile=<你的 keystore 绝对路径>
@@ -27,7 +27,7 @@ val hasReleaseSigning: Boolean = releaseProperty("fangcun.release.storeFile") !=
 
 android {
     // 编译 SDK 用本地已有的 android-36；目标设备是 Android 8.1，
-    // 因此 minSdk 设为 21 以兼容老系统，targetSdk 设为 33（不过度触发新系统的严格限制）
+    // 因此 minSdk 设为 23（原因见 defaultConfig 内注释）以兼容老系统，targetSdk 设为 33（不过度触发新系统的严格限制）
     namespace = "com.fangcun.music"
     compileSdk = 36
 
@@ -35,7 +35,7 @@ android {
         applicationId = "com.fangcun.music"
         // 0.10.3：minSdk 21 → 23。
         // 原因：MIMUX 官方控件库（miuix-android 0.8.8）自身声明 minSdk 23，
-        // 低于 23 时 Manifest 合并会直接失败。目标设备 DW99 是 API 27，
+        // 低于 23 时 Manifest 合并会直接失败。目标设备是 API 27，
         // 提高下限不影响实际交付，反而让「声明支持」与「真实支持」一致。
         minSdk = 23
         targetSdk = 33

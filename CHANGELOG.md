@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+### 修复
+
+- **关于页与致谢页的设备描述有误**：「目标设备」与「真机运行平台」两处此前沿用了错误的型号名，现改为客观描述（方屏智能手表 · Android 8.1 · MIMU UI），系统版本号同步更正为 MIMU UI 2.1.1；README 与官网「适配设备」一节同步更正。
+
 ## 0.10.4-beta (versionCode 20)
 
 ### 修复
@@ -55,7 +59,7 @@
 
 ### 修复
 
-- **MIMUX 皮肤在真机上退化为 MD3（阻断级）**：`values-v23/styles.xml` 是整体覆盖式资源变体，此前 `Theme.WatchMusic.Mimux` 只同步了 2 个 `skin_*`，其余 14 个在 API 23+ 沿 parent 回落到 `SkinBase`（MD3 青绿），导致 MIMUX 蓝、白卡、无描边在 API 27 的 DW99 上全部不生效。现改为所有风格属性只在 `*.Base` 声明一次，`values` 与 `values-v23` 的同名 style 仅做 parent 指向 + 版本专属项（`Theme.IpodLight` 同样处理）。
+- **MIMUX 皮肤在真机上退化为 MD3（阻断级）**：`values-v23/styles.xml` 是整体覆盖式资源变体，此前 `Theme.WatchMusic.Mimux` 只同步了 2 个 `skin_*`，其余 14 个在 API 23+ 沿 parent 回落到 `SkinBase`（MD3 青绿），导致 MIMUX 蓝、白卡、无描边在 API 27 的 目标设备 上全部不生效。现改为所有风格属性只在 `*.Base` 声明一次，`values` 与 `values-v23` 的同名 style 仅做 parent 指向 + 版本专属项（`Theme.IpodLight` 同样处理）。
 - **倒放时切歌导致两首歌同时出声（严重）**：倒放走独立的 AudioTrack，与 MediaPlayer 是两条通道；此前切歌只 `mediaPlayer.reset()`，倒放引擎仍在写 PCM。新增 `stopAllPlayback()`：先广播全局停止、再停两套引擎、最后装载新曲；`exitReverse()` 也去掉早退、改为无条件停引擎。
 - **退出倒放后跳回发起位置**：此前 `exitReverse()` 先释放引擎再恢复，位置只能回落到「发起倒放处」，倒放到一半退出会白跳。现先读引擎位置、再释放、最后恢复。
 - **iPod 播放器「整个不见了」**：`MainActivity` 点歌写死跳弧形版，设置/向导里选「iPod 转盘」后永远进不去。新增 `PlayerRouter` 统一分发，主界面、通知栏点击共用，杜绝再写死。
@@ -63,7 +67,7 @@
 
 ### 新增
 
-- **模糊封面背景（WMD3 播放页）**：用当前歌曲封面**程序化模糊**后铺满背景，可开关、三档模糊程度（轻 6 / 标准 12 / 重 20）。因 DW99 是 API 27，`RenderEffect`（需 API 31）与 RenderScript（Android 12 废弃）都不可用，故纯 CPU 实现 Stack Blur（滑动窗口，O(n) 与半径无关），并先降采样到 112px 再模糊以保证手表上流畅。
+- **模糊封面背景（WMD3 播放页）**：用当前歌曲封面**程序化模糊**后铺满背景，可开关、三档模糊程度（轻 6 / 标准 12 / 重 20）。因 目标设备 是 API 27，`RenderEffect`（需 API 31）与 RenderScript（Android 12 废弃）都不可用，故纯 CPU 实现 Stack Blur（滑动窗口，O(n) 与半径无关），并先降采样到 112px 再模糊以保证手表上流畅。
 - **iPod 播放页整页重写**：补上专辑封面（旧版只有文字，视觉上像坏了一半）、点击歌名打开歌词（含逐行高亮与点击跳转）、响应全局停止。
 - **歌曲详情页整页重做**：原为 `AlertDialog`，在 368×448 方屏上信息被截断且窗口与 MIMUX 割裂；改为独立页面 `SongDetailsActivity`，整页 MIMUX、大封面 + 曲库/文件两张信息卡片、可滚动。
 - **右滑收藏 / 删除**：我的音乐列表右滑露出两个操作按钮（新增 `SwipeRevealLayout`），收藏为新增功能（`FavoriteStore`，按文件路径存 SharedPreferences，恢复回收站歌曲后收藏自动回来）。
@@ -77,7 +81,7 @@
 - **全面接入 Compose + MIMUX 官方控件**（用户解除「禁用 Compose」约束）：新增 `ui/compose/`，其中 `MimuTheme`（miuix 色板封装）、`LibraryScreen`、`SettingsScreen`、`TrashScreen` 全部使用官方 `SmallTopAppBar` / `Card` / `SmallTitle` / `SuperArrow` / `SuperSwitch` / `SuperCheckbox` / `IconButton`。
   - **列表范式修正**：HyperOS 列表是「**一张 Card 里连续排多行**」，不是每行一张卡片。上一版给每首歌包 Card，导致每条目成了独立圆角块、观感完全不对；现已改为单个 Card 容器 + N 行 `SuperArrow`。
   - 构建栈同步升级以命中本地缓存（本机 Gradle 只有 jetbrains 插件的 `gradle96` 变体）：Gradle 8.14.3 → **9.8.2**、AGP 8.13.2 → **9.4.1**、Kotlin 2.2.10 → **2.4.21**；AGP 9 起 Kotlin 支持内置，`org.jetbrains.kotlin.android` 插件必须移除，`kotlinOptions` 改为顶层 `kotlin { compilerOptions { } }`。
-  - **minSdk 21 → 23**：miuix-android 0.8.8 自身声明 minSdk 23，低于 23 时 Manifest 合并直接失败。DW99 是 API 27，不影响交付。
+  - **minSdk 21 → 23**：miuix-android 0.8.8 自身声明 minSdk 23，低于 23 时 Manifest 合并直接失败。目标设备 是 API 27，不影响交付。
 - **回收站整页改为 MIMUX**：原页面是 WMD3 时代的 View 布局且没有自己的 Activity 主题，进入瞬间窗口底是深色 —— 用户看到「黑屏一下」再跳进老界面。现整页 Compose + MIMUX 浅色底，并在清单里显式指定 `Theme.WatchMusic.Mimux.Window`。
 - **播放页进度环改为 WMD3 波浪进度条**（`WavyCircularProgressView`），并把歌名/时间/控制区整体上移（`gravity` 去掉 `center_vertical` + 负上边距）。
 - **播放通知扩充控件**：在「上一首 / 播放暂停 / 下一首」之外增加「播放模式」（标题即当前模式）、「倒放」（标题即开关态）、「睡眠定时」（点一下设 15 分钟，计时中点击取消）。所有 action 走 `PendingIntent.getService` 直达 Service，锁屏与后台均有效；核心三键固定在前三位，保证折叠视图仍可完成基本控制。
@@ -95,7 +99,7 @@
 
 ### 修复
 
-- **回收站权限修复（DW99 上必现失败）**：Android 8.1 传统存储模型下，回收站对共享存储的移动 / 恢复需要 `WRITE_EXTERNAL_STORAGE`；Manifest 补声明（`maxSdkVersion 32`），`MainActivity` 在 API ≤32 时读 + 写合并为同一数组申请、回调同时校验两项。
+- **回收站权限修复（目标设备 上必现失败）**：Android 8.1 传统存储模型下，回收站对共享存储的移动 / 恢复需要 `WRITE_EXTERNAL_STORAGE`；Manifest 补声明（`maxSdkVersion 32`），`MainActivity` 在 API ≤32 时读 + 写合并为同一数组申请、回调同时校验两项。
 - 恢复 R8 压缩第一步：release `isMinifyEnabled = true`（`isShrinkResources` 待构建通过后再开）；proguard 修正 model 包名 keep 规则；构建堆内存 1024m → 1536m（1024m 下 R8 反复崩 daemon）。
 
 ### 改进
@@ -157,7 +161,7 @@
 - 倍速 0.5x–2x 六档循环（持久化，暂停态下变更自动回同步）。
 - 倒放（实验性初版：负倍速实现，后于 0.9.0 重写为软件倒放）。
 - 四种播放风格（WMD3 封面 / 黑胶旋转 / 频谱圆环 / 黑胶 + 频谱合体）。
-- 交付约定确立：DW99 系统会清除 Debug 包，一律交付正式签名 release 包。
+- 交付约定确立：目标设备 系统会清除 Debug 包，一律交付正式签名 release 包。
 
 ## 0.5.0-beta
 

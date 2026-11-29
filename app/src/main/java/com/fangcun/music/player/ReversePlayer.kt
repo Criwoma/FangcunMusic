@@ -58,7 +58,7 @@ class ReversePlayer(
     /**
      * 倒放倍速（0.10.3 新增）：沿用正向播放的当前档位。
      * 旧版倒放恒定 1.0x（AudioTrack 未设 playbackParams），用户切成 1.5x 再倒放会觉得「倍速失灵」。
-     * AudioTrack.setPlaybackParams 自 API 23 起支持，DW99 是 API 27，满足条件。
+     * AudioTrack.setPlaybackParams 自 API 23 起支持，目标设备是 API 27，满足条件。
      */
     private var reverseSpeed = 1.0f
 
