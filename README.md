@@ -7,6 +7,7 @@
 - **当前版本**：0.10.2-beta（versionCode 18）
 - **技术栈**：Kotlin · Jetpack Compose + MIMUX 官方控件 · 系统 `MediaPlayer` 内核
 - **许可证**：GPL-3.0（附禁止商用条款）
+- **官网**：https://criwoma.github.io/FangcunMusic/
 
 ![版本](https://img.shields.io/badge/version-0.10.2--beta-blue)
 ![平台](https://img.shields.io/badge/Android-8.0%2B%20(API%2023%2B)-green)
@@ -133,6 +134,7 @@ fangcun.release.keyPassword=<key 口令>
 | `gradlew` / `gradlew.bat` | Gradle wrapper 启动脚本（Linux/macOS 与 Windows）。用它们而不是系统 `gradle`，版本才能锁定。 |
 | `gradle/wrapper/gradle-wrapper.properties` | 指定 Gradle 版本（`distributionUrl` → 9.8.2）。升级 Gradle 只改这一行。 |
 | `gradle/wrapper/gradle-wrapper.jar` | wrapper 引导 jar，由上面的 properties 驱动下载 Gradle。**不要手改**。 |
+| `docs/` | **官方网站源码**（GitHub Pages 托管）。`index.html` 是落地页，`404.html` 是自定义 404，`.nojekyll` 关闭 Jekyll 处理（否则以 `_` 开头的路径会被忽略）。改完推 main 分支即自动发布到 https://criwoma.github.io/FangcunMusic/ |
 | `build_release.cmd` | Windows 一键 release 脚本：`chcp 65001` 保证中文产物名不乱码 → `gradle --stop` 清残留 daemon → `assembleRelease` → 通配校验产物存在。 |
 | `local.properties` | **本机私有，不入库**。只放 `sdk.dir` 指向你的 Android SDK。clone 后需自己创建。 |
 | `signing.properties` | **本机私有，不入库**。正式签名口令来源，见上方「签名配置」。 |

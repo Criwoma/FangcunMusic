@@ -43,3 +43,8 @@ flows/
 /build_exitcode.txt
 /build_diag_exit.txt
 原型/
+
+# 本地 QA 截图（浏览器/Playwright 默认落在仓库根，勿入库）
+/site-*.png
+/showcase.png
+/.playwright-mcp/
