@@ -1,6 +1,7 @@
 package com.fangcun.music.ui.compose
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,6 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -63,6 +65,8 @@ fun OnlineScreen(
     var enabling by remember { mutableStateOf(false) }
     var enableFailed by remember { mutableStateOf(false) }
 
+    // 0.10.6：0 = 数据源选择，1 = 已进入 Radio Browser；每次重新进入页面都回到 0
+    var mode by remember { mutableIntStateOf(0) }
     var query by remember { mutableStateOf("") }
     var stations by remember { mutableStateOf(emptyList<Station>()) }
     var searching by remember { mutableStateOf(false) }
@@ -92,7 +96,7 @@ fun OnlineScreen(
         SmallTopAppBar(
             title = stringResource(R.string.online_title),
             navigationIcon = {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = { if (mode == 1) mode = 0 else onBack() }) {
                     Icon(
                         painterResource(R.drawable.ic_prev),
                         contentDescription = stringResource(R.string.online_back),
@@ -121,6 +125,18 @@ fun OnlineScreen(
                     }
                 }
             )
+        } else if (mode == 0) {
+            // 已启用也先到数据源选择；点对应源才进入，退出再进还是这里
+            SourceList(
+                onOpenRadio = { mode = 1 },
+                onOpenSoon = {
+                    android.widget.Toast.makeText(
+                        context,
+                        "该数据源即将支持",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
         } else {
             EnabledContent(
                 query = query,
@@ -129,6 +145,40 @@ fun OnlineScreen(
                 searching = searching,
                 searched = searched,
                 onPlay = onPlay
+            )
+        }
+    }
+}
+
+/** 已启用：数据源选择（每次进入先到这里，点对应源才进入） */
+@Composable
+private fun SourceList(onOpenRadio: () -> Unit, onOpenSoon: () -> Unit) {
+    val c = MiuixTheme.colorScheme
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        item { SmallTitle(text = stringResource(R.string.online_providers)) }
+        item {
+            Card(Modifier.fillMaxWidth()) {
+                OnlineProviders.ALL.forEachIndexed { index, provider ->
+                    Column(
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { if (index == 0) onOpenRadio() else onOpenSoon() }
+                    ) {
+                        ProviderRow(provider)
+                    }
+                }
+            }
+        }
+        item {
+            Text(
+                text = "点数据源进入；网络电台由 Radio Browser 提供，其余源会陆续接入。",
+                fontSize = 11.sp,
+                color = c.onBackgroundVariant,
+                modifier = Modifier.padding(horizontal = 4.dp)
             )
         }
     }
