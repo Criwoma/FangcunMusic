@@ -246,19 +246,26 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                 Text("|||", style = MimuTheme.body(8.sp, IpodTertiary))
             }
 
-            // ── 左图右文 ──
-            Row(
+            // ── 封面与歌曲信息居中（0.10.6：与 iPod 一致，不再左图右文）──
+            Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(top = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
                     Modifier
-                        .size(82.dp)
+                        .size(72.dp)
                         .shadow(1.dp, RoundedCornerShape(4.dp))
                         .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xFFEDEDF0)),
+                        .background(Color(0xFFEDEDF0))
+                        .clickable {
+                            context.startActivity(
+                                android.content.Intent(context, SongDetailsActivity::class.java).apply {
+                                    putExtra(SongDetailsActivity.EXTRA_SONG_PATH, song.data)
+                                }
+                            )
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     val bmp = cover
@@ -273,34 +280,41 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                         Icon(
                             painter = painterResource(R.drawable.ic_cover_note),
                             contentDescription = null,
-                            modifier = Modifier.size(32.dp),
+                            modifier = Modifier.size(28.dp),
                             tint = IpodTertiary
                         )
                     }
                 }
-                Spacer(Modifier.width(11.dp))
-                Column(Modifier.weight(1f)) {
+                Spacer(Modifier.height(5.dp))
+                Text(
+                    text = song.title.ifBlank { "未知歌曲" },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showLyrics = true },
+                    style = MimuTheme.body(14.sp, IpodInk),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = song.artist.ifBlank { "未知艺术家" },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showLyrics = true },
+                    style = MimuTheme.body(11.sp, IpodSecondary),
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (song.album.isNotBlank()) {
                     Text(
-                        text = song.title.ifBlank { "未知歌曲" },
-                        style = MimuTheme.body(14.sp, IpodInk),
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = song.artist.ifBlank { "未知艺术家" },
-                        style = MimuTheme.body(11.sp, IpodSecondary),
+                        text = song.album,
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MimuTheme.body(9.5.sp, IpodTertiary),
+                        textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (song.album.isNotBlank()) {
-                        Text(
-                            text = song.album,
-                            style = MimuTheme.body(9.5.sp, IpodTertiary),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
                 }
             }
 
@@ -360,25 +374,33 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
             Spacer(Modifier.height(4.dp))
         }
 
-        // ── 音量提示：经典分段条 ──
+        // ── 音量提示：居中浮层 + 百分比（0.10.6）──
         if (showVolume) {
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("音量", style = MimuTheme.body(9.sp, IpodSecondary))
-                Spacer(Modifier.width(6.dp))
-                for (i in 0 until maxVolume) {
-                    Box(
-                        Modifier
-                            .padding(end = 2.dp)
-                            .width(9.dp)
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(1.dp))
-                            .background(if (i < volume) IpodInk else Color(0xFFDCDCE1))
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(
+                    Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Color(0xF2FFFFFF))
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "音量 ${volume * 100 / maxVolume}%",
+                        style = MimuTheme.body(12.sp, IpodInk)
                     )
+                    Spacer(Modifier.height(6.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        for (i in 0 until maxVolume) {
+                            Box(
+                                Modifier
+                                    .padding(end = 2.dp)
+                                    .width(9.dp)
+                                    .height(6.dp)
+                                    .clip(RoundedCornerShape(1.dp))
+                                    .background(if (i < volume) IpodInk else Color(0xFFDCDCE1))
+                            )
+                        }
+                    }
                 }
             }
         }
