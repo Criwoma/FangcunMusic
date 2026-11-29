@@ -8,6 +8,10 @@
 - **技术栈**：Kotlin · Jetpack Compose + MIMUX 官方控件 · 系统 `MediaPlayer` 内核
 - **许可证**：GPL-3.0（附禁止商用条款）
 
+![版本](https://img.shields.io/badge/version-0.10.1--beta-blue)
+![平台](https://img.shields.io/badge/Android-8.0%2B%20(API%2023%2B)-green)
+![许可](https://img.shields.io/badge/license-GPL--3.0%20non--commercial-orange)
+
 ## 目标设备
 
 | 项 | 值 |
@@ -20,6 +24,18 @@
 编译配置：`compileSdk 36 / minSdk 23 / targetSdk 33`。
 
 > `minSdk` 为 23 是因为 MIMUX 官方控件库（miuix-android）要求至少 23；目标设备为 API 27，不受影响。
+> 若要在更低版本设备上运行，需先移除 miuix 依赖并把 `ui/compose/` 换回传统 View 实现。
+
+## 安装
+
+到 [Releases](https://github.com/Criwoma/FangcunMusic/releases) 下载最新的 `FangcunMusic-*.apk`，用 adb 或手表端文件管理器安装：
+
+```bash
+adb install -r FangcunMusic-0.10.1-beta.apk
+```
+
+首次启动会请求「读取音频」权限（Android 13+ 为 `READ_MEDIA_AUDIO`，更低版本为 `READ_EXTERNAL_STORAGE`）；
+删除歌曲到回收站另需写权限，会在首次删除时单独询问，未授予也不影响播放。
 
 ## 功能特性
 
@@ -29,7 +45,7 @@
 - **模糊封面背景**：用当前歌曲封面**程序化模糊**后作为播放页背景，模糊程度可调三档。因设备为 API 27，`RenderEffect` / RenderScript 均不可用，故自研 CPU 版 Stack Blur（滑动窗口，复杂度与半径无关）。
 - **睡眠定时**：5–90 分钟多档，到点自动**暂停**（保留进度）；倒计时在 Service 内，锁屏继续计时。
 - **断点续播**：再次进入自动定位到上次曲目与进度（不自动播放），可关闭。
-- **收藏与筛选**：歌曲行内直接收藏 / 删除，"只看收藏"一键筛选；收藏按文件路径持久化，回收站恢复后收藏自动回来。
+- **收藏与筛选**：歌曲行内直接收藏 / 删除，「只看收藏」一键筛选；收藏按文件路径持久化，回收站恢复后收藏自动回来。
 - **歌词**：本地 `.lrc` → [LRCLIB](https://lrclib.net) 在线查询两级来源，逐行主色高亮自动滚动；点击歌名即可打开。
 - **歌曲详情**：独立整页，专辑 / 年份 / 艺人 / 封面，数据来自 [MusicBrainz](https://musicbrainz.org) 与 [Cover Art Archive](https://coverartarchive.org) 开放 API（带缓存）。
 - **回收站**：删除的歌移入应用私有目录（`files/trash/` + `trash_index.json` 索引），可恢复或永久删除。
@@ -39,23 +55,30 @@
 ## UI 说明
 
 界面基于 **Jetpack Compose**，行级控件全部使用 **MIMUX 官方控件库**（[miuix](https://github.com/miuix-kotlin-multiplatform/miuix)，`top.yukonga.miuix.kmp`）：
-`SmallTopAppBar` / `Card` / `SmallTitle` / `SuperArrow` / `SuperSwitch` / `SuperCheckbox` / `IconButton`。
 
-列表遵循 HyperOS 范式：**一张 Card 内连续排多行**，行间以细分隔线分隔（不是每行一张卡片）。
+| 控件 | 用途 |
+| --- | --- |
+| `SmallTopAppBar` | 顶栏（标题 + 返回键 + 右侧操作） |
+| `Card` | 列表容器（**一个 Card 装多行**，不是每行一张卡片） |
+| `SmallTitle` | 分组标题 |
+| `SuperArrow` | 可点击行（歌曲 / 回收站条目 / 跳转设置项） |
+| `SuperSwitch` | 开关行 |
+| `SuperCheckbox` | 单选行 |
+
+> **列表范式**：HyperOS 设置页是「一张 Card 内连续排多行、行间以细分隔线分隔」。
+> 给每行单独包 `Card` 会让每个条目变成独立圆角块，观感完全不对——这是本项目踩过的坑。
 
 ## 构建
 
 ### 环境要求
 
-- **JDK 21**
-- **Android SDK**（platform android-36、build-tools 35+）
-- Gradle 由 wrapper 自动提供（9.8.2），无需预装
-
-`local.properties` 里配置 SDK 路径（该文件不入库）：
-
-```properties
-sdk.dir=/path/to/android-sdk
-```
+| 依赖 | 版本 | 说明 |
+| --- | --- | --- |
+| JDK | 21 | Gradle 9.x 要求 |
+| Android SDK | platform 36、build-tools 35+ | `local.properties` 中指定 `sdk.dir` |
+| Gradle | 9.8.2 | 由 wrapper 自动下载，无需预装 |
+| AGP | 9.4.1 | 见 `build.gradle.kts` |
+| Kotlin | 2.4.21 | AGP 9 起 Kotlin 支持内置，**不要再加 `org.jetbrains.kotlin.android` 插件** |
 
 ### 命令
 
@@ -70,6 +93,9 @@ sdk.dir=/path/to/android-sdk
 产物：`app/build/outputs/apk/release/方寸音乐-release.apk`。
 
 首次全量编译约 3–10 分钟（Compose 编译器较慢），增量 1–3 分钟。构建堆内存已按低内存主机调优（见 `gradle.properties`）。
+
+`build_release.cmd` 是 Windows 一键脚本，**不写死任何本机路径**：使用 PATH 里的 `gradle`，
+需要自定义时先设 `JAVA_HOME` / `GRADLE_USER_HOME` 环境变量。
 
 ### 签名配置
 
@@ -86,30 +112,146 @@ fangcun.release.keyPassword=<key 口令>
 
 也可写入 `~/.gradle/gradle.properties`，属性名相同。
 
-## 目录结构
+## 文件说明
 
-```
-FangcunMusic/
-├── settings.gradle.kts / build.gradle.kts / gradle.properties   # Gradle 构建配置
-├── build_release.cmd           # Windows 一键 release 脚本（不写死本机路径）
-├── app/build.gradle.kts        # 模块配置：compileSdk 36 / minSdk 23 / arm64-v8a 单 ABI
-├── app/src/main/
-│   ├── AndroidManifest.xml     # 权限、Activity、前台服务声明
-│   ├── java/com/fangcun/music/
-│   │   ├── model/              # Song（歌曲数据模型）
-│   │   ├── data/               # MusicRepository（扫描）/ LyricsLoader（歌词）/ MusicBrainzClient（详情）
-│   │   │                       #   TrashManager（回收站）/ FavoriteStore（收藏）/ UpdateChecker（检查更新）
-│   │   ├── player/             # MusicService（前台服务）/ ReversePlayer（倒放）/ ReverseCacheManager（PCM 缓存）
-│   │   │                       #   SleepTimer / ResumeStore / PlaybackPrefs / PlayerRouter / PlayMode / PlaylistManager
-│   │   └── ui/
-│   │       ├── compose/        # Compose 界面：MimuTheme / LibraryScreen / SettingsScreen / TrashScreen
-│   │       ├── MainActivity / SettingsActivity / TrashActivity
-│   │       ├── PlayerActivity（WMD3 弧形）/ IpodPlayerActivity（iPod 转盘）
-│   │       ├── SongDetailsActivity / GuideActivity / IpodHomeActivity
-│   │       └── 自绘控件：WavyCircularProgressView / ClickWheelView / SwipeRevealLayout / StackBlur 等
-│   └── res/                    # 方屏布局、MIMUX/MD3/iPod 三套主题、skin_* 语义属性、图标
-└── screenshots/                # 真机截图
-```
+下面按「这个文件是干什么的、什么时候会用到它」逐项说明。改动项目前建议先读这一节。
+
+### 根目录
+
+| 文件 | 作用 |
+| --- | --- |
+| `README.md` | 本文件。项目介绍、安装、构建、文件说明的入口。 |
+| `LICENSE` | **GPL-3.0 全文 + 禁止商用附加条款**。分发或修改时必须随附此文件。末尾的「附加条款」是依 GPLv3 §7 添加的商用限制。 |
+| `CHANGELOG.md` | 更新日志，遵循 Keep a Changelog 格式。`Unreleased` 段记录已进代码但未发版的改动，发版时归档成版本条目。 |
+| `CONTRIBUTING.md` | 贡献指南。写清了代码约定（尤其「列表必须一个 Card 装多行」）、硬件约束、提交信息格式。 |
+| `.gitignore` | 排除构建产物、签名资产、本机配置、内部文档与本地归档。**新增本机相关文件时记得加进来**，避免泄露路径或口令。 |
+| `build.gradle.kts` | 顶层构建文件，只**声明**插件版本（AGP 9.4.1、Kotlin 2.4.21、Compose 编译器插件），不应用。改版本号在这里。 |
+| `settings.gradle.kts` | 声明仓库顺序（阿里云镜像在前、官方源兜底）与模块列表。**仓库顺序会影响 Gradle 缓存命中**，换机器构建失败时先看这里。 |
+| `gradle.properties` | 构建参数：堆内存（`-Xmx1536m`）、关闭并行、`disableLintVital`。R8 内存不足崩溃时调这里。 |
+| `gradlew` / `gradlew.bat` | Gradle wrapper 启动脚本（Linux/macOS 与 Windows）。用它们而不是系统 `gradle`，版本才能锁定。 |
+| `gradle/wrapper/gradle-wrapper.properties` | 指定 Gradle 版本（`distributionUrl` → 9.8.2）。升级 Gradle 只改这一行。 |
+| `gradle/wrapper/gradle-wrapper.jar` | wrapper 引导 jar，由上面的 properties 驱动下载 Gradle。**不要手改**。 |
+| `build_release.cmd` | Windows 一键 release 脚本：`chcp 65001` 保证中文产物名不乱码 → `gradle --stop` 清残留 daemon → `assembleRelease` → 通配校验产物存在。 |
+| `local.properties` | **本机私有，不入库**。只放 `sdk.dir` 指向你的 Android SDK。clone 后需自己创建。 |
+| `signing.properties` | **本机私有，不入库**。正式签名口令来源，见上方「签名配置」。 |
+
+### 应用模块 `app/`
+
+| 文件 | 作用 |
+| --- | --- |
+| `app/build.gradle.kts` | 模块配置：包名 `com.fangcun.music`、版本号、`minSdk 23 / targetSdk 33 / compileSdk 36`、`arm64-v8a` 单 ABI、R8 开关、签名属性读取、依赖列表、`base.archivesName = "方寸音乐"`（决定 APK 文件名）。**改版本号、加依赖、调 ABI 都在这里。** |
+| `app/proguard-rules.pro` | R8 混淆规则。目前只 keep 了 `com.fangcun.music.model.**`（`Song` 要跨进程走广播的 Serializable）。全库无反射，其余靠默认规则。 |
+| `app/src/main/AndroidManifest.xml` | 权限声明（读音频、API≤32 的写权限、前台服务、通知、网络）、Activity 注册与各自主题、前台服务声明。**新增页面必须在这里注册，否则启动崩溃。** |
+
+### 源码 `app/src/main/java/com/fangcun/music/`
+
+**`model/`** — 数据模型
+
+| 文件 | 作用 |
+| --- | --- |
+| `Song.kt` | 歌曲数据类（id / 标题 / 艺术家 / 专辑 / 时长 / 文件路径 / 专辑 ID）。实现 `Serializable` 以便通过广播在 Service 与 Activity 间传递。 |
+
+**`data/`** — 数据访问层（无 UI 依赖）
+
+| 文件 | 作用 |
+| --- | --- |
+| `MusicRepository.kt` | MediaStore 扫描。`scanSongsWithReport()` 返回 `(歌曲列表, 跳过数)`——扫描时用 `File.canRead()` 过滤已删除/不可访问的条目，避免播放到坏文件才报错。 |
+| `LyricsLoader.kt` | 歌词两级来源：先找歌曲同目录同名 `.lrc`，未找到再查 LRCLIB 在线库。返回带时间戳的行列表。 |
+| `MusicBrainzClient.kt` | 歌曲详情补全：MusicBrainz 查专辑/年份/艺人，Cover Art Archive 取封面。带内存缓存，结果回调在主线程。 |
+| `TrashManager.kt` | 回收站。删除 = 移入 `files/trash/` + 写 `trash_index.json`；恢复 = 移回原路径（目录不存在则重建、重名自动加后缀）；永久删除 = 物理删除。 |
+| `FavoriteStore.kt` | 收藏。用 `SharedPreferences` 的 `StringSet` 存文件路径（路径比 MediaStore id 稳定）。**注意 `getStringSet` 返回内部实例，改前必须复制**。删除歌曲时不清理收藏，便于恢复后自动回来。 |
+| `UpdateChecker.kt` | 检查更新。请求 GitHub Releases 公开 API，比对 `tag_name` 与当前版本。**只读、不上报任何设备信息**。失败静默返回「检查失败」。 |
+
+**`player/`** — 播放内核与服务
+
+| 文件 | 作用 |
+| --- | --- |
+| `MusicService.kt` | **前台服务，播放中枢**。持有 `MediaPlayer`，通过 `startService` + action 接收指令、`sendBroadcast` 回传状态。负责播放/暂停/切歌/seek/倍速/倒放编排/通知栏/MediaSession。`stopAllPlayback()` 是所有切歌路径的必经入口（见下方「注意事项」）。 |
+| `ReversePlayer.kt` | 软件倒放引擎。`MediaExtractor` + `MediaCodec` 解码为 PCM → `RandomAccessFile` 从后往前读 → `AudioTrack` 播放。**不依赖系统负倍速**（8541E 硬解不支持）。支持从任意位置开始、解码进度回调、`FinishReason` 四种结束原因。 |
+| `ReverseCacheManager.kt` | 倒放 PCM 缓存。RVP2 格式（24 字节头），缓存键 = MD5(路径\|长度\|修改时间)，LRU 上限 64MB，支持空闲预生成。 |
+| `SleepTimer.kt` | 睡眠定时。到点**暂停**（不停止，保留进度）。用 `SystemClock.elapsedRealtime()` 计时（设备休眠时 `currentTimeMillis` 会跳变）。`onDestroy` 必须 `cancel()`。 |
+| `ResumeStore.kt` | 断点续播。只存路径 + 进度（5 秒取整 + 写盘节流，避免 300ms 一次广播磨损 flash）。**只恢复位置、不自动播放**。 |
+| `PlaybackPrefs.kt` | 播放相关偏好（睡眠档位、模糊背景开关与半径）。独立成 object 是因为 Service 的 `onBind` 返回 null，设置页拿不到实例，只能靠偏好共享。 |
+| `PlayerRouter.kt` | 播放页路由。按用户所选样式分发到 `PlayerActivity` 或 `IpodPlayerActivity`。**所有「打开播放页」的入口都必须走它**，写死类名会导致选了 iPod 却进弧形页。 |
+| `PlayMode.kt` | 播放模式枚举（顺序 / 列表循环 / 单曲循环 / 随机）+ 文案资源映射。 |
+| `PlaylistManager.kt` | 播放列表单例。持有歌曲列表、当前索引、模式；随机模式下维护历史栈以支持「上一首」回退。 |
+
+**`ui/`** — 界面
+
+| 文件 | 作用 |
+| --- | --- |
+| `compose/MimuTheme.kt` | MIMUX 主题封装。以 miuix `lightColorScheme()` 为基底，覆盖主色 `#3482FF`、页底 `#F2F3F5`、卡片纯白。**所有 Compose 页面都要包在 `MimuTheme.Wrap { }` 里**，否则配色不对。 |
+| `compose/LibraryScreen.kt` | 「我的音乐」主列表。官方 `SmallTopAppBar` + 一个 `Card` 装全部 `SuperArrow` 行；行内可收藏/删除。 |
+| `compose/SettingsScreen.kt` | 设置页。`SuperSwitch`（MIMUX 风格 / 模糊背景 / 断点续播）、`SuperCheckbox`（深浅色 / 播放器样式）、`SuperArrow`（睡眠定时 / 模糊程度 / 回收站 / 检查更新 / 许可 / 指南）。 |
+| `compose/TrashScreen.kt` | 回收站列表。每行 `SuperArrow`，尾部「恢复 / 永久删除」。 |
+| `MainActivity.kt` | 主界面宿主。职责：权限申请、MediaStore 扫描、收藏读写、删除确认、断点续播定位；UI 全部委托 `LibraryScreen`。 |
+| `SettingsActivity.kt` | 设置页宿主。读写偏好、下发睡眠定时指令、检查更新与版本弹窗、许可说明。 |
+| `TrashActivity.kt` | 回收站宿主。读写 `TrashManager`、恢复的写权限补求、确认框。 |
+| `PlayerActivity.kt` | **WMD3 弧形播放页**。波浪进度环（`WavyCircularProgressView`）拖动 seek、中心时间大字、倒放/倍速/模式/更多菜单、点击歌名开歌词、模糊封面背景。 |
+| `IpodPlayerActivity.kt` | **iPod 转盘播放页**。封面 + 歌名/艺人 + 线性进度条 + `ClickWheelView`（中心播放暂停、环带扫动快进快退）。点歌名开歌词。 |
+| `IpodHomeActivity.kt` | iPod 主菜单（音乐 / 正在播放 / 随机 / 设置 / 退出），照经典 iPod 交互。 |
+| `SongDetailsActivity.kt` | 歌曲详情整页。大封面 + 曲库信息卡片 + 文件信息卡片，可滚动。 |
+| `GuideActivity.kt` | 首次启动的五步激活向导（欢迎 → 选风格 → 选深浅色 → 选播放器样式 → 手势教学）。 |
+| `ThemeManager.kt` | 主题管理器。管理深浅色、全局风格（MD3 / MIMUX）、播放器样式；`applyTheme()` 在 `setContentView` 前整树换肤。 |
+| `WavyCircularProgressView.kt` | 自绘波浪环形进度（官方 WavyCircularProgressIndicator 形态）。进度端点随播放位置推进，波形相位随倍速行进、暂停即静止；沿环拖动可 seek。 |
+| `WavyProgressBarView.kt` | 自绘波浪线性进度条（早期版本使用，保留）。 |
+| `ClickWheelView.kt` | 自绘 iPod 点击转盘。区分「轻点分区」与「环带拖动」，支持 `DRAG_SCRUB`（扫动快进快退）与 `DRAG_VOLUME`（音量）两种模式。 |
+| `CircularCoverView.kt` | 自绘圆形封面 + 环形进度（早期版本使用，现由 Wavy 版替代）。 |
+| `StackBlur.kt` | **纯 CPU Stack Blur**。滑动窗口实现，复杂度 O(w·h)、与半径无关。API 27 上 `RenderEffect` / RenderScript 都不可用，故自研。 |
+| `BlurBackdropLoader.kt` | 模糊封面背景加载。读内嵌封面 → `inSampleSize` 解码到 112px → Stack Blur → `LruCache` 缓存。 |
+| `AlbumArtLoader.kt` | 列表/播放页封面加载。`MediaMetadataRetriever` 取内嵌图，缩到 256px，`LruCache` 缓存。 |
+| `SwipeRevealLayout.kt` | 可右滑露出操作按钮的列表项容器（传统 View 版，供 iPod 页等使用）。 |
+| `SwipeObserverLayout.kt` | 手势旁听容器：不消费触摸，只识别整页左右快扫（播放页左右滑切换歌词层）。 |
+| `TrashAdapter.kt` / `IpodSongAdapter.kt` | 传统 View 列表适配器（回收站、iPod 歌曲列表）。 |
+
+> `Wmd3PlayerActivity.kt` 是已下线的「完全遵循 WMD3」独立播放页，**不在清单中、不被任何代码引用**，仅作历史保留。
+
+### 资源 `app/src/main/res/`
+
+| 路径 | 作用 |
+| --- | --- |
+| `layout/activity_player.xml` | WMD3 弧形播放页布局（含模糊背景层 + 遮罩 + 波浪环 + 控制栏 + 歌词层）。 |
+| `layout/activity_ipod_player.xml` | iPod 播放页布局（返回栏 + 封面 + 标题 + 进度 + 转盘 + 歌词层）。 |
+| `layout/activity_song_details.xml` | 歌曲详情页布局（封面 + 两张信息卡片）。 |
+| `layout/activity_guide.xml` | 向导页布局（五步内容 + 选项卡）。 |
+| `layout/activity_ipod_home.xml` | iPod 主菜单布局。 |
+| `layout/item_ipod_song.xml` | iPod 歌曲列表行。 |
+| `values/attrs_skin.xml` | **`skin_*` 语义属性定义**。布局只引用 `?attr/skin_*`，不写死色值；两套主题各自映射到自己的色板。 |
+| `values/styles.xml` | 主题定义。`Theme.WatchMusic.Base`（MD3 基座）/ `Theme.WatchMusic.Mimux.Base`（MIMUX 基座）/ `Theme.IpodLight.Base`（iPod 基座）。**所有风格属性只在 `.Base` 里声明一次。** |
+| `values/styles_mimux_accent.xml` | MIMUX 调色 overlay（10 个强调色 + 2 个底色）。 |
+| `values/styles_mimux_window.xml` | MIMUX 窗口样式（Popup / Dialog / 整页 Window）+ 详情页通用行样式。 |
+| `values-v23/styles.xml` | API 23+ 资源变体。**只放 `windowLightStatusBar` 这类版本专属项**，靠 `parent` 指向 `.Base` 继承全部风格属性。 |
+| `values-night/colors_theme.xml` | MD3 深色色板。MIMUX 固定浅色，不读这里。 |
+| `values/colors*.xml` | 三套色板：`colors_theme`（MD3）/ `colors_mimux`（HyperOS）/ `colors_ipod`（经典 iPod）。 |
+| `values/strings.xml` | 全部文案。新增界面文字加在这里，不要硬编码中文到布局。 |
+| `values/dimens*.xml` | 尺寸。`screen_safe_*` 是所有页面的统一安全边距。 |
+| `drawable/mimux_*.xml` | MIMUX 皮肤资源（卡片、FAB、药丸、进度条、弹出面板、对话框背景）。 |
+| `drawable/ic_*.xml` | 矢量图标。 |
+| `mipmap-*/` | 应用启动图标。 |
+
+### 构建产物
+
+| 路径 | 说明 |
+| --- | --- |
+| `app/build/outputs/apk/release/方寸音乐-release.apk` | 交付产物（R8 混淆 + 正式签名）。**不入库**，通过 Releases 分发。 |
+| `app/build/outputs/apk/debug/` | 调试产物，仅供本地验证。 |
+
+## 注意事项
+
+改代码前值得知道的三件事，都是踩过的坑：
+
+1. **切歌必须先停倒放**。`ReversePlayer` 用独立 `AudioTrack`，与 `MediaPlayer` 互不知情。
+   任何「开始播放另一首」的路径都要先调 `MusicService.stopAllPlayback()`，
+   否则上一首在倒放、下一首在正向，两路声音叠加。
+
+2. **`values-v23` 是整体覆盖式变体**。该文件里声明的同名 style 会完全取代 `values/` 里的，
+   未声明的 item 不会继承、只会沿 `parent` 链向上找。所以风格属性只写 `*.Base`，
+   两处同名 style 只做 `parent` 指向。曾经的 bug：v23 只同步 2 个 `skin_*`，
+   导致 API 23+ 上其余 14 个全部回落到 MD3 色板，MIMUX 皮肤在真机上静默失效。
+
+3. **API 27 上不要用系统模糊**。`RenderEffect` 需 API 31，RenderScript 自 Android 12 废弃，
+   Compose `Modifier.blur` 也要 API 31。本项目用自研 `StackBlur`（纯 CPU）。
+   想加强模糊就降 `StackBlur.WORK_SIDE`，不要加大半径（收益递减且变慢）。
 
 ## 隐私说明
 
@@ -118,7 +260,7 @@ FangcunMusic/
 - 所有音乐信息来自本机 MediaStore，不上传；
 - 歌词查询（LRCLIB）、歌曲详情（MusicBrainz / Cover Art Archive）、检查更新（GitHub API）
   均为**单向只读请求**，不附带设备标识、安装 ID 或使用数据；
-- 唯一需要联网的原因是上述三项公开 API 查询，断网时全部功能（除在线歌词 / 详情补全）可正常使用。
+- 断网时除「在线歌词 / 详情补全 / 检查更新」外，全部功能可正常使用。
 
 ## 致谢
 
@@ -135,7 +277,7 @@ FangcunMusic/
 
 本项目以 **GNU General Public License v3.0** 开源，并依 GPLv3 第 7 条附加**禁止盈利**条款：
 
-- ✅ 可自由使用、修改、分发（含商用以外的任何用途）
+- ✅ 可自由使用、修改、分发（非营利用途）
 - ✅ 分发修改版须同样以 GPL-3.0 开源
 - ❌ **禁止**付费销售、广告 / 内购变现、付费服务捆绑、数据商业化等营利行为
 - ⚠️ 软件按「现状」提供，不附带任何担保
