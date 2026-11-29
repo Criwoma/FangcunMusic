@@ -28,7 +28,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalContext
+import com.fangcun.music.player.MusicService
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -280,6 +283,7 @@ private fun CompactAction(
  * - 行背景用略深的 `secondaryContainer`（浅蓝灰），与白色卡片形成明确对比；
  *   之前用 `background` 与页面同色，行与行糊在一起看不出卡片感。
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun SongRow(
     song: Song,
@@ -290,6 +294,54 @@ private fun SongRow(
     onDelete: () -> Unit
 ) {
     val c = MiuixTheme.colorScheme
+    // 0.10.6：长按行 → 下一首播放 / 加入队列（队列真正可用的入口）
+    var showMenu by remember { mutableStateOf(false) }
+    val ctx = LocalContext.current
+    if (showMenu) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showMenu = false },
+            title = { Text(song.title.ifEmpty { "未知曲目" }, fontSize = 14.sp) },
+            text = {
+                Column {
+                    Text(
+                        text = "下一首播放",
+                        fontSize = 14.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                showMenu = false
+                                MusicService.send(ctx, MusicService.ACTION_PLAY_NEXT) {
+                                    putExtra(MusicService.EXTRA_SONG, song)
+                                }
+                            }
+                            .padding(vertical = 10.dp)
+                    )
+                    Text(
+                        text = "加入队列",
+                        fontSize = 14.sp,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                showMenu = false
+                                MusicService.send(ctx, MusicService.ACTION_ADD_TO_QUEUE) {
+                                    putExtra(MusicService.EXTRA_SONG, song)
+                                }
+                            }
+                            .padding(vertical = 10.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                Text(
+                    text = "关闭",
+                    fontSize = 13.sp,
+                    modifier = Modifier
+                        .clickable { showMenu = false }
+                        .padding(8.dp)
+                )
+            }
+        )
+    }
 
     Row(
         Modifier
@@ -297,7 +349,7 @@ private fun SongRow(
             .padding(bottom = 5.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(if (playing) c.primary.copy(alpha = 0.10f) else c.secondaryContainer.copy(alpha = 0.55f))
-            .clickable(onClick = onClick)
+            .combinedClickable(onClick = onClick, onLongClick = { showMenu = true })
             .padding(start = 8.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

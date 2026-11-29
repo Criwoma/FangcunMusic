@@ -290,7 +290,7 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_prev),
+                        painter = painterResource(R.drawable.ic_back_arrow),
                         contentDescription = "返回",
                         modifier = Modifier.size(18.dp),
                         tint = MimuTheme.TextPrimary
@@ -338,23 +338,17 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                         .shadow(16.dp, RoundedCornerShape(22.dp))
                         .clip(RoundedCornerShape(22.dp))
                         .background(Color(0xFFE7EBF1))
-                        // 0.10.6：封面手势（借鉴 Spotify 手表版）—— 单击播放暂停、双击下一首、
-                        // 长按进歌曲详情（原来点封面进详情的行为移到长按）。
-                        // 这里只用一个 combinedClickable，不再叠 clickable，避免两套点击手势打架。
-                        // 注意：为了区分单击 / 双击，单击会在系统双击判定时间（约 300ms）之后才触发
-                        .combinedClickable(
-                            onClick = { MusicService.send(context, MusicService.ACTION_TOGGLE) },
-                            onDoubleClick = { MusicService.send(context, MusicService.ACTION_NEXT) },
-                            onLongClick = {
-                                ui.song?.let { s ->
-                                    context.startActivity(
-                                        Intent(context, SongDetailsActivity::class.java).apply {
-                                            putExtra(SongDetailsActivity.EXTRA_SONG_PATH, s.data)
-                                        }
-                                    )
-                                }
+                        // 0.10.6 修复：点封面 = 歌曲详情。
+                        // 之前误改成「单击播放/暂停、双击下一首」，用户实测以为详情没了，明确要求改回。
+                        .clickable {
+                            ui.song?.let { s ->
+                                context.startActivity(
+                                    Intent(context, SongDetailsActivity::class.java).apply {
+                                        putExtra(SongDetailsActivity.EXTRA_SONG_PATH, s.data)
+                                    }
+                                )
                             }
-                        ),
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     val bmp = cover
