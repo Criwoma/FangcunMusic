@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- 在线电台扩展（0.10.6）：本功能专属文案，不改动 strings.xml -->
-    <string name="online_title">在线电台</string>
-    <string name="online_intro">在线电台是可选扩展，默认关闭。启用后可从公开目录搜索并播放网络电台，无需账号或密钥。</string>
+    <string name="online_title">在线听歌</string>
+    <string name="online_intro">在线听歌是可选扩展，默认关闭。启用后可从公开目录搜索并播放网络电台，无需账号或密钥。</string>
     <string name="online_note">本期仅接入 Radio Browser（公开电台目录）。音频流由各电台提供，版权归相应电台所有。</string>
     <string name="online_providers">音源</string>
     <string name="online_enable">下载并启用</string>

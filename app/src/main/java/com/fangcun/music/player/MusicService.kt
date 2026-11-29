@@ -116,10 +116,10 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
          * 通知栏「倍速」键的循环档位（0.10.5 起播放页改为滑杆 / 输入框，
          * 这里只保留一组常用档位给通知栏快速切换）。
          */
-        val SPEED_STEPS = floatArrayOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f)
+        val SPEED_STEPS = floatArrayOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f, 4.0f)
 
-        /** 正常上限：8×（再高不可能真实变速，会退化为快进） */
-        const val MAX_NORMAL_SPEED = 8f
+        /** 正常上限：4×（0.10.6；5× 及以上这块表的引擎会失效，不再提供） */
+        const val MAX_NORMAL_SPEED = 4f
 
         /**
          * 实验性上限：60×（0.10.5 由 200× 下调）。

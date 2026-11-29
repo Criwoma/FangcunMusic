@@ -92,28 +92,7 @@ fun SettingsScreen(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 20.dp)
         ) {
-            // ── 外观：一张 Card，内部多行 ──
-            item { SmallTitle(text = "外观") }
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    // 0.10.5：MIMUX 风格开关已移除 —— 全局只有这一套风格，留着只会误导
-                    SuperCheckbox(
-                        title = "浅色",
-                        checked = themeMode == 1,
-                        onCheckedChange = { if (it) onThemeModeChange(1) }
-                    )
-                    SuperCheckbox(
-                        title = "深色",
-                        checked = themeMode == 2,
-                        onCheckedChange = { if (it) onThemeModeChange(2) }
-                    )
-                    SuperCheckbox(
-                        title = "跟随系统",
-                        checked = themeMode == 0,
-                        onCheckedChange = { if (it) onThemeModeChange(0) }
-                    )
-                }
-            }
+            // ── 外观（0.10.6：只保留浅色，整组移除，不再让用户选深浅/跟随系统）──
 
             // ── 播放器样式 ──
             item { SmallTitle(text = "播放器样式") }
@@ -186,7 +165,7 @@ fun SettingsScreen(
             item {
                 Card(Modifier.fillMaxWidth()) {
                     SuperArrow(
-                        title = "在线电台",
+                        title = "在线听歌",
                         summary = "网络电台 · Radio Browser（扩展）",
                         onClick = onOpenOnline
                     )

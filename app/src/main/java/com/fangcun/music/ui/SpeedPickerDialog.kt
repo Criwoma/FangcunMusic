@@ -10,100 +10,108 @@ import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import com.fangcun.music.R
 import com.fangcun.music.player.MusicService
-import com.fangcun.music.player.PlaybackPrefs
 import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * 倍速选择弹层（0.10.5 新增）。
+ * 倍速弹层（0.10.6 重写）。
  *
- * ★ 为什么不再用「点一下切一档」：
- *   用户要在 0.5×–8× 之间自由取值，档位循环既慢又选不准。这里改成滑杆。
- *
- * ★ 实验性 200×：
- *   200 的长度上用滑杆根本没法精确划，所以开关打开后**隐藏滑杆、换成数字输入框**
- *   （上限 200）。开关在「设置 → 实验性」里，默认关闭。
- *
- * ★ 对话框主题：必须用完整主题 Theme.WatchMusic.Mimux.AlertDialog。
- *   曾经把 ThemeOverlay 当基础主题，show() 时 inflate 按钮直接崩（见交接指南 2.8）。
+ * 三轮实测后的最终形态：
+ * - **上限 4×**：这块表的播放引擎在 5× 及以上会失效（用户实测），所以 5× 以上直接去掉；
+ *   4× 以内是真实出声的变速，没有静音快进这种假功能。
+ * - **滑杆 + 输入框同时可用**：滑杆快，输入精确（1.25 这种值拖不准）。
+ * - **还原 1.0×**：听播客/有声书临时拉快后一键回原速。
+ * - 主题必须用完整 MIMUX AlertDialog（overlay 会在 inflate 按钮时崩，见交接指南 2.8）。
  */
 object SpeedPickerDialog {
 
+    /** 0.5×–4×，滑杆 140 格（0.025 一格），显示时按 0.05 取整 */
+    private const val MIN_SPEED = 0.5f
+    private const val SLIDER_MAX = 140
+
     fun show(activity: Activity, current: Float, onPick: (Float) -> Unit) {
-        // >8× 静音快进已停用：只保留滑杆（0.5–8×，真实出声）
-        val turbo = false
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_speed, null, false)
         val valueText = view.findViewById<TextView>(R.id.speed_value)
         val bar = view.findViewById<SeekBar>(R.id.speed_bar)
         val input = view.findViewById<EditText>(R.id.speed_input)
         val hint = view.findViewById<TextView>(R.id.speed_hint)
 
-        val picked = floatArrayOf(current.coerceIn(0.5f, if (turbo) 200f else 8f))
+        val picked = floatArrayOf(current.coerceIn(MIN_SPEED, MusicService.MAX_NORMAL_SPEED))
 
-        if (turbo) {
-            bar.visibility = View.GONE
-            input.visibility = View.VISIBLE
-            input.setText(trimNumber(picked[0]))
-            input.setSelection(input.text.length)
-            hint.text = "实验性 60×：直接输入 0.5 – 60"
+        // 把 0.5–4 映射到 0–140
+        fun toProgress(v: Float): Int =
+            (((v - MIN_SPEED) / (MusicService.MAX_NORMAL_SPEED - MIN_SPEED)) * SLIDER_MAX)
+                .roundToInt().coerceIn(0, SLIDER_MAX)
+
+        fun toSpeed(progress: Int): Float =
+            (MIN_SPEED + progress / SLIDER_MAX.toFloat() * (MusicService.MAX_NORMAL_SPEED - MIN_SPEED))
+                .let { (it * 20f).roundToInt() / 20f }
+                .coerceIn(MIN_SPEED, MusicService.MAX_NORMAL_SPEED)
+
+        val render = { raw: Float ->
+            picked[0] = ((raw.coerceIn(MIN_SPEED, MusicService.MAX_NORMAL_SPEED)) * 20f).roundToInt() / 20f
             valueText.text = format(picked[0])
-            input.setOnEditorActionListener { _, actionId, _ ->
-                if (actionId == EditorInfo.IME_ACTION_DONE) {
-                    parse(input.text.toString())?.let {
-                        picked[0] = it
-                        valueText.text = format(it)
-                    }
-                    true
-                } else false
+            val p = toProgress(picked[0])
+            if (bar.progress != p) bar.progress = p
+            if (!input.hasFocus()) input.setText(trimNumber(picked[0]))
+        }
+
+        bar.max = SLIDER_MAX
+        input.visibility = View.VISIBLE
+        hint.text = "拖动或直接输入 0.5 – 4×"
+        render(picked[0])
+
+        bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (!fromUser) return
+                picked[0] = toSpeed(progress)
+                valueText.text = format(picked[0])
+                input.setText(trimNumber(picked[0]))
             }
-        } else {
-            bar.visibility = View.VISIBLE
-            input.visibility = View.GONE
-            hint.text = "0.5× – 8×，拖动选择"
-            bar.max = 150
-            bar.progress = (((picked[0] - 0.5f) / 7.5f) * 150f).roundToInt().coerceIn(0, 150)
-            valueText.text = format(picked[0])
-            bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-                override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                    val v = 0.5f + progress / 150f * 7.5f
-                    // 0.05 步进取整，避免出现 3.2837× 这种数字
-                    picked[0] = (v * 20f).roundToInt() / 20f
-                    valueText.text = format(picked[0])
+
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+
+        val commitInput = {
+            val parsed = input.text.toString().trim().toFloatOrNull()
+            if (parsed == null || parsed.isNaN() || parsed <= 0f) {
+                render(picked[0])
+            } else {
+                val clamped = parsed.coerceIn(MIN_SPEED, MusicService.MAX_NORMAL_SPEED)
+                if (clamped != parsed) {
+                    android.widget.Toast.makeText(
+                        activity,
+                        "倍速范围 0.5 – 4×，已按 ${format(clamped)} 应用",
+                        android.widget.Toast.LENGTH_SHORT
+                    ).show()
                 }
-                override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-            })
+                render(clamped)
+            }
+        }
+        input.setOnFocusChangeListener { _, hasFocus -> if (!hasFocus) commitInput() }
+        input.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_DONE) {
+                commitInput()
+                true
+            } else false
         }
 
         AlertDialog.Builder(activity, R.style.Theme_WatchMusic_Mimux_AlertDialog)
-            .setTitle(if (turbo) "倍速（最高 60×）" else "倍速")
+            .setTitle("倍速")
             .setView(view)
             .setPositiveButton("应用") { _, _ ->
-                if (turbo) {
-                    val typed = parse(input.text.toString())
-                    if (typed == null) {
-                        android.widget.Toast.makeText(activity, "请输入 0.5 – 200 之间的数字", android.widget.Toast.LENGTH_SHORT).show()
-                        return@setPositiveButton
-                    }
-                    picked[0] = typed
-                }
+                commitInput()
                 onPick(picked[0])
             }
+            .setNeutralButton("还原 1.0×") { _, _ -> onPick(1.0f) }
             .setNegativeButton("取消", null)
             .show()
     }
 
-    /** 解析输入并夹到 0.5 – 200；非法返回 null */
-    private fun parse(text: String): Float? {
-        val v = text.trim().toFloatOrNull() ?: return null
-        if (v.isNaN() || v <= 0f) return null
-        return v.coerceIn(0.5f, MusicService.MAX_TURBO_SPEED)
-    }
-
     private fun format(v: Float): String = String.format(Locale.US, "%.2f×", v)
 
-    private fun trimNumber(v: Float): String {
-        val s = String.format(Locale.US, "%.2f", v)
-        return s.trimEnd('0').trimEnd('.')
-    }
+    /** 输入框里不带「×」，去掉末尾多余的 0（1.50 → 1.5） */
+    private fun trimNumber(v: Float): String =
+        String.format(Locale.US, "%.2f", v).trimEnd('0').trimEnd('.')
 }

@@ -335,7 +335,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
             // ── 点击转盘 ──
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 ClickWheel(
-                    diameter = 186.dp,
+                    diameter = 206.dp,
                     playing = ui.playing,
                     onMenu = { showMenu = true },
                     onPrev = { MusicService.send(context, MusicService.ACTION_PREV) },
