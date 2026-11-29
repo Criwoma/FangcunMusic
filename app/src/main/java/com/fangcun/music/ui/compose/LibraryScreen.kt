@@ -58,12 +58,16 @@ fun LibraryScreen(
     favoriteIds: Set<String>,
     favoriteOnly: Boolean,
     currentPath: String?,
+    query: String,
+    onQueryChange: (String) -> Unit,
     onSongClick: (Int) -> Unit,
     onToggleFavorite: (Song) -> Unit,
     onDelete: (Song) -> Unit,
     onToggleFavoriteOnly: () -> Unit,
     onOpenSettings: () -> Unit,
-    onOpenPlayer: () -> Unit
+    onOpenPlayer: () -> Unit,
+    onPlayAll: () -> Unit,
+    onShuffleAll: () -> Unit
 ) {
     val c = MiuixTheme.colorScheme
 
@@ -112,7 +116,54 @@ fun LibraryScreen(
             return@Column
         }
 
-        SmallTitle(text = if (favoriteOnly) "收藏" else "全部歌曲（${songs.size}）")
+        // 快捷操作（0.10.4）：播放全部 / 随机播放
+        // 放在列表上方而非顶栏：方屏顶栏只有 368dp，塞第三个图标会挤掉标题
+        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+            SuperArrow(
+                title = "播放全部",
+                summary = "从第一首开始顺序播放",
+                onClick = onPlayAll,
+                startAction = {
+                    Icon(
+                        painterResource(R.drawable.ic_play),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = c.primary
+                    )
+                    Spacer(Modifier.width(10.dp))
+                }
+            )
+            SuperArrow(
+                title = "随机播放",
+                summary = "切换随机模式并立即开始",
+                onClick = onShuffleAll,
+                startAction = {
+                    Icon(
+                        painterResource(R.drawable.ic_more_vert),
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                        tint = c.primary
+                    )
+                    Spacer(Modifier.width(10.dp))
+                }
+            )
+        }
+
+        // 搜索框（0.10.4）：曲库上百首后靠滚动找人不可用
+        SearchField(
+            query = query,
+            onQueryChange = onQueryChange,
+            resultCount = songs.size,
+            modifier = Modifier.padding(horizontal = 12.dp)
+        )
+
+        SmallTitle(text = if (favoriteOnly) "收藏（${songs.size}）" else "全部歌曲（${songs.size}）")
+
+        if (songs.isEmpty()) {
+            // 有查询但无命中：与「曲库为空」区分，否则用户以为歌丢了
+            EmptyState(text = "没有匹配的歌曲", modifier = Modifier.fillMaxSize())
+            return@Column
+        }
 
         // ★ 一个 Card 装全部歌曲行 —— 与原版 HyperOS 列表一致
         LazyColumn(
