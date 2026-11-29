@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 曲库 0.10.7 第二批文案：只放 strings_library.xml 里没有的新条目，
+     避免与既有 lib_* 资源重名（同名会直接编译失败）。 -->
+<resources>
+    <!-- 曲库列表标题 -->
+    <string name="lib2_all_songs">全部歌曲</string>
+    <string name="lib2_song_count_fmt">%1$d 首</string>
+
+    <!-- 顶栏「歌单」入口的无障碍描述 -->
+    <string name="lib2_open_playlists">本地歌单</string>
+
+    <!-- 歌单详情页顶栏：一键播放整个歌单 -->
+    <string name="lib_playlist_play_all">播放全部</string>
+
+    <!-- 索引条与音柱的无障碍描述 -->
+    <string name="lib2_index_bar">字母索引</string>
+    <string name="lib2_playing_bars">正在播放</string>
+</resources>
