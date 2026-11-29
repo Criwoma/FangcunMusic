@@ -65,6 +65,15 @@
             android:exported="false"
             android:theme="@style/Theme.IpodLight" />
 
+        <!-- Cover Flow 播放页（0.10.7 新增）：iOS 6 同款 3D 封面墙 + 专辑曲目列表。
+             用 IpodLight 只为窗口底色是浅色（Compose 内容自带配色），
+             避免冷启动时先闪一帧黑底；singleTask 与 MIMUX 页一致，防止从通知反复进入叠实例 -->
+        <activity
+            android:name=".ui.CoverFlowPlayerActivity"
+            android:exported="false"
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.IpodLight" />
+
         <!-- iPod 主界面：仿经典 iPod 主菜单（浅色主题） -->
         <activity
             android:name=".ui.IpodHomeActivity"

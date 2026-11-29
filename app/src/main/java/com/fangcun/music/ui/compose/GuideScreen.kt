@@ -348,6 +348,13 @@ private fun StylePage(style: Int, onSelect: (Int) -> Unit) {
                     selected = style == ThemeManager.STYLE_IPOD,
                     onClick = { onSelect(ThemeManager.STYLE_IPOD) }
                 )
+                CardDivider()
+                StyleOption(
+                    title = stringResource(R.string.g2_style_coverflow),
+                    desc = stringResource(R.string.g2_style_coverflow_desc),
+                    selected = style == ThemeManager.STYLE_COVERFLOW,
+                    onClick = { onSelect(ThemeManager.STYLE_COVERFLOW) }
+                )
             }
         }
     }
@@ -545,6 +552,9 @@ private fun InfoRow(title: String, desc: String) {
     }
 }
 
-/** 历史值归一化：0（ARC）/ 1（WMD3）都已下线，统一回 MIMUX */
-private fun normalizeStyle(style: Int): Int =
-    if (style == ThemeManager.STYLE_IPOD) ThemeManager.STYLE_IPOD else ThemeManager.STYLE_MIMUX
+/** 历史值归一化：0（ARC）/ 1（WMD3）都已下线，统一回 MIMUX；iPod / Cover Flow 原样保留 */
+private fun normalizeStyle(style: Int): Int = when (style) {
+    ThemeManager.STYLE_IPOD -> ThemeManager.STYLE_IPOD
+    ThemeManager.STYLE_COVERFLOW -> ThemeManager.STYLE_COVERFLOW
+    else -> ThemeManager.STYLE_MIMUX
+}

@@ -27,11 +27,13 @@
 
     <!-- 第 3 步：播放器样式 -->
     <string name="g2_style_title">播放器样式</string>
-    <string name="g2_style_body">二选一，之后也能在设置里换。</string>
+    <string name="g2_style_body">三选一，之后也能在设置里换。</string>
     <string name="g2_style_mimux">MIMUX 播放器</string>
     <string name="g2_style_mimux_desc">模糊封面背景 · 药丸快捷区</string>
     <string name="g2_style_ipod">iPod 转盘</string>
     <string name="g2_style_ipod_desc">独立页面 · 经典点击轮</string>
+    <string name="g2_style_coverflow">Cover Flow</string>
+    <string name="g2_style_coverflow_desc">iOS 6 同款 · 3D 封面墙翻专辑</string>
 
     <!-- 第 4 步：手势与入口 -->
     <string name="g2_gesture_title">手势与入口</string>

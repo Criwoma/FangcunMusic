@@ -125,10 +125,15 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         const val MAX_NORMAL_SPEED = 4f
 
         /**
-         * 实验性上限：60×（0.10.5 由 200× 下调）。
-         * 实测：8× 真实出声可达 7.86×；>8× 是静音 seek 快进，CPU 只占 3% 左右，
-         * 真正的限制是「每 300ms 跳 speed×0.3 秒」——200× 一次跳 60 秒，完全没法看。
+         * 历史上限：60×（0.10.5 由 200× 下调；0.10.6 起 UI 与档位都收到 [MAX_NORMAL_SPEED]，**本常量已无引用**）。
+         *
+         * 保留而不删的原因：下面的说明是这个项目关于「快进模式到底能多快」的唯一实测记录，
+         * 以后若重新开高倍速（例如换了性能更好的设备）可以直接拿来用。
+         *
+         * 实测：>8× 只能走「静音 + ticker seek」，CPU 只占 3% 左右，
+         * 真正的限制是「每 300ms 跳 speed×0.3 秒」——200× 一次跳 60 秒，完全没法看；
          * 60× 一次跳 18 秒，4 分钟的歌约 4 秒扫完，是这块表上可用的极限。
+         * 但 5× 及以上 MediaPlayer 根本不做真实变速，用户开了只觉得「没反应」，所以不再暴露入口。
          */
         const val MAX_TURBO_SPEED = 60f
 
@@ -263,7 +268,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
                     audibleTicks = 0
                 }
 
-                // 快进模式（>8× 或系统拒绝高倍速）：引擎按 1× 跑且已静音，
+                // 快进模式（>4× 或系统拒绝高倍速）：引擎按 1× 跑且已静音，
                 // 由这里按倍速推进位置；尾部留 500ms 让 onCompletion 正常触发。
                 if (turboSeekSpeed > 0f) {
                     val dur = mediaPlayer?.duration ?: 0
@@ -301,9 +306,9 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         PlaylistManager.mode = PlayMode.fromName(prefs.getString(KEY_PLAY_MODE, null))
         speed = prefs.getFloat(KEY_SPEED, 1.0f)
-        // 0.10.5：倍速是连续值（滑杆 / 输入框），不再要求命中固定档位；
-        // 下限 0.5×，上限按「实验性 200×」开关决定。
-        // 0.10.5：倍速上限固定 8×（>8× 静音快进已停用）
+        // 倍速是连续值（滑杆 / 输入框），不再要求命中固定档位；
+        // 下限 0.5×，上限 4×（MAX_NORMAL_SPEED）——5× 及以上这块表的引擎不做真实变速，
+        // 设了既不变调也不出声，0.10.6 起 UI 入口与档位一并收到 4×。
         speed = speed.coerceIn(0.5f, MAX_NORMAL_SPEED)
 
         // 初始化软件倒放引擎（倒放重做）：解码 PCM 反向写入 AudioTrack
@@ -478,7 +483,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
     /** 当前正在播的曲目（onError 时以它为准，不依赖 PlaylistManager 的时序） */
     private var playingSong: Song? = null
 
-    /** >0 = 快进模式：该值即目标倍速，由 ticker 每 300ms 按它 seek 推进（>8× 或系统拒绝高倍速时） */
+    /** >0 = 快进模式：该值即目标倍速，由 ticker 每 300ms 按它 seek 推进（>4× 或系统拒绝高倍速时） */
     private var turboSeekSpeed = 0f
 
     /** 是否处于「全列表都放不出来」的错误态（只影响提示，不阻止下次播放） */
@@ -790,14 +795,19 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
      * 直接设置倍速并持久化（0.10.5 新增）。
      *
      * 上限规则：
-     * - 默认 8×：本机能真实变速的实际上限；
-     * - 设置 → 实验性 → 打开「200× 倍速」后放宽到 200×。
-     *   >8× 时 MediaPlayer 不可能真实输出，服务改用「静音 + 按 tick seek 快进」
-     *   （见 ticker 里的 turboSeekSpeed），语义上是快进，而不是把声音变调。
+     * - 上限 4×（[MAX_NORMAL_SPEED]）：本机能真实变速的实际可用上限；
+     * - 0.10.5 曾有「实验性」开关放宽到 8× / 60× / 200×，0.10.6 起该开关与相关档位全部移除。
+     *   >4× 时 MediaPlayer 不做真实变速，服务只能退化成「静音 + 按 tick seek 快进」
+     *   （见 ticker 里的 turboSeekSpeed），语义上是快进而不是把声音变调。
+     *
+     * 关于「到底能到几倍」的两条互相矛盾的实测记录，都留着备查：
+     * - 0.10.5 用 playbackParams 回读时测到 8× 报告 7.86×；
+     * - 但用户实际使用反馈 **5× 及以上直接失效**（设了没反应 / 不出声）。
+     * 以用户体感为准，所以收到 4× —— 宁可少一个档，也不要留一个看起来能选、实际不生效的假选项。
      */
     private fun setSpeed(value: Float) {
-        // 0.10.5：>8× 只能静音 seek 快进，本质是「跳位置」，不配叫倍速，已停用。
-        // 只保留真实出声的 0.5×–8×（这块表实测 8× 可达 7.86×）。
+        // >4× 只能静音 seek 快进，本质是「跳位置」，不配叫倍速，已停用。
+        // 只保留真实出声的 0.5×–4×（5× 及以上用户实测无效，见上面的 KDoc）。
         speed = value.coerceIn(0.5f, MAX_NORMAL_SPEED)
         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putFloat(KEY_SPEED, speed).apply()
@@ -945,9 +955,12 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
     /**
      * 把指定速度应用到播放器（仅在已 prepare 的实例上调用）。
      *
-     * 0.10.5：>8× 或系统拒绝高倍速时退化为「快进模式」—— 静音、引擎按 1× 跑，
-     * 由 ticker 每 300ms 按倍速 seek 推进位置。这样 8×/200× 在弱硬件上也能用，
+     * 系统拒绝高倍速时退化为「快进模式」—— 静音、引擎按 1× 跑，
+     * 由 ticker 每 300ms 按倍速 seek 推进位置。这样弱硬件上 3× / 4× 至少还能用，
      * 代价是没有声音（快进本来也不需要声音）。
+     *
+     * >4× 的分支（`target > MAX_NORMAL_SPEED`）是 0.10.5 高倍速时代的遗留：
+     * 0.10.6 起 UI 上送不进 >4× 的值，这条分支实际走不到，保留只为防御调用方绕过 UI 直接下发。
      */
     private fun setPlayerSpeed(target: Float) {
         val player = mediaPlayer ?: return
@@ -976,7 +989,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         try {
             player.playbackParams = player.playbackParams.setSpeed(target)
         } catch (e: Exception) {
-            // 2× 以上个别设备会直接抛异常：退化为快进模式，保证「选了 8× 就能用」
+            // 2× 以上个别设备会直接抛异常：退化为快进模式，保证「选了 3× / 4× 至少能走」
             if (target > 2.0f) {
                 turboSeekSpeed = target
                 try { player.setVolume(0f, 0f) } catch (e2: Exception) { /* 忽略 */ }

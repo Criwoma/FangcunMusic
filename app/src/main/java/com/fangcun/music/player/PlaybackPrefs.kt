@@ -54,14 +54,16 @@ object PlaybackPrefs {
         prefs(context).edit().putInt(KEY_SLEEP_MINUTES, minutes).apply()
     }
 
-    // ---------- 实验性：200× 倍速（0.10.5） ----------
+    // ---------- 已废弃：高倍速开关（0.10.5 引入，0.10.6 起无调用方） ----------
 
     private const val KEY_TURBO_SPEED = "turbo_speed_enabled"
 
     /**
-     * 是否允许倍速超过 8×（最高 200×）。
-     * 默认关闭：>8× 时 MediaPlayer 不可能真实变速，服务会退化为「静音 + seek 快进」，
-     * 所以藏进「实验性」里，避免普通用户误以为是正常播放。
+     * 【已废弃，无任何调用方】原本是「实验性：允许倍速超过 8×」的开关。
+     *
+     * 为什么留着：老用户的偏好里可能已有这个 key，读出来也无害；等确认没人再需要时再连方法一起删。
+     * 为什么废弃：0.10.5 已把设置页的「实验性」分组移除，0.10.6 又把倍速上限收到 4×
+     * （5× 及以上这块表的引擎不做真实变速，设了没反应），这个开关已经没有任何入口能改到。
      */
     fun isTurboSpeedEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_TURBO_SPEED, false)

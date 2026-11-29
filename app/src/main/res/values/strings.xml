@@ -141,7 +141,7 @@
     <string name="guide_tip_mode">• 模式：底栏模式键切换 顺序 / 循环 / 单曲 / 随机</string>
     <string name="guide_tip_speed">• 倍速：底栏倍速键切换 0.5x–2x 六档</string>
     <string name="guide_tip_reverse">• 倒放：底栏倒放键一键反向播放，再按恢复</string>
-    <string name="guide_tip_switch">• 换样式：设置 → 播放器样式（MIMUX / iPod）</string>
+    <string name="guide_tip_switch">• 换样式：设置 → 播放器样式（MIMUX / iPod / Cover Flow）</string>
     <string name="guide_manual_entry">使用指南</string>
     <string name="guide_restart">重新查看激活向导</string>
     <string name="settings_theme_section">外观</string>

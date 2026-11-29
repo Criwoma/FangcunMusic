@@ -343,7 +343,6 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
               <div class="setrow"><span>模糊封面背景</span><i>开</i></div>
               <div class="setrow"><span>播放器样式</span><i>MIMUX ▾</i></div>
               <div class="dd">
-                <div class="opt">WMD3 弧形</div><div class="hr"></div>
                 <div class="opt">iPod 转盘</div><div class="hr"></div>
                 <div class="opt sel">MIMUX 播放器</div>
               </div>
@@ -358,8 +357,8 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
 
   <div class="marquee" aria-hidden="true">
     <div class="track">
-      <span>本地播放</span><span>软件倒放</span><span>模糊封面</span><span>睡眠定时</span><span>断点续播</span><span>搜索</span><span>收藏</span><span>歌词校正</span><span>回收站</span><span>两种播放页</span>
-      <span>本地播放</span><span>软件倒放</span><span>模糊封面</span><span>睡眠定时</span><span>断点续播</span><span>搜索</span><span>收藏</span><span>歌词校正</span><span>回收站</span><span>两种播放页</span>
+      <span>本地播放</span><span>软件倒放</span><span>模糊封面</span><span>睡眠定时</span><span>断点续播</span><span>搜索</span><span>收藏</span><span>歌词校正</span><span>回收站</span><span>Cover Flow</span><span>三种播放页</span>
+      <span>本地播放</span><span>软件倒放</span><span>模糊封面</span><span>睡眠定时</span><span>断点续播</span><span>搜索</span><span>收藏</span><span>歌词校正</span><span>回收站</span><span>Cover Flow</span><span>三种播放页</span>
     </div>
   </div>
 
@@ -375,6 +374,9 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
         <article class="card reveal d1"><div class="k">☾</div><h3>睡眠定时</h3><p>到点自动暂停并保留进度；倒计时活在服务里，锁屏、退出设置页都继续计时。</p></article>
         <article class="card reveal d2"><div class="k">⏱</div><h3>断点续播</h3><p>再进来就停在昨天的那一句。只恢复位置，不自动出声；进度 5 秒粒度落盘，不磨闪存。</p></article>
         <article class="card reveal d3"><div class="k">⌕</div><h3>搜索与收藏</h3><p>按歌名、艺术家、专辑实时过滤，可与「只看收藏」叠加；收藏按文件路径持久化。</p></article>
+        <article class="card reveal d1"><div class="k">☰</div><h3>队列与歌单</h3><p>长按任意歌曲「下一首播放」或「加入队列」；歌单可建、可改名、可播全部，文件失效会明确标注。</p></article>
+        <article class="card reveal d2"><div class="k">◈</div><h3>自定义字体</h3><p>导入本机 TTF / OTF，或一键下载三套 OFL 开源字体；选中后全局生效，列表、设置、播放页一起换。</p></article>
+        <article class="card reveal d3"><div class="k">≈</div><h3>在线听歌</h3><p>可选扩展，默认不启用。当前接入免 key 的 Radio Browser 公开电台目录，其余数据源陆续接入。</p></article>
       </div>
     </div>
   </section>
@@ -382,12 +384,13 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
   <section id="players">
     <div class="wrap">
       <span class="eyebrow reveal">Players</span>
-      <h2 class="reveal">两种播放页，<span class="em">随心情换</span></h2>
+      <h2 class="reveal">三种播放页，<span class="em">随心情换</span></h2>
       <p class="lead reveal d1">设置页用下拉控件切换；所有入口（列表、通知栏、蓝牙）统一走路由，不会再出现「选了却进不去」。WMD3 弧形页已整页下线。</p>
       <div class="players">
         <div class="tabs reveal d1">
           <button class="tab on" data-tab="0"><b>MIMUX 播放器</b><i>模糊封面 · 呼吸封面 · 药丸快捷区</i></button>
           <button class="tab" data-tab="2"><b>iPod 转盘</b><i>经典点击转盘 · 轮盘拖动调音量</i></button>
+          <button class="tab" data-tab="4"><b>Cover Flow</b><i>iOS 6 同款 · 3D 封面墙翻专辑</i></button>
         </div>
         <div class="pv reveal d2">
           <div class="pv-item on" data-pv="0">
@@ -400,6 +403,12 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
             <h4>iPod 转盘</h4>
             <p>照经典 iPod Now Playing 重做：白底、左图右文、细进度条、手绘点击转盘。</p>
             <ul><li>上方 MENU、左右上一首/下一首、下方播放暂停</li><li>沿轮盘拖动调音量，右上角出现分段音量条</li><li>MENU 呼出经典菜单：模式 / 倍速 / 倒放 / 歌词 / 歌曲详情</li></ul>
+            <div class="pv-shot"></div>
+          </div>
+          <div class="pv-item" data-pv="4">
+            <h4>Cover Flow</h4>
+            <p>把 Cover Flow 的交互搬到方屏上，皮相仍是 HyperOS：浅灰页底、白色圆角卡片、蓝色强调。封面墙按专辑翻页，侧边透视倾斜、齐齐看向中间。</p>
+            <ul><li>左右拖动翻专辑，松手按弹簧吸附到最近一张</li><li>封面保留倒影与玻璃高光 —— 这是 Cover Flow 的观感来源</li><li>点中间封面浮出曲目弹窗，选一首即从该专辑开始播</li><li>只渲染中心 ±3 张，为这块表的内存让路</li></ul>
             <div class="pv-shot"></div>
           </div>
         </div>
@@ -423,7 +432,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
         </dl>
         <div class="stats reveal d2">
           <div class="stat"><b><span class="num" data-count="368">0</span><span class="unit">×448</span></b><span>方屏像素</span></div>
-          <div class="stat"><b><span class="num" data-count="2">0</span></b><span>种播放页</span></div>
+          <div class="stat"><b><span class="num" data-count="3">0</span></b><span>种播放页</span></div>
           <div class="stat"><b><span class="num" data-count="0">0</span></b><span>条埋点 / 广告</span></div>
           <div class="stat"><b><span class="num" data-count="100">0</span><span class="unit">%</span></b><span>本地可用</span></div>
         </div>
@@ -479,13 +488,15 @@ adb install -r FangcunMusic-0.10.5-beta.apk</code></pre>
       <div>
         <span class="eyebrow reveal">Privacy</span>
         <h2 class="reveal">没有账号，<span class="em">没有埋点</span></h2>
-        <p class="lead reveal d1">歌词查询、详情补全、检查更新都是单向只读请求，不附带设备标识、安装 ID 或使用数据。断网时，除了这三项，全部功能照常。</p>
+        <p class="lead reveal d1">歌词查询、详情补全、检查更新都是单向只读请求，不附带设备标识、安装 ID 或使用数据。断网时，除了歌词、详情、检查更新和可选的在线听歌，全部功能照常 —— 本地播放从不联网。</p>
       </div>
       <div class="panel reveal d2">
         <ul>
           <li>无统计 SDK、无广告、无内购</li>
           <li>音乐信息只来自本机 MediaStore，不上传</li>
           <li>在线请求仅到 LRCLIB / MusicBrainz / GitHub</li>
+          <li>在线听歌为可选扩展，默认不启用；启用后只访问 Radio Browser 公开电台目录</li>
+          <li>下载字体时访问 GitHub / jsDelivr 的公开资源</li>
           <li>回收站在应用私有目录，卸载即清空</li>
         </ul>
       </div>

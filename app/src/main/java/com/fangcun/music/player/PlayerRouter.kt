@@ -2,6 +2,7 @@ package com.fangcun.music.player
 
 import android.content.Context
 import android.content.Intent
+import com.fangcun.music.ui.CoverFlowPlayerActivity
 import com.fangcun.music.ui.IpodPlayerActivity
 import com.fangcun.music.ui.MimuxPlayerActivity
 import com.fangcun.music.ui.ThemeManager
@@ -19,10 +20,12 @@ object PlayerRouter {
     /**
      * 目标播放页 Class。
      * 0.10.5：WMD3 弧形页整页下线（连同专属视图一起删除），历史偏好值 0/1 一律回到 MIMUX 播放页。
+     * 0.10.7：新增 Cover Flow（iOS 6 风格 3D 封面墙），值 4。
      */
     fun targetClass(context: Context): Class<*> =
         when (ThemeManager.getPlayerStyle(context)) {
             ThemeManager.STYLE_IPOD -> IpodPlayerActivity::class.java
+            ThemeManager.STYLE_COVERFLOW -> CoverFlowPlayerActivity::class.java
             else -> MimuxPlayerActivity::class.java
         }
 

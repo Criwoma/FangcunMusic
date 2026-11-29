@@ -83,7 +83,7 @@ import com.fangcun.music.ui.compose.SpeedSheet
 import java.util.Locale
 
 /**
- * MIMUX 播放页（0.10.5 新增，第三种播放器样式）。
+ * MIMUX 播放页（0.10.5 新增，当时是第三种播放器样式；WMD3 下线后现在是两种之一，且为默认）。
  *
  * ★ 为什么用 Compose 新写一页：
  *   WMD3 弧形页与 iPod 页都是 View + XML 时代的产物，观感与 0.10.3 之后全面 MIMUX

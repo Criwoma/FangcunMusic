@@ -51,6 +51,14 @@ object ThemeManager {
     /** MIMUX 播放页（Compose 整页，模糊封面 + 药丸快捷区）—— 现在的默认样式 */
     const val STYLE_MIMUX = 3
 
+    /**
+     * Cover Flow 播放页（0.10.7 新增）—— iOS 6 同款 3D 封面墙。
+     *
+     * 为什么放在 4 而不是复用 0/1：0/1 是已下线的 WMD3 历史值，读到一律归 MIMUX；
+     * 新样式必须取一个从未用过的值，否则老用户升级后会被历史值覆盖。
+     */
+    const val STYLE_COVERFLOW = 4
+
     private const val PREFS_NAME = "player_prefs"
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_GLOBAL_SKIN = "global_skin"

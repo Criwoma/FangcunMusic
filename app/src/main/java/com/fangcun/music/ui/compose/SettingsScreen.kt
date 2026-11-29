@@ -101,9 +101,10 @@ fun SettingsScreen(
             item {
                 Card(Modifier.fillMaxWidth()) {
                     // 0.10.5：三种样式改用下拉选择，避免在方屏上堆三行单选
+                    // 0.10.7：加回第三项 —— Cover Flow（iOS 6 同款 3D 封面墙）
                     MimuxDropdownRow(
                         title = "当前样式",
-                        options = listOf("MIMUX 播放器", "iPod 转盘"),
+                        options = listOf("MIMUX 播放器", "iPod 转盘", "Cover Flow"),
                         selectedIndex = styleIndex(playerStyle),
                         onSelect = { onPlayerStyleChange(styleValue(it)) }
                     )
@@ -191,7 +192,8 @@ fun SettingsScreen(
                 }
             }
 
-            // （0.10.5：>8× 静音快进没有实际意义，实验性分组已移除，倍速只保留 0.5–8×）
+            // （倍速不在这里露出入口：0.10.5 移除了「实验性」分组，>4× 静音快进没有实际意义；
+            //  0.10.6 又把上限从 8× 收到 4×，倍速只在播放页的 SpeedSheet 里调。）
 
             // ── 关于 ──
             item { SmallTitle(text = "关于") }
@@ -215,15 +217,24 @@ fun SettingsScreen(
 // 偏好里存的是真实值（样式码 / 模糊半径 / 分钟数），下拉只认索引；
 // 互转集中在这里，Activity 与界面都不用各自记一套。
 
-/** 播放器样式：只剩 MIMUX / iPod（WMD3 已整页下线，历史值 0/1 都归到 MIMUX） */
-private fun styleIndex(style: Int): Int =
-    if (style == ThemeManager.STYLE_IPOD) 1 else 0
+/**
+ * 播放器样式索引：MIMUX 0 / iPod 1 / Cover Flow 2。
+ * WMD3 已整页下线，历史值 0、1 都归到 MIMUX（索引 0）。
+ */
+private fun styleIndex(style: Int): Int = when (style) {
+    ThemeManager.STYLE_IPOD -> 1
+    ThemeManager.STYLE_COVERFLOW -> 2
+    else -> 0
+}
 
 private fun volumeStepIndex(step: Int): Int =
     com.fangcun.music.player.AppVolume.STEP_OPTIONS.indexOf(step).takeIf { it >= 0 } ?: 3
 
-private fun styleValue(index: Int): Int =
-    if (index == 1) ThemeManager.STYLE_IPOD else ThemeManager.STYLE_MIMUX
+private fun styleValue(index: Int): Int = when (index) {
+    1 -> ThemeManager.STYLE_IPOD
+    2 -> ThemeManager.STYLE_COVERFLOW
+    else -> ThemeManager.STYLE_MIMUX
+}
 
 /** 模糊档位：轻 6 / 标准 12 / 重 20 */
 private fun backdropIndex(radius: Int): Int = when {
