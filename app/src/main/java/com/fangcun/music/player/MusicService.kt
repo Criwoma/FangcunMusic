@@ -263,8 +263,8 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         speed = prefs.getFloat(KEY_SPEED, 1.0f)
         // 0.10.5：倍速是连续值（滑杆 / 输入框），不再要求命中固定档位；
         // 下限 0.5×，上限按「实验性 200×」开关决定。
-        val maxSpeed = if (PlaybackPrefs.isTurboSpeedEnabled(this)) MAX_TURBO_SPEED else MAX_NORMAL_SPEED
-        speed = speed.coerceIn(0.5f, maxSpeed)
+        // 0.10.5：倍速上限固定 8×（>8× 静音快进已停用）
+        speed = speed.coerceIn(0.5f, MAX_NORMAL_SPEED)
 
         // 初始化软件倒放引擎（倒放重做）：解码 PCM 反向写入 AudioTrack
         initReversePlayer()
@@ -674,8 +674,9 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
      *   （见 ticker 里的 turboSeekSpeed），语义上是快进，而不是把声音变调。
      */
     private fun setSpeed(value: Float) {
-        val maxSpeed = if (PlaybackPrefs.isTurboSpeedEnabled(this)) MAX_TURBO_SPEED else MAX_NORMAL_SPEED
-        speed = value.coerceIn(0.5f, maxSpeed)
+        // 0.10.5：>8× 只能静音 seek 快进，本质是「跳位置」，不配叫倍速，已停用。
+        // 只保留真实出声的 0.5×–8×（这块表实测 8× 可达 7.86×）。
+        speed = value.coerceIn(0.5f, MAX_NORMAL_SPEED)
         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putFloat(KEY_SPEED, speed).apply()
         // 倒放中切倍速：先退出倒放（停引擎，让 play/pause 自行恢复正向），再改正向倍速

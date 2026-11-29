@@ -30,7 +30,8 @@ import kotlin.math.roundToInt
 object SpeedPickerDialog {
 
     fun show(activity: Activity, current: Float, onPick: (Float) -> Unit) {
-        val turbo = PlaybackPrefs.isTurboSpeedEnabled(activity)
+        // >8× 静音快进已停用：只保留滑杆（0.5–8×，真实出声）
+        val turbo = false
         val view = LayoutInflater.from(activity).inflate(R.layout.dialog_speed, null, false)
         val valueText = view.findViewById<TextView>(R.id.speed_value)
         val bar = view.findViewById<SeekBar>(R.id.speed_bar)

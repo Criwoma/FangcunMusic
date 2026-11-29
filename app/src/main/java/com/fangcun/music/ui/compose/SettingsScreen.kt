@@ -191,18 +191,7 @@ fun SettingsScreen(
                 }
             }
 
-            // ── 实验性（0.10.5）──
-            item { SmallTitle(text = "实验性") }
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    SuperSwitch(
-                        title = "最高 60× 倍速",
-                        summary = "打开后倍速改为输入框；超过 8× 为静音快进",
-                        checked = turboSpeed,
-                        onCheckedChange = onTurboSpeedChange
-                    )
-                }
-            }
+            // （0.10.5：>8× 静音快进没有实际意义，实验性分组已移除，倍速只保留 0.5–8×）
 
             // ── 关于 ──
             item { SmallTitle(text = "关于") }
