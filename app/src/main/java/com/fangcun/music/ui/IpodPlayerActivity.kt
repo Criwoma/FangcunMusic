@@ -22,6 +22,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -446,57 +450,90 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
 
         // ── 歌词层：三行（上一行 / 当前行 / 下一行） ──
         if (showLyrics) {
-            val pos = ui.position.toLong()
+            val listState = rememberLazyListState()
             val cur = remember(lyrics, ui.position) {
-                lyrics.indexOfLast { it.timeMs != null && it.timeMs <= pos }
+                lyrics.indexOfLast { it.timeMs != null && it.timeMs <= ui.position }
             }
-            Box(
+            LaunchedEffect(showLyrics, cur) {
+                if (cur >= 0) listState.animateScrollToItem((cur - 2).coerceAtLeast(0))
+            }
+            Column(
                 Modifier
                     .fillMaxSize()
                     .background(Color(0xF7FFFFFF))
-                    .clickable { showLyrics = false },
-                contentAlignment = Alignment.Center
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
-                Column(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    if (lyrics.isEmpty()) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        text = song.title.ifBlank { "歌词" },
+                        modifier = Modifier.weight(1f),
+                        style = MimuTheme.body(12.sp, IpodSecondary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = "收起",
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { showLyrics = false }
+                            .padding(horizontal = 10.dp, vertical = 4.dp),
+                        style = MimuTheme.body(10.sp, IpodInk)
+                    )
+                }
+                if (lyrics.isEmpty()) {
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
                         Text(
-                            "未找到歌词",
-                            style = MimuTheme.body(13.sp, IpodSecondary)
-                        )
-                    } else {
-                        val i = if (cur >= 0) cur else 0
-                        Text(
-                            lyrics.getOrNull(i - 1)?.text ?: " ",
-                            style = MimuTheme.body(11.sp, IpodTertiary),
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            lyrics.getOrNull(i)?.text ?: " ",
-                            style = MimuTheme.body(17.sp, IpodInk),
-                            textAlign = TextAlign.Center,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            lyrics.getOrNull(i + 1)?.text ?: " ",
-                            style = MimuTheme.body(11.sp, IpodTertiary),
-                            textAlign = TextAlign.Center,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            text = "未找到歌词\n可将同名 .lrc 放在歌曲同目录，或联网自动查询",
+                            style = MimuTheme.body(12.sp, IpodSecondary),
+                            textAlign = TextAlign.Center
                         )
                     }
-                    Spacer(Modifier.height(16.dp))
-                    Text("轻点收起", style = MimuTheme.body(9.sp, IpodTertiary))
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentPadding = PaddingValues(vertical = 8.dp)
+                    ) {
+                        itemsIndexed(lyrics) { index, line ->
+                            val isCurrent = index == cur
+                            Text(
+                                text = line.text.ifBlank { " " },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(
+                                        if (line.timeMs != null) {
+                                            Modifier.clickable {
+                                                MusicService.send(context, MusicService.ACTION_SEEK) {
+                                                    putExtra(MusicService.EXTRA_SEEK_MS, (line.timeMs ?: 0L).coerceAtLeast(0L))
+                                                }
+                                            }
+                                        } else Modifier
+                                    )
+                                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                                style = MimuTheme.body(
+                                    if (isCurrent) 16.sp else 12.sp,
+                                    if (isCurrent) IpodInk else IpodTertiary
+                                ),
+                                textAlign = TextAlign.Center,
+                                maxLines = if (isCurrent) 3 else 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
                 }
+                Text(
+                    text = "点歌词可跳转 · 轻点收起",
+                    modifier = Modifier.fillMaxWidth(),
+                    style = MimuTheme.body(9.sp, IpodTertiary),
+                    textAlign = TextAlign.Center
+                )
             }
         }
     }
