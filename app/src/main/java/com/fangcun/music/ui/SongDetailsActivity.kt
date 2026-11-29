@@ -154,7 +154,7 @@ private fun SongDetailsScreen(song: Song, onBack: () -> Unit) {
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_prev),
+                        painter = painterResource(R.drawable.ic_back_arrow),
                         contentDescription = "返回",
                         modifier = Modifier.size(18.dp),
                         tint = MimuTheme.TextPrimary

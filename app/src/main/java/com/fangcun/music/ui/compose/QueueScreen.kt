@@ -56,7 +56,7 @@ fun QueueScreen(
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(
-                        painterResource(R.drawable.ic_prev),
+                        painterResource(R.drawable.ic_back_arrow),
                         contentDescription = stringResource(R.string.queue_back),
                         modifier = Modifier.size(20.dp),
                         tint = c.onBackground

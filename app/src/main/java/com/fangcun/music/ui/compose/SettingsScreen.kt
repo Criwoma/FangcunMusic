@@ -81,7 +81,7 @@ fun SettingsScreen(
             navigationIcon = {
                 IconButton(onClick = onBack) {
                     Icon(
-                        painterResource(R.drawable.ic_prev),
+                        painterResource(R.drawable.ic_back_arrow),
                         contentDescription = "返回",
                         modifier = Modifier.size(20.dp),
                         tint = c.onBackground

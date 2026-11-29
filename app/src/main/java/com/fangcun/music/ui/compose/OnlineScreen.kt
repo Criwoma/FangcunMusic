@@ -98,7 +98,7 @@ fun OnlineScreen(
             navigationIcon = {
                 IconButton(onClick = { if (mode == 1) mode = 0 else onBack() }) {
                     Icon(
-                        painterResource(R.drawable.ic_prev),
+                        painterResource(R.drawable.ic_back_arrow),
                         contentDescription = stringResource(R.string.online_back),
                         modifier = Modifier.size(20.dp),
                         tint = c.onBackground
