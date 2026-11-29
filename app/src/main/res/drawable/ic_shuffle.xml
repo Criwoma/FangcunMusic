@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 随机播放图标（0.10.4）：交叉箭头 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M17,3h4v4h-2V6.41l-3.29,3.3-1.42-1.42L17.59,5H17zM3,5h4.17l3.71,3.71-1.41,1.42L6.17,7H3zM17.59,19l-3.3,-3.29 1.42,-1.42L19,17.59V17h2v4h-4zM3,19h3.17l4.13,-4.13 1.41,1.42L7.17,21H3z"/>
+</vector>

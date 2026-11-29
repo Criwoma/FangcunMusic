@@ -223,6 +223,7 @@
     <!-- 丢失文件处理（0.10.3）：扫描时跳过不存在或无权限的条目 -->
     <string name="scan_skipped_missing">已跳过 %1$d 首无法访问的文件</string>
     <string name="playback_file_missing">文件不可访问，已跳过</string>
+    <string name="playback_all_failed">这些歌曲都无法播放，请检查文件或权限</string>
 
     <!-- 模糊封面背景（0.10.3）：WMD3 播放页用封面程序化模糊当背景，程度可调 -->
     <string name="backdrop_section">封面背景</string>

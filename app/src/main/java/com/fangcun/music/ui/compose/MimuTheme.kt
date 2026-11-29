@@ -2,6 +2,9 @@ package com.fangcun.music.ui.compose
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 
@@ -12,8 +15,14 @@ import top.yukonga.miuix.kmp.theme.lightColorScheme
  * `MiuixTheme.colorScheme` 取色，必须用 `MiuixTheme { }` 包住整棵 Compose 树，
  * 否则取到的是默认色板、观感不对。
  *
- * 色板对齐 HyperOS 设置页（与项目既有的 colors_mimux.xml 同源）：
- * 页面底 #F2F3F5 / 卡片纯白 / 主色 #3482FF。
+ * ★ 0.10.4 修复「繁体字变方块」（真机实测的真 bug）：
+ *   DW99 的 /system/fonts/NotoSansCJK-Regular.ttc 只注册了 **400 字重**，
+ *   而 `sans-serif` 家族里只有 Roboto（无 CJK 字形）。
+ *   当文本用 FontWeight.Medium(500) / Bold(700) 时，系统在 500/700 里
+ *   找不到带中文的字体，回退到 Roboto → `師 / 東 / 鳳` 等字显示成 □。
+ *
+ *   修法：全局默认字体统一走 **Normal(400)**，需要强调时改用颜色/字号，
+ *   不再用字重。这样任何生僻字、繁体字都能命中 CJK 字库。
  */
 object MimuTheme {
 
@@ -26,9 +35,24 @@ object MimuTheme {
     val TextSecondary = Color(0xFF3C3C43)
 
     /**
+     * 全局字体：只声明 400 字重。
+     * 显式给 `FontFamily.SansSerif` + Normal，确保走系统 CJK 回退链的 400 档。
+     */
+    val AppFontFamily: FontFamily = FontFamily.SansSerif
+
+    /** 中文安全的基础文本样式：永远 400，靠颜色/字号做层次 */
+    fun body(size: androidx.compose.ui.unit.TextUnit, color: Color, lineHeight: androidx.compose.ui.unit.TextUnit? = null) =
+        TextStyle(
+            fontFamily = AppFontFamily,
+            fontWeight = FontWeight.Normal,
+            fontSize = size,
+            color = color,
+            lineHeight = lineHeight ?: size
+        )
+
+    /**
      * 在 Compose 树外层套 MIMUX 官方主题。
-     * 只覆盖必要色键：miuix 的 Colors 字段很多，全部手写容易与版本漂移，
-     * 因此以官方 lightColorScheme() 为基底，只改与 HyperOS 观感强相关的几个。
+     * 色键只覆盖与 HyperOS 观感强相关的几个，其余沿用官方 lightColorScheme。
      */
     @Composable
     fun Wrap(content: @Composable () -> Unit) {
