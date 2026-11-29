@@ -71,12 +71,6 @@
             android:exported="false"
             android:theme="@style/Theme.IpodLight" />
 
-        <!-- 本地歌单（0.10.6）：建/改名/删、加歌、播放全部 -->
-        <activity
-            android:name=".ui.PlaylistActivity"
-            android:exported="false"
-            android:theme="@style/Theme.WatchMusic.Mimux.Window" />
-
         <!-- 播放队列（0.10.6）：当前播放 + 即将播放，支持移除/清空 -->
         <activity
             android:name=".ui.QueueActivity"

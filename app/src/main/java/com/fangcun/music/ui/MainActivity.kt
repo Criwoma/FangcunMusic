@@ -1,14 +1,10 @@
 package com.fangcun.music.ui
 
 import android.Manifest
-import android.content.BroadcastReceiver
-import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
@@ -26,11 +22,9 @@ import androidx.lifecycle.repeatOnLifecycle
 import com.fangcun.music.R
 import com.fangcun.music.data.FavoriteStore
 import com.fangcun.music.data.MusicRepository
-import com.fangcun.music.data.PlaylistStore
 import com.fangcun.music.data.TrashManager
 import com.fangcun.music.model.Song
 import com.fangcun.music.player.MusicService
-import com.fangcun.music.player.PlayHistory
 import com.fangcun.music.player.PlayerRouter
 import com.fangcun.music.player.PlaylistManager
 import com.fangcun.music.player.ResumeStore
@@ -76,43 +70,14 @@ class MainActivity : AppCompatActivity() {
      */
     private val scanVersion = mutableStateOf(0)
 
-    /**
-     * 当前曲目 + 是否真的在响（0.10.7）。
-     *
-     * 由 [MusicService.BROADCAST_STATE] 驱动：曲库行的高亮与「三根音柱」都取决于它。
-     * 之前曲库只是每次重组时读一次 [PlaylistManager.current]，暂停/切歌不会触发重组，
-     * 音柱就会一直跳 —— 所以这里必须有一个会被广播推动的 Compose 状态。
-     */
-    private val nowPlaying = mutableStateOf<Song?>(PlaylistManager.current)
-    private val playingNow = mutableStateOf(MusicService.lastSnapshot?.playing == true)
-
-    /**
-     * 歌单数据版本号：回到前台（可能刚在歌单页改过）或「加入歌单」成功后自增，
-     * Compose 侧用它重新读 [PlaylistStore.names]。
-     */
-    private val libraryVersion = mutableStateOf(0)
-
-    private val stateReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                MusicService.BROADCAST_STATE -> {
-                    nowPlaying.value = PlaylistManager.current
-                    playingNow.value = intent.getBooleanExtra(MusicService.EXTRA_PLAYING, false)
-                }
-                MusicService.BROADCAST_GLOBAL_STOP -> playingNow.value = false
-            }
-        }
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         repository = MusicRepository(this)
 
         setContent {
             MimuTheme.Wrap {
-                val ctx = this@MainActivity
                 var songs by remember { mutableStateOf(allSongs) }
-                var favorites by remember { mutableStateOf(FavoriteStore.all(ctx)) }
+                var favorites by remember { mutableStateOf(FavoriteStore.all(this@MainActivity)) }
                 var favoriteOnly by remember { mutableStateOf(false) }
                 // 搜索查询（0.10.4）：与「只看收藏」是「与」关系
                 var query by remember { mutableStateOf("") }
@@ -121,7 +86,7 @@ class MainActivity : AppCompatActivity() {
                 val version = scanVersion.value
                 LaunchedEffect(version) {
                     songs = allSongs
-                    favorites = FavoriteStore.all(ctx)
+                    favorites = FavoriteStore.all(this@MainActivity)
                 }
 
                 // 每次回到前台刷新一次（用户可能刚在文件管理器加了歌）
@@ -131,14 +96,6 @@ class MainActivity : AppCompatActivity() {
                         if (hasReadPermission()) loadSongs()
                     }
                 }
-
-                // 歌单名 / 最近播放 / 最近添加：0.10.7 曲库新增的三个分区
-                val libVersion = libraryVersion.value
-                val playlists = remember(libVersion) { PlaylistStore.names(ctx) }
-                val recentlyPlayed = remember(libVersion, version, nowPlaying.value?.data) {
-                    PlayHistory.recent(ctx)
-                }
-                val recentlyAdded = remember(version) { loadRecentlyAdded() }
 
                 val shown = buildList {
                     // 先按收藏筛选，再按查询过滤：两个条件是「与」关系，
@@ -154,76 +111,35 @@ class MainActivity : AppCompatActivity() {
                     songs = shown,
                     favoriteIds = favorites,
                     favoriteOnly = favoriteOnly,
-                    currentPath = nowPlaying.value?.data,
-                    isPlaying = playingNow.value,
+                    currentPath = PlaylistManager.current?.data,
                     query = query,
-                    recentlyPlayed = recentlyPlayed,
-                    recentlyAdded = recentlyAdded,
-                    playlists = playlists,
                     onQueryChange = { query = it },
-                    // 回调改为按 Song 回传：最近播放 / 最近添加 / 字母分组里的行都在 shown 里，
-                    // 点击时回查下标即可，否则「最近播放」区的下标与 shown 对不上
-                    onSongClick = { song ->
-                        val index = shown.indexOfFirst { it.data == song.data }
-                        if (index >= 0) {
-                            PlaylistManager.set(shown, index)
-                            MusicService.send(ctx, MusicService.ACTION_PLAY)
-                            startActivity(PlayerRouter.intent(ctx))
-                        }
+                    onSongClick = { index ->
+                        PlaylistManager.set(shown, index)
+                        MusicService.send(this@MainActivity, MusicService.ACTION_PLAY)
+                        startActivity(PlayerRouter.intent(this@MainActivity))
                     },
                     onToggleFavorite = { song ->
-                        val nowFav = FavoriteStore.toggle(ctx, song.data)
-                        favorites = FavoriteStore.all(ctx)
+                        val nowFav = FavoriteStore.toggle(this@MainActivity, song.data)
+                        favorites = FavoriteStore.all(this@MainActivity)
                         Toast.makeText(
-                            ctx,
+                            this@MainActivity,
                             if (nowFav) "已收藏「${song.title}」" else "已取消收藏「${song.title}」",
                             Toast.LENGTH_SHORT
                         ).show()
                     },
                     onDelete = { song -> confirmDelete(song) },
-                    onPlayNext = { song ->
-                        MusicService.send(ctx, MusicService.ACTION_PLAY_NEXT) {
-                            putExtra(MusicService.EXTRA_SONG, song)
-                        }
-                        Toast.makeText(
-                            ctx, getString(R.string.lib_play_next_toast, displayName(song)),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    },
-                    onAddToQueue = { song ->
-                        MusicService.send(ctx, MusicService.ACTION_ADD_TO_QUEUE) {
-                            putExtra(MusicService.EXTRA_SONG, song)
-                        }
-                        Toast.makeText(
-                            ctx, getString(R.string.lib_add_queue_toast, displayName(song)),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    },
-                    onAddToPlaylist = { song, name ->
-                        // PlaylistStore.add 在歌单不存在时会先建，所以「新建并加入」也是这一条路径
-                        val added = PlaylistStore.add(ctx, name, song.data)
-                        libraryVersion.value++
-                        Toast.makeText(
-                            ctx,
-                            if (added) getString(R.string.lib_added_to_playlist_toast, name.trim())
-                            else getString(R.string.lib_already_in_playlist_toast, name.trim()),
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    },
                     onToggleFavoriteOnly = {
                         favoriteOnly = !favoriteOnly
                         if (favoriteOnly && shown.isEmpty()) {
-                            Toast.makeText(ctx, "还没有收藏的歌曲", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@MainActivity, "还没有收藏的歌曲", Toast.LENGTH_SHORT).show()
                         }
                     },
                     onOpenSettings = {
-                        startActivity(Intent(ctx, SettingsActivity::class.java))
+                        startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
                     },
                     onOpenPlayer = {
-                        startActivity(PlayerRouter.intent(ctx))
-                    },
-                    onOpenPlaylists = {
-                        startActivity(Intent(ctx, PlaylistActivity::class.java))
+                        startActivity(PlayerRouter.intent(this@MainActivity))
                     },
                     onPlayAll = {
                         // 从第一首开始顺序播放：先设为顺序模式再播，
@@ -231,8 +147,8 @@ class MainActivity : AppCompatActivity() {
                         if (shown.isNotEmpty()) {
                             PlaylistManager.set(shown, 0)
                             PlaylistManager.mode = com.fangcun.music.player.PlayMode.ORDER
-                            MusicService.send(ctx, MusicService.ACTION_PLAY)
-                            startActivity(PlayerRouter.intent(ctx))
+                            MusicService.send(this@MainActivity, MusicService.ACTION_PLAY)
+                            startActivity(PlayerRouter.intent(this@MainActivity))
                         }
                     },
                     onShuffleAll = {
@@ -240,8 +156,8 @@ class MainActivity : AppCompatActivity() {
                         if (shown.isNotEmpty()) {
                             PlaylistManager.set(shown, 0)
                             PlaylistManager.mode = com.fangcun.music.player.PlayMode.SHUFFLE
-                            MusicService.send(ctx, MusicService.ACTION_NEXT)
-                            startActivity(PlayerRouter.intent(ctx))
+                            MusicService.send(this@MainActivity, MusicService.ACTION_NEXT)
+                            startActivity(PlayerRouter.intent(this@MainActivity))
                         }
                     }
                 )
@@ -250,70 +166,6 @@ class MainActivity : AppCompatActivity() {
 
         initGuide()
         if (hasReadPermission()) loadSongs() else requestPermission()
-    }
-
-    override fun onStart() {
-        super.onStart()
-        ContextCompat.registerReceiver(
-            this,
-            stateReceiver,
-            IntentFilter(MusicService.BROADCAST_STATE).apply {
-                addAction(MusicService.BROADCAST_GLOBAL_STOP)
-            },
-            ContextCompat.RECEIVER_NOT_EXPORTED
-        )
-        // 进入页面时同步一次：期间可能已经换过歌、或在别的页面改过歌单
-        nowPlaying.value = PlaylistManager.current
-        playingNow.value = MusicService.lastSnapshot?.playing == true
-    }
-
-    override fun onResume() {
-        super.onResume()
-        // 从歌单页回来时歌单可能被新建/改名/删除了，让曲库侧重新读一次
-        libraryVersion.value++
-    }
-
-    override fun onStop() {
-        unregisterReceiver(stateReceiver)
-        super.onStop()
-    }
-
-    /** 长按菜单与提示里的歌名：空标题时给一个可读的兜底 */
-    private fun displayName(song: Song): String =
-        song.title.ifEmpty { getString(R.string.unknown_title) }
-
-    /**
-     * 「最近添加」：按 MediaStore 的 date_added 倒序取前 [limit] 首。
-     *
-     * 为什么在 Activity 侧查：曲库页只拿到「已按收藏/搜索筛过」的列表，
-     * 而 date_added 是 MediaStore 的元数据，不属于 UI 状态。
-     * 只取 _ID 一列并按当前扫描结果映射回 Song，避免复制一遍完整投影。
-     */
-    private fun loadRecentlyAdded(limit: Int = 20): List<Song> {
-        val byId = HashMap<Long, Song>(allSongs.size)
-        allSongs.forEach { byId[it.id] = it }
-        if (byId.isEmpty()) return emptyList()
-
-        val out = ArrayList<Song>(limit)
-        try {
-            contentResolver.query(
-                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
-                arrayOf(MediaStore.Audio.Media._ID),
-                "${MediaStore.Audio.Media.IS_MUSIC} != 0",
-                null,
-                "${MediaStore.Audio.Media.DATE_ADDED} DESC"
-            )?.use { cursor ->
-                val idCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
-                // 只扫到凑满 limit 为止：曲库可能上千条，没必要全部走一遍
-                while (cursor.moveToNext() && out.size < limit) {
-                    byId[cursor.getLong(idCol)]?.let { out.add(it) }
-                }
-            }
-        } catch (e: Exception) {
-            // 权限被撤回 / provider 异常：这一块不显示，而不是整页崩掉
-            return emptyList()
-        }
-        return out
     }
 
     /** 首次使用 / 未完成激活向导时拉起向导 */
