@@ -4,12 +4,12 @@
 
 - **应用名**：方寸音乐
 - **包名**：`com.fangcun.music`
-- **当前版本**：0.10.3-beta（versionCode 19）
+- **当前版本**：0.10.4-beta（versionCode 20）
 - **技术栈**：Kotlin · Jetpack Compose + MIMUX 官方控件 · 系统 `MediaPlayer` 内核
 - **许可证**：GPL-3.0（附禁止商用条款）
 - **官网**：https://criwoma.github.io/FangcunMusic/
 
-![版本](https://img.shields.io/badge/version-0.10.3--beta-blue)
+![版本](https://img.shields.io/badge/version-0.10.4--beta-blue)
 ![平台](https://img.shields.io/badge/Android-8.0%2B%20(API%2023%2B)-green)
 ![许可](https://img.shields.io/badge/license-GPL--3.0%20non--commercial-orange)
 
@@ -32,7 +32,7 @@
 到 [Releases](https://github.com/Criwoma/FangcunMusic/releases) 下载最新的 `FangcunMusic-*.apk`，用 adb 或手表端文件管理器安装：
 
 ```bash
-adb install -r FangcunMusic-0.10.3-beta.apk
+adb install -r FangcunMusic-0.10.4-beta.apk
 ```
 
 首次启动会请求「读取音频」权限（Android 13+ 为 `READ_MEDIA_AUDIO`，更低版本为 `READ_EXTERNAL_STORAGE`）；
