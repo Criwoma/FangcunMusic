@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- iPod 皮肤下的圆形 tonal 按钮：浅灰面板底 + 按压蓝色涟漪 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/ipod_highlight">
+    <item>
+        <shape android:shape="oval">
+            <solid android:color="@color/ipod_panel" />
+        </shape>
+    </item>
+</ripple>

@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 回收站（完全遵循 WMD3 · 深浅色随主题）：
+     标题栏 + 空状态 + 回收站列表（每项右侧「恢复 / 永久删除」两枚胶囊）+ 底部返回 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/skin_background"
+    android:paddingLeft="@dimen/screen_safe_left"
+    android:paddingRight="@dimen/screen_safe_right"
+    android:paddingTop="@dimen/screen_safe_top"
+    android:paddingBottom="@dimen/screen_safe_bottom">
+
+    <!-- 标题栏：居中标题 -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/trash_title"
+        android:textColor="?attr/skin_on_surface"
+        android:textSize="20sp"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:paddingBottom="8dp" />
+
+    <!-- 空状态 -->
+    <LinearLayout
+        android:id="@+id/trash_empty"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:gravity="center"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:src="@drawable/ic_music_note"
+            android:alpha="0.55"
+            android:contentDescription="@string/trash_empty" />
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:paddingTop="10dp"
+            android:text="@string/trash_empty"
+            android:textColor="?attr/skin_on_surface_variant"
+            android:textSize="14sp" />
+    </LinearLayout>
+
+    <!-- 回收站列表 -->
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/recycler_trash"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:paddingBottom="4dp" />
+
+    <!-- 返回 -->
+    <Button
+        android:id="@+id/btn_trash_back"
+        style="@style/Widget.WatchMusic.PillButton.Tonal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="44dp"
+        android:textSize="13sp"
+        android:layout_marginTop="6dp"
+        android:text="@string/back_label" />
+
+</LinearLayout>

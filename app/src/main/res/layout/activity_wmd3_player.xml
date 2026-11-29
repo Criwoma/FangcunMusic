@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 完全遵循 WMD3 播放页（独立页面 · 环形波浪版）：
+     波浪线进度环绕住中央播放/暂停按钮（官方 WavyCircularProgressIndicator 形态），
+     上一首/下一首在环内两侧；波浪推进随播放位置/时长走，暂停即静止 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center_horizontal|center_vertical"
+    android:background="?attr/skin_background"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:paddingLeft="@dimen/screen_safe_left"
+    android:paddingRight="@dimen/screen_safe_right"
+    android:paddingTop="@dimen/screen_safe_top"
+    android:paddingBottom="@dimen/screen_safe_bottom">
+
+    <!-- 页眉标签：WMD3（label-medium，主色退后） -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="@string/wmd3_page_label"
+        android:textColor="?attr/skin_primary"
+        android:textSize="10sp"
+        android:fontFamily="sans-serif-medium"
+        android:letterSpacing="0.25"
+        android:layout_marginTop="2dp" />
+
+    <!-- 歌名：MD3 headline-small -->
+    <TextView
+        android:id="@+id/text_wmd3_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/unknown_title"
+        android:textColor="?attr/skin_on_surface"
+        android:textSize="20sp"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:singleLine="true"
+        android:ellipsize="end" />
+
+    <!-- 艺术家：MD3 body-medium -->
+    <TextView
+        android:id="@+id/text_wmd3_artist"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="@string/unknown_artist"
+        android:textColor="?attr/skin_on_surface_variant"
+        android:textSize="13sp"
+        android:gravity="center"
+        android:singleLine="true"
+        android:ellipsize="end" />
+
+    <!-- 环形波浪进度区：波浪线围着中央播放/暂停按钮，上一首/下一首在环内两侧 -->
+    <FrameLayout
+        android:layout_width="248dp"
+        android:layout_height="248dp"
+        android:layout_marginTop="4dp"
+        android:clipChildren="false">
+
+        <com.fangcun.music.ui.WavyCircularProgressView
+            android:id="@+id/wavy_circular"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <!-- 上一首：环内左侧（tonal 圆钮） -->
+        <ImageButton
+            android:id="@+id/btn_wmd3_previous"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_gravity="center_vertical|start"
+            android:layout_marginStart="10dp"
+            android:background="?attr/skin_button_circle"
+            android:src="@drawable/ic_prev"
+            android:contentDescription="@string/action_previous" />
+
+        <!-- 下一首：环内右侧（tonal 圆钮） -->
+        <ImageButton
+            android:id="@+id/btn_wmd3_next"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:layout_gravity="center_vertical|end"
+            android:layout_marginEnd="10dp"
+            android:background="?attr/skin_button_circle"
+            android:src="@drawable/ic_next"
+            android:contentDescription="@string/action_next" />
+
+        <!-- 播放/暂停：中央主色 FAB（波浪线围着它） -->
+        <ImageButton
+            android:id="@+id/btn_wmd3_play_pause"
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:layout_gravity="center"
+            android:elevation="6dp"
+            android:background="?attr/skin_fab"
+            android:src="@drawable/ic_play"
+            android:contentDescription="@string/action_play" />
+    </FrameLayout>
+
+    <!-- 双端时间：左当前（亮）/ 右总长（暗），中间倒放键 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginTop="6dp">
+
+        <TextView
+            android:id="@+id/text_wmd3_elapsed"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="00:00"
+            android:textColor="?attr/skin_on_surface"
+            android:textSize="12sp" />
+
+        <!-- 倒放：嵌在时间行中间不占额外纵向空间（与弧形版同一控制指令；iPod 页不提供倒放键，风格分离） -->
+        <ImageButton
+            android:id="@+id/btn_wmd3_reverse"
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginEnd="8dp"
+            android:background="?attr/skin_button_circle"
+            android:padding="9dp"
+            android:src="@drawable/ic_reverse"
+            android:contentDescription="@string/action_reverse" />
+
+        <TextView
+            android:id="@+id/text_wmd3_total"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="00:00"
+            android:textColor="?attr/skin_on_surface_variant"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <!-- 返回：回到弧形版播放页 -->
+    <Button
+        android:id="@+id/btn_wmd3_back"
+        style="@style/Widget.WatchMusic.PillButton.Tonal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="44dp"
+        android:textSize="13sp"
+        android:layout_marginTop="8dp"
+        android:text="@string/back_label" />
+
+</LinearLayout>

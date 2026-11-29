@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MIMUX 次要药丸按钮：浅灰蓝底（secondary #DCE2EA）+ 16dp 胶囊 + 深色文字。
+     HyperOS 次要按钮是浅色（见 WatchTheme.mimuxColors 的 secondary 注释，
+     用户反馈「MIMUX 按钮不能是深色」）。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/mimux_ripple">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/mimux_secondary" />
+            <corners android:radius="@dimen/mimux_radius_button" />
+        </shape>
+    </item>
+</ripple>

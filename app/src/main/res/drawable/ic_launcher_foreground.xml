@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 应用图标前景：简化音符形状（框架占位） -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF42E8C0"
+        android:pathData="M44,30 L44,66 M44,30 L74,22 L74,58 M44,30 L74,22 Z" />
+    <path
+        android:fillColor="#FF42E8C0"
+        android:pathData="M38,66 a8,8 0 1,0 12,0 a8,8 0 1,0 -12,0 M68,58 a8,8 0 1,0 12,0 a8,8 0 1,0 -12,0" />
+</vector>

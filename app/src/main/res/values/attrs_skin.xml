@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- =====================================================================
+     风格语义属性（0.10.0）—— 全局风格抽象层。
+
+     ★ 设计目的：布局与代码只引用语义 attr（skin_*），不再写死 md3_* / mimux_*。
+       Theme.WatchMusic（MD3）与 Theme.WatchMusic.Mimux（MIMUX）各自把同一批
+       skin_* 属性映射到对应的色板与 drawable，切换全局风格时由 Activity 在
+       setContentView 之前 setTheme，整棵视图树即套用整套风格。
+
+     ★ 来源对应（MIMUX 侧）：
+       com.mimu.ui.pro.core.Palette.kt        —— 色值唯一来源
+       com.mimu.ui.pro.ui.watch.WatchTheme.kt —— HyperOS 浅色分层（mimuxColors()）
+     ===================================================================== -->
+<resources>
+    <!-- 颜色语义 -->
+    <attr name="skin_background" format="color" />        <!-- 页面底 -->
+    <attr name="skin_surface" format="color" />           <!-- 卡片/表面 -->
+    <attr name="skin_on_surface" format="color" />        <!-- 正文 -->
+    <attr name="skin_on_surface_variant" format="color" /><!-- 次要文字 -->
+    <attr name="skin_primary" format="color" />           <!-- 强调色 -->
+    <attr name="skin_on_primary" format="color" />        <!-- 强调色上的文字/图标 -->
+    <!-- 0.10.2 调色扩展：drawable 参数化所需的两个派生色。
+         SkinBase 给 MD3 默认值，Theme.WatchMusic.Mimux 给 MIMUX 基础值，
+         styles_mimux_accent.xml 的 ThemeOverlay 按用户所选强调色覆盖。 -->
+    <attr name="skin_primary_variant" format="color" />    <!-- 强调色渐变尾色（FAB） -->
+    <attr name="skin_seek_thumb_halo" format="color" />    <!-- 进度条滑块光晕（20% 强调色） -->
+
+    <!-- 组件 drawable 语义 -->
+    <attr name="skin_card" format="reference" />          <!-- 列表项/容器卡片 -->
+    <attr name="skin_card_selected" format="reference" /><!-- 选中态卡片 -->
+    <attr name="skin_button_circle" format="reference" /> <!-- 圆形图标按钮 -->
+    <attr name="skin_fab" format="reference" />           <!-- 主色圆形播放键 -->
+    <attr name="skin_pill_primary" format="reference" />  <!-- 主色胶囊按钮 -->
+    <attr name="skin_pill_tonal" format="reference" />    <!-- 次要胶囊按钮 -->
+    <attr name="skin_seek_track" format="reference" />    <!-- 进度条轨道 -->
+    <attr name="skin_seek_thumb" format="reference" />    <!-- 进度条滑块 -->
+
+    <!-- 代码侧通过 R.styleable.SkinAttrs 一次性解析当前主题的 skin_* 值 -->
+    <declare-styleable name="SkinAttrs">
+        <attr name="skin_background" />
+        <attr name="skin_surface" />
+        <attr name="skin_on_surface" />
+        <attr name="skin_on_surface_variant" />
+        <attr name="skin_primary" />
+        <attr name="skin_on_primary" />
+        <attr name="skin_card" />
+        <attr name="skin_card_selected" />
+        <attr name="skin_button_circle" />
+        <attr name="skin_fab" />
+        <attr name="skin_pill_primary" />
+        <attr name="skin_pill_tonal" />
+        <attr name="skin_seek_track" />
+        <attr name="skin_seek_thumb" />
+    </declare-styleable>
+</resources>

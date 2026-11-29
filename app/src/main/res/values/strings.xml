@@ -1,0 +1,250 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">方寸音乐</string>
+    <string name="library_title">我的音乐</string>
+    <string name="no_songs">没有找到音乐文件</string>
+    <string name="no_songs_hint">请将音乐文件放入手机存储的 Music 目录后重试</string>
+    <string name="permission_required">需要存储权限才能读取本地音乐</string>
+    <string name="trash_needs_write">需要存储写入权限才能使用回收站（删除/恢复）</string>
+    <string name="grant_permission">授予权限</string>
+    <string name="retry">重新扫描</string>
+    <string name="unknown_artist">未知艺术家</string>
+    <string name="unknown_title">未知歌曲</string>
+    <string name="notification_channel_name">音乐播放</string>
+    <string name="notification_channel_desc">后台音乐播放控制</string>
+    <string name="action_play">播放</string>
+    <string name="action_pause">暂停</string>
+    <string name="action_previous">上一首</string>
+    <string name="action_next">下一首</string>
+    <string name="action_stop">停止</string>
+    <string name="now_playing">正在播放</string>
+    <string name="repeat_mode">播放模式</string>
+    <string name="repeat_order">顺序播放</string>
+    <string name="repeat_all">列表循环</string>
+    <string name="repeat_one">单曲循环</string>
+    <string name="repeat_shuffle">随机播放</string>
+    <string name="version">版本 %1$s</string>
+
+    <!-- 设置页 -->
+    <string name="settings_title">设置</string>
+    <string name="about_section">关于</string>
+    <string name="credits_section">致谢</string>
+    <string name="about_app_name">应用名</string>
+    <string name="about_version">版本</string>
+    <string name="about_device">目标设备</string>
+    <string name="about_device_value">DW99 · Android 8.1 · MIMU UI</string>
+    <string name="credit_kotlin_title">Kotlin</string>
+    <string name="credit_kotlin_desc">开发语言 · JetBrains · Apache 2.0</string>
+    <string name="credit_android_title">Android SDK · AndroidX</string>
+    <string name="credit_android_desc">core-ktx / appcompat / recyclerview / media / lifecycle · Apache 2.0</string>
+    <string name="credit_gradle_title">Gradle · AGP</string>
+    <string name="credit_gradle_desc">构建系统与安卓插件 · Apache 2.0</string>
+    <string name="credit_media_title">MediaPlayer · MediaStore</string>
+    <string name="credit_media_desc">系统播放内核与本地音乐扫描 · Android 开源项目</string>
+    <string name="credit_md3_title">Wear Material Design 3</string>
+    <string name="credit_md3_desc">形状 / 字阶 / 色彩规范来源 · Google</string>
+    <string name="credit_players_title">优秀播放器案例</string>
+    <string name="credit_players_desc">参考 Wear OS 音乐应用的大封面与圆形控制布局（仅设计参考）</string>
+    <string name="credit_design_title">开源设计指南</string>
+    <string name="credit_design_desc">frontend-design · taste-skill 方法论参考</string>
+    <string name="credit_ai_title">AutoClaw 智能体（GLM · 智谱）</string>
+    <string name="credit_ai_desc">代码实现 / 视觉设计稿 / 迭代协作</string>
+    <string name="credit_watch_title">展锐 8541E · DW99</string>
+    <string name="credit_watch_desc">真机运行平台 · MIMU UI 1.2</string>
+    <string name="credit_font_title">系统字体</string>
+    <string name="credit_font_desc">sans-serif 家族 · MIMU UI 内置中文字体</string>
+    <string name="credit_lrclib_title">LRCLIB 开源歌词库</string>
+    <string name="credit_lrclib_desc">在线歌词查询 · lrclib.net · GitHub 开源项目</string>
+    <string name="credit_visual_title">音频频谱可视化</string>
+    <string name="credit_visual_desc">android.media.audiofx.Visualizer · 参考 Nier-Visualizer 等开源实现</string>
+
+    <!-- 歌词面板 / 倍速 / 倒放 / 播放风格 -->
+    <string name="action_speed">倍速</string>
+    <string name="action_reverse">倒放</string>
+    <string name="style_wmd3">WMD3 封面</string>
+    <string name="style_vinyl">黑胶唱片</string>
+    <string name="style_ring">频谱圆环</string>
+    <string name="style_vinyl_ring">黑胶频谱</string>
+    <string name="lyrics_hint">点封面看歌词</string>
+    <string name="details_album">专辑</string>
+    <string name="details_year">年份</string>
+    <string name="details_artist">艺术家</string>
+    <string name="details_artist_info">艺人信息</string>
+    <string name="details_duration">时长</string>
+    <string name="details_size">大小</string>
+    <string name="details_file">文件</string>
+    <string name="details_querying">正在查询开源曲库…</string>
+    <string name="details_not_found">未查询到</string>
+    <string name="menu_more">更多</string>
+    <string name="style_section">播放风格</string>
+    <string name="style_arc">WMD3 弧形</string>
+    <string name="style_arc_desc">弧形进度环 + 中心时间（自定义）</string>
+    <string name="style_native">完全遵循 WMD3</string>
+    <string name="style_native_desc">独立页面 · 官方波浪线进度条</string>
+    <string name="style_ipod">iPod 转盘</string>
+    <string name="style_ipod_desc">独立页面 · 经典点击转盘</string>
+    <string name="menu_song_details">歌曲详情</string>
+    <string name="menu_open_settings">打开设置</string>
+    <string name="menu_ipod">iPod 播放器</string>
+    <string name="menu_wmd3">完全遵循 WMD3</string>
+    <string name="wmd3_page_label">WMD3</string>
+    <string name="ipod_wheel_desc">iPod 点击转盘</string>
+    <string name="style_applied">已切换：%1$s</string>
+    <string name="visual_need_permission">需要麦克风权限才能采集真实频谱</string>
+    <string name="visual_no_permission">未授权麦克风，频谱已降级为静态刻度环（黑胶旋转不受影响）</string>
+    <string name="action_lyrics">歌词</string>
+    <string name="lyrics_none">未找到歌词\n可将同名 .lrc 放在歌曲同目录，或在联网时自动查询 LRCLIB</string>
+    <string name="lyrics_title">歌词</string>
+    <string name="lyrics_close">关闭</string>
+    <string name="lyrics_info_album">专辑</string>
+    <string name="lyrics_info_duration">时长</string>
+    <string name="lyrics_info_size">大小</string>
+    <string name="lyrics_info_source">歌词来源</string>
+    <string name="lyrics_info_file">文件</string>
+    <string name="close_lyrics">收起歌词</string>
+    <string name="reverse_mode_on">倒放中</string>
+    <string name="reverse_mode_off">正向播放</string>
+
+    <!-- iPod 主界面（浅色经典 iPod 观感） -->
+    <string name="ipod_home_title">iPod</string>
+    <string name="ipod_menu_music">音乐</string>
+    <string name="ipod_menu_now_playing">正在播放</string>
+    <string name="ipod_menu_settings">设置</string>
+    <string name="ipod_menu_shuffle">随机播放</string>
+    <string name="ipod_menu_all_songs">所有歌曲</string>
+    <string name="ipod_menu_exit">退出 iPod</string>
+    <string name="ipod_songs_title">所有歌曲</string>
+    <string name="ipod_volume_fmt">音量 %1$d/%2$d</string>
+    <string name="ipod_scrub_forward">›› 快进</string>
+    <string name="ipod_scrub_back">‹‹ 快退</string>
+
+    <!-- 激活向导 / 使用指南（完全遵循 WMD3） -->
+    <string name="guide_skip">跳过</string>
+    <string name="guide_next">下一步</string>
+    <string name="guide_start">开始使用</string>
+    <string name="guide_welcome_title">欢迎使用方寸音乐</string>
+    <string name="guide_welcome_body">本地音乐播放器，为方屏手表打造。\n接下来四步：三步选好外观（全局风格 / 深浅色 / 播放器样式），最后一步教你全部操作。</string>
+    <string name="guide_theme_title">选择外观模式</string>
+    <string name="guide_theme_body">深色省电护眼，浅色清晰易读</string>
+    <string name="guide_theme_light">浅色模式</string>
+    <string name="guide_theme_light_desc">浅底深字，白天户外更清晰</string>
+    <string name="guide_theme_dark">深色模式</string>
+    <string name="guide_theme_dark_desc">深底亮字，夜间护眼更省电</string>
+    <string name="guide_theme_system">跟随系统</string>
+    <string name="guide_theme_system_desc">随手表系统的深浅色自动切换</string>
+    <string name="guide_style_title">选择播放器样式</string>
+    <string name="guide_style_body">三种样式，随时可在设置里更换</string>
+    <string name="guide_skin_title">选择全局风格</string>
+    <string name="guide_skin_body">决定整个应用的观感，可随时在设置里更换</string>
+    <string name="guide_tips_title">怎么使用</string>
+    <string name="guide_tip_seek">• 进度：在播放页弧环/波浪环上滑动，即可拖动跳转</string>
+    <string name="guide_tip_mode">• 模式：底栏模式键切换 顺序 / 循环 / 单曲 / 随机</string>
+    <string name="guide_tip_speed">• 倍速：底栏倍速键切换 0.5x–2x 六档</string>
+    <string name="guide_tip_reverse">• 倒放：底栏倒放键一键反向播放，再按恢复</string>
+    <string name="guide_tip_switch">• 换样式：更多菜单 → 完全遵循 WMD3 / iPod 播放器；设置页也可更换</string>
+    <string name="guide_manual_entry">使用指南</string>
+    <string name="guide_restart">重新查看激活向导</string>
+    <string name="settings_theme_section">外观</string>
+    <string name="settings_skin_section">全局风格</string>
+    <string name="settings_skin_md3">MD3 风格</string>
+    <string name="settings_skin_md3_desc">Wear Material 3 青绿配色（默认）</string>
+
+    <!-- MIMUX 调色（0.10.2）：仅全局风格为 MIMUX 时展示 -->
+    <string name="settings_tint_section">MIMUX 调色</string>
+    <string name="settings_tint_accent">强调色</string>
+    <string name="settings_tint_bg">页面底色</string>
+    <string name="settings_tint_reset">恢复默认</string>
+    <string name="settings_tint_reset_desc">回到 HyperOS 浅色（蓝 / 浅灰）</string>
+    <string name="settings_tint_reset_done">已恢复默认配色</string>
+
+    <!-- MIMUX 自定义色（0.10.3）：对话框输入任意十六进制色值 -->
+    <string name="settings_tint_custom">自定义色</string>
+    <string name="settings_tint_custom_desc">输入十六进制色值（如 #6750A4）</string>
+    <string name="settings_tint_custom_hint">#RRGGBB 或 #AARRGGBB</string>
+    <string name="settings_tint_custom_invalid">色值无效，请输入 #RRGGBB 格式</string>
+
+    <!-- 通用返回标签：WMD3 / MD3 / iPod 各域都可复用；
+         原 ipod_back 曾被 WMD3 页面复用，为让 ipod_* 前缀严格属于 iPod 域
+         而抽出的通用名（文本不变：‹ 返回） -->
+    <string name="back_label">‹ 返回</string>
+    <string name="style_mimux">MIMUX 风格</string>
+    <string name="settings_theme_light">浅色</string>
+    <string name="settings_theme_dark">深色</string>
+    <string name="style_mimux_desc">澎湃 OS 浅色玻璃，miuix 蓝强调色</string>
+
+    <!-- 音乐管理 / 回收站 -->
+    <string name="manage_title">音乐管理</string>
+    <string name="menu_delete">删除</string>
+    <string name="delete_confirm_title">删除这首音乐？</string>
+    <string name="delete_confirm_body">「%1$s」将移到回收站，可随时恢复。</string>
+    <string name="delete_done">已移到回收站</string>
+    <string name="delete_failed">删除失败</string>
+    <string name="trash_title">回收站</string>
+    <string name="trash_empty">回收站是空的</string>
+    <string name="trash_restore">恢复</string>
+    <string name="trash_delete_forever">永久删除</string>
+    <string name="trash_restored">已恢复</string>
+    <string name="trash_restore_failed">恢复失败</string>
+    <string name="trash_delete_forever_confirm">永久删除后不可恢复，确定？</string>
+    <string name="trash_deleted">已永久删除</string>
+    <string name="trash_delete_failed">永久删除失败</string>
+    <string name="trash_entry">回收站</string>
+    <string name="trash_count">%1$d 首</string>
+
+    <!-- 倒放重做：准备进度 / 取消 / 失败原因 -->
+    <string name="reverse_prepare_fmt">准备中 %1$d%%</string>
+    <string name="reverse_prepare_cancelled">已取消倒放准备</string>
+    <string name="reverse_fail_decode">倒放准备失败：无法解码该曲目</string>
+    <string name="reverse_fail_no_track">倒放失败：文件中没有音轨</string>
+    <string name="reverse_fail_track">倒放失败：音频输出创建失败</string>
+
+    <!-- 通知栏控制（0.10.3）：模式/倒放/睡眠定时的按钮文案 -->
+    <string name="reverse_on">退出倒放</string>
+    <string name="reverse_off">倒放</string>
+    <string name="sleep_timer_quick">定时 15 分</string>
+    <string name="sleep_timer_cancel">取消定时</string>
+
+    <!-- 睡眠定时器（0.10.3）：到点自动暂停，手表睡前听歌场景 -->
+    <string name="sleep_timer_section">睡眠定时</string>
+    <string name="sleep_timer_entry">睡眠定时</string>
+    <string name="sleep_timer_off_label">关闭</string>
+    <string name="sleep_timer_set">%1$d 分钟后暂停播放</string>
+    <string name="sleep_timer_off">已关闭睡眠定时</string>
+    <string name="sleep_timer_remaining">剩余 %1$d 分钟</string>
+    <string name="sleep_timer_less_than_min">不足 1 分钟</string>
+    <string name="sleep_timer_paused">睡眠定时到点，已暂停播放</string>
+    <string name="sleep_timer_dialog_title">睡眠定时（到点自动暂停）</string>
+
+    <!-- 断点续播（0.10.3）：启动时恢复上次曲目与进度 -->
+    <string name="resume_last_enabled">启动时恢复上次播放</string>
+    <string name="resume_last_enabled_desc">打开应用自动定位到上次曲目与进度（不自动开始）</string>
+    <string name="resume_last_done">已恢复上次播放位置</string>
+
+    <!-- 丢失文件处理（0.10.3）：扫描时跳过不存在或无权限的条目 -->
+    <string name="scan_skipped_missing">已跳过 %1$d 首无法访问的文件</string>
+    <string name="playback_file_missing">文件不可访问，已跳过</string>
+
+    <!-- 模糊封面背景（0.10.3）：WMD3 播放页用封面程序化模糊当背景，程度可调 -->
+    <string name="backdrop_section">封面背景</string>
+    <string name="backdrop_enabled">模糊封面背景</string>
+    <string name="backdrop_enabled_desc">用当前歌曲封面模糊后作为播放页背景</string>
+    <string name="backdrop_level">模糊程度</string>
+    <string name="backdrop_level_fmt">%1$s（半径 %2$d）</string>
+    <string name="backdrop_light">轻</string>
+    <string name="backdrop_normal">标准</string>
+    <string name="backdrop_heavy">重</string>
+
+    <!-- 收藏与右滑操作（0.10.3） -->
+    <string name="favorite_add">收藏</string>
+    <string name="favorite_remove">取消收藏</string>
+    <string name="favorite_marked">已收藏</string>
+    <string name="favorite_added_toast">已收藏「%1$s」</string>
+    <string name="favorite_removed_toast">已取消收藏「%1$s」</string>
+    <string name="favorite_only_entry">只看收藏</string>
+    <string name="favorite_empty">还没有收藏的歌曲</string>
+
+    <!-- 歌曲详情页（0.10.3 整页重做） -->
+    <string name="details_album_info_title">曲库信息</string>
+    <string name="details_file_info_title">文件信息</string>
+    <string name="details_source_hint">专辑 / 年份 / 艺人信息来自 MusicBrainz，封面来自 Cover Art Archive</string>
+</resources>

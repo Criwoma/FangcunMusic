@@ -1,0 +1,45 @@
+# Gradle 构建产物与缓存
+build/
+.gradle/
+.kotlin/
+local.properties
+
+# 签名资产与本地签名配置（正式签名不随仓库分发，见 README「签名配置」）
+keystore/
+signing.properties
+*.jks
+*.keystore
+
+# 日志与 JVM 崩溃转储
+*.log
+hs_err_pid*
+replay_pid*
+
+# IDE 与工具
+.idea/
+*.iml
+captures/
+.DS_Store
+
+# 本地归档（历史杂物原样保留在本机，不入开源仓库）
+archive/
+原型/
+build_diag.log
+build_verify.log
+
+# 内部交接文档（含本机路径与签名口令位置，仅本地保留）
+必读.md
+交接指南.md
+交接指南.md - 快捷方式.lnk
+
+# AI 协作工具的本地工作目录与编排脚本（内部工作流，非应用代码）
+.zwork/
+.zcode/
+.box-agent/
+.box-agent-scratch/
+flows/
+
+# 编排脚本输出的退出码/诊断小文件（杂物归 archive/，不入库）
+/build_exitcode.txt
+/build_diag_exit.txt
+原型/

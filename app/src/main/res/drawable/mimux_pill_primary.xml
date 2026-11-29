@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MIMUX 主色药丸按钮：强调色实心 + 16dp 胶囊圆角 + 白字。
+     来源 Palette.PRIMARY / RADIUS_BUTTON=16dp。
+     0.10.2 调色改造：solid 由写死的 @color/mimux_primary 改为 ?attr/skin_primary，
+     随 Mimux 基础值或 styles_mimux_accent.xml 的 ThemeOverlay 走。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/mimux_ripple">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="?attr/skin_primary" />
+            <corners android:radius="@dimen/mimux_radius_button" />
+        </shape>
+    </item>
+</ripple>

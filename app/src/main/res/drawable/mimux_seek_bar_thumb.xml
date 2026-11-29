@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MIMUX SeekBar thumb：强调色 20% 光晕 + 实心强调色圆。
+     0.10.2 调色改造：光晕由写死的 #333482FF 改为 ?attr/skin_seek_thumb_halo，
+     实心圆由写死的 @color/mimux_primary 改为 ?attr/skin_primary，
+     随 Mimux 基础值或 styles_mimux_accent.xml 的 ThemeOverlay 走。 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="oval">
+            <size
+                android:width="22dp"
+                android:height="22dp" />
+            <solid android:color="?attr/skin_seek_thumb_halo" />
+        </shape>
+    </item>
+    <item
+        android:bottom="4dp"
+        android:left="4dp"
+        android:right="4dp"
+        android:top="4dp">
+        <shape android:shape="oval">
+            <size
+                android:width="14dp"
+                android:height="14dp" />
+            <solid android:color="?attr/skin_primary" />
+        </shape>
+    </item>
+</layer-list>

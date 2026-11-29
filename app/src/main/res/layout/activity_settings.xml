@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 设置页容器（完全遵循 WMD3 · 深浅色随主题）：
+     内容由 SettingsActivity 按「当前播放器样式」构建：
+     · 弧形 / 完全遵循 WMD3 → MD3 卡片式设置 UI（本页背景 md3_surface）
+     · iPod 转盘样式 → 经典 iPod 浅色列表 UI（背景换 ipod_background）
+     顶部固定标题栏 + 可滚动内容区 + 「使用指南 / 回收站」入口。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settings_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="?attr/skin_background"
+    android:paddingLeft="@dimen/screen_safe_left"
+    android:paddingRight="@dimen/screen_safe_right"
+    android:paddingTop="@dimen/screen_safe_top"
+    android:paddingBottom="@dimen/screen_safe_bottom">
+
+    <!-- 标题栏：返回 + 居中标题 + 占位（保证光学居中） -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingBottom="8dp">
+
+        <ImageButton
+            android:id="@+id/btn_settings_back"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/skin_button_circle"
+            android:padding="9dp"
+            android:src="@drawable/ic_prev"
+            android:contentDescription="@string/back_label" />
+
+        <TextView
+            android:id="@+id/text_settings_title"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="@string/settings_title"
+            android:textColor="?attr/skin_on_surface"
+            android:textSize="20sp"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center" />
+
+        <View
+            android:layout_width="40dp"
+            android:layout_height="40dp" />
+    </LinearLayout>
+
+    <!-- 内容区：按样式动态填充 -->
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:overScrollMode="never">
+
+        <LinearLayout
+            android:id="@+id/settings_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:paddingBottom="8dp" />
+    </ScrollView>
+
+    <!-- 底部：使用指南（固定入口，两种皮肤共用） -->
+    <Button
+        android:id="@+id/btn_settings_guide"
+        style="@style/Widget.WatchMusic.PillButton.Tonal"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:minHeight="42dp"
+        android:textSize="13sp"
+        android:text="@string/guide_manual_entry" />
+
+</LinearLayout>

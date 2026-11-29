@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- =====================================================================
+     MIMUX 窗口样式（0.10.3）—— 除设置页外，软件内所有浮层/弹窗统一走 HyperOS 浅色。
+
+     ★ 为什么需要单独一份：
+       PopupMenu / AlertDialog / Dialog 都是**独立 Window**，不继承 Activity 主题
+       （Activity 的 setTheme 只作用于 Activity 自己的窗口）。若不显式指定主题，
+       它们会回落到 AppCompat 默认主题 —— 深色、方正、与 MIMUX 浅色玻璃观感割裂。
+
+     ★ 用法：
+       - 弹出菜单：ContextThemeWrapper(this, ThemeOverlay.WatchMusic.Mimux.Popup) 再 new PopupMenu
+       - 对话框：  AlertDialog.Builder(ContextThemeWrapper(this, ThemeOverlay.WatchMusic.Mimux.Dialog))
+       - 整页窗口（如歌曲详情页）：清单里 android:theme 指定 Theme.WatchMusic.Mimux.Window
+
+     ★ 域约束：设置页仍按播放器样式走 WMD3 / iPod 皮肤（用户要求），因此这些样式
+       只应用到「设置页以外」的窗口；设置页内的对话框沿用其自身皮肤，不套本文件。
+     ===================================================================== -->
+<resources>
+
+    <!-- 弹出菜单（右下角“更多”等）：白色圆角面板 + 浅色分隔 + 深色文字 -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.Popup" parent="ThemeOverlay.AppCompat.Light">
+        <!-- 面板底：HyperOS 纯白卡片（与 mimux_card 一致） -->
+        <item name="android:popupBackground">@drawable/mimux_popup_bg</item>
+        <item name="android:textColorPrimary">@color/mimux_text_primary</item>
+        <item name="android:textColorSecondary">@color/mimux_text_secondary</item>
+        <!-- 选中/按压态：极浅灰蓝，接近 HyperOS 菜单按下反馈 -->
+        <item name="android:colorBackground">@color/mimux_surface</item>
+        <item name="colorAccent">@color/mimux_primary</item>
+        <item name="colorPrimary">@color/mimux_primary</item>
+        <!-- 菜单项文字大小与行高：方屏手表上保证 48dp 最小触控 -->
+        <item name="android:listPreferredItemHeightSmall">48dp</item>
+        <item name="android:dropDownListViewStyle">@style/Widget.WatchMusic.Mimux.PopupList</item>
+    </style>
+
+    <!-- 弹出菜单列表样式：去掉默认深色底，改用透明（由 popupBackground 提供圆角白底） -->
+    <style name="Widget.WatchMusic.Mimux.PopupList" parent="Widget.AppCompat.ListView.DropDown">
+        <item name="android:background">@android:color/transparent</item>
+        <item name="android:divider">@color/mimux_divider</item>
+        <item name="android:dividerHeight">1px</item>
+    </style>
+
+    <!-- 对话框（歌曲详情、确认框、色值输入等）：浅色面板 + HyperOS 圆角。
+         注意父样式必须是**存在**的 AppCompat 样式：AppCompat 只有深色的
+         ThemeOverlay.AppCompat.Dialog，没有 .Light.Dialog 变体；
+         因此这里以 ThemeOverlay.AppCompat.Light 为父，再显式指定 alertDialogTheme
+         换成浅色 AlertDialog 样式，避免对话框中又出现深色面板。 -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.Dialog" parent="ThemeOverlay.AppCompat.Light">
+        <item name="android:windowBackground">@drawable/mimux_dialog_bg</item>
+        <item name="android:textColorPrimary">@color/mimux_text_primary</item>
+        <item name="android:textColorSecondary">@color/mimux_text_secondary</item>
+        <item name="colorAccent">@color/mimux_primary</item>
+        <item name="colorPrimary">@color/mimux_primary</item>
+        <item name="android:colorBackground">@color/mimux_surface</item>
+        <!-- 标题与按钮用 MIMUX 主色，避免回落到 AppCompat 紫/绿 -->
+        <item name="android:alertDialogTheme">@style/Theme.WatchMusic.Mimux.AlertDialog</item>
+    </style>
+
+    <!-- AlertDialog 具体样式：标题主色、面板白底、按钮主色 -->
+    <style name="Theme.WatchMusic.Mimux.AlertDialog" parent="Theme.AppCompat.Light.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/mimux_dialog_bg</item>
+        <item name="colorAccent">@color/mimux_primary</item>
+        <item name="android:textColorPrimary">@color/mimux_text_primary</item>
+        <item name="android:textColorSecondary">@color/mimux_text_secondary</item>
+    </style>
+
+    <!-- 整页窗口（歌曲详情页）：MIMUX 浅色玻璃，可直接复用完整风格主题 -->
+    <style name="Theme.WatchMusic.Mimux.Window" parent="Theme.WatchMusic.Mimux" />
+
+    <!-- ===== 歌曲详情页通用行（0.10.3）：标签左、值右，值可换行 ===== -->
+    <style name="DetailsRow">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">horizontal</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:paddingTop">9dp</item>
+        <item name="android:paddingBottom">9dp</item>
+    </style>
+
+    <style name="DetailsKey">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textSize">12sp</item>
+        <!-- 语义色：随全局风格解析（MIMUX 下为 HyperOS 次级灰） -->
+        <item name="android:textColor">?attr/skin_on_surface_variant</item>
+    </style>
+
+    <style name="DetailsValue">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:gravity">end</item>
+        <item name="android:maxLines">3</item>
+        <item name="android:ellipsize">middle</item>
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:textSize">12sp</item>
+        <item name="android:textColor">?attr/skin_on_surface</item>
+    </style>
+
+    <style name="DetailsDivider">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">1px</item>
+        <item name="android:background">@color/mimux_divider</item>
+    </style>
+
+</resources>

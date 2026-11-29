@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- =====================================================================
+     MIMUX 调色 ThemeOverlay（0.10.2 · 任务 A 档A「预设色板」）。
+
+     ★ 生效机制：ThemeManager.applyTheme() 先 setTheme(Theme.WatchMusic.Mimux)，
+       再按用户所选强调色/底色 ARGB 查表 activity.theme.applyStyle(overlay, force=true)
+       叠加。applyStyle 是属性级合并，只覆盖声明的 item，其余沿用 Mimux 主题。
+
+     ★ 域隔离：这些 overlay 只在 MIMUX 域被 applyStyle；MD3 主题从不引用，
+       iPod 域不读偏好 —— 三个域互不影响。
+
+     ★ 前提：mimux_* drawable 已参数化（?attr/skin_primary 等），
+       因此 overlay 换掉 skin_* 后整棵视图树（含 drawable 内色值）同步生效。
+
+     色板定义见 colors_mimux.xml 的 mimux_accent_N 系列：
+       N=1 HyperOS 蓝（默认，选中即恢复默认，不需要 overlay）；
+       N=2..11 依次 青/绿/橙/红/紫/粉/金/玫红/咖啡/橄榄，各有对应 overlay。
+       每个强调色覆盖 4 项：skin_primary / skin_on_primary /
+       skin_primary_variant（FAB 渐变尾） / skin_seek_thumb_halo（滑块光晕）。
+
+     底色 overlay 只覆盖页面底分层（skin_background + windowBackground +
+     colorPrimaryDark），卡片 surface 保持纯白，维持 HyperOS 反差分层。
+     ===================================================================== -->
+<resources>
+
+    <!-- 强调色 N=2 青 -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.Accent2" parent="Theme.WatchMusic.Mimux">
+        <item name="skin_primary">@color/mimux_accent_2</item>
+        <item name="skin_on_primary">@color/mimux_accent_2_on</item>
+        <item name="skin_primary_variant">@color/mimux_accent_2_variant</item>
+        <item name="skin_seek_thumb_halo">@color/mimux_accent_2_halo</item>
+    </style>
+
+    <!-- 强调色 N=3 绿 -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.Accent3" parent="Theme.WatchMusic.Mimux">
+        <item name="skin_primary">@color/mimux_accent_3</item>
+        <item name="skin_on_primary">@color/mimux_accent_3_on</item>
+        <item name="skin_primary_variant">@color/mimux_accent_3_variant</item>
+        <item name="skin_seek_thumb_halo">@color/mimux_accent_3_halo</item>
+    </style>
+
+    <!-- 强调色 N=4 橙 -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.Accent4" parent="Theme.WatchMusic.Mimux">
+        <item name="skin_primary">@color/mimux_accent_4</item>
+        <item name="skin_on_primary">@color/mimux_accent_4_on</item>
+        <item name="skin_primary_variant">@color/mimux_accent_4_variant</item>
+        <item name="skin_seek_thumb_halo">@color/mimux_accent_4_halo</item>
+    </style>
+
+    <!-- 强调色 N=5 红 -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.Accent5" parent="Theme.WatchMusic.Mimux">
+        <item name="skin_primary">@color/mimux_accent_5</item>
+        <item name="skin_on_primary">@color/mimux_accent_5_on</item>
+        <item name="skin_primary_variant">@color/mimux_accent_5_variant</item>
+        <item name="skin_seek_thumb_halo">@color/mimux_accent_5_halo</item>
+    </style>
+
+    <!-- 强调色 N=6 紫 -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.Accent6" parent="Theme.WatchMusic.Mimux">
+        <item name="skin_primary">@color/mimux_accent_6</item>
+        <item name="skin_on_primary">@color/mimux_accent_6_on</item>
+        <item name="skin_primary_variant">@color/mimux_accent_6_variant</item>
+        <item name="skin_seek_thumb_halo">@color/mimux_accent_6_halo</item>
+    </style>
+
+    <!-- 强调色 N=7 粉 -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.Accent7" parent="Theme.WatchMusic.Mimux">
+        <item name="skin_primary">@color/mimux_accent_7</item>
+        <item name="skin_on_primary">@color/mimux_accent_7_on</item>
+        <item name="skin_primary_variant">@color/mimux_accent_7_variant</item>
+        <item name="skin_seek_thumb_halo">@color/mimux_accent_7_halo</item>
+    </style>
+
+    <!-- 强调色 N=8 金（浅主色：主色上的文字用深色） -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.Accent8" parent="Theme.WatchMusic.Mimux">
+        <item name="skin_primary">@color/mimux_accent_8</item>
+        <item name="skin_on_primary">@color/mimux_accent_8_on</item>
+        <item name="skin_primary_variant">@color/mimux_accent_8_variant</item>
+        <item name="skin_seek_thumb_halo">@color/mimux_accent_8_halo</item>
+    </style>
+
+    <!-- 强调色 N=9 玫红 -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.Accent9" parent="Theme.WatchMusic.Mimux">
+        <item name="skin_primary">@color/mimux_accent_9</item>
+        <item name="skin_on_primary">@color/mimux_accent_9_on</item>
+        <item name="skin_primary_variant">@color/mimux_accent_9_variant</item>
+        <item name="skin_seek_thumb_halo">@color/mimux_accent_9_halo</item>
+    </style>
+
+    <!-- 强调色 N=10 咖啡 -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.Accent10" parent="Theme.WatchMusic.Mimux">
+        <item name="skin_primary">@color/mimux_accent_10</item>
+        <item name="skin_on_primary">@color/mimux_accent_10_on</item>
+        <item name="skin_primary_variant">@color/mimux_accent_10_variant</item>
+        <item name="skin_seek_thumb_halo">@color/mimux_accent_10_halo</item>
+    </style>
+
+    <!-- 强调色 N=11 橄榄 -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.Accent11" parent="Theme.WatchMusic.Mimux">
+        <item name="skin_primary">@color/mimux_accent_11</item>
+        <item name="skin_on_primary">@color/mimux_accent_11_on</item>
+        <item name="skin_primary_variant">@color/mimux_accent_11_variant</item>
+        <item name="skin_seek_thumb_halo">@color/mimux_accent_11_halo</item>
+    </style>
+
+    <!-- 页面底色：米白 -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.BgWarm" parent="Theme.WatchMusic.Mimux">
+        <item name="skin_background">@color/mimux_bg_warm</item>
+        <item name="android:windowBackground">@color/mimux_bg_warm</item>
+        <item name="colorPrimaryDark">@color/mimux_bg_warm</item>
+    </style>
+
+    <!-- 页面底色：淡青 -->
+    <style name="ThemeOverlay.WatchMusic.Mimux.BgMint" parent="Theme.WatchMusic.Mimux">
+        <item name="skin_background">@color/mimux_bg_mint</item>
+        <item name="android:windowBackground">@color/mimux_bg_mint</item>
+        <item name="colorPrimaryDark">@color/mimux_bg_mint</item>
+    </style>
+</resources>

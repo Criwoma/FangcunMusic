@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MD3 主色圆形播放键（FAB）：primary → primary_deep 渐变 + 按压涟漪 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/md3_on_primary">
+    <item>
+        <shape android:shape="oval">
+            <gradient
+                android:angle="270"
+                android:startColor="@color/md3_primary"
+                android:endColor="@color/md3_primary_deep" />
+        </shape>
+    </item>
+</ripple>

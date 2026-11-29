@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MIMUX 选中态卡片：纯白卡片 + 强调色描边（对应 MD3 的 bg_card_selected）。
+     HyperOS 选中态用主色 2dp 描边高亮，底色仍为白卡片。
+     0.10.2 调色改造：stroke 由写死的 @color/mimux_primary 改为 ?attr/skin_primary，
+     随 Mimux 基础值或 styles_mimux_accent.xml 的 ThemeOverlay 走。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/mimux_ripple">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/mimux_surface" />
+            <corners android:radius="@dimen/mimux_radius_card" />
+            <stroke
+                android:width="2dp"
+                android:color="?attr/skin_primary" />
+        </shape>
+    </item>
+</ripple>

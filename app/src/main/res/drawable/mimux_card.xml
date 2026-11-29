@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- MIMUX 卡片容器（来源 com.mimu.ui.pro Palette/WatchTheme）：
+     纯白卡片 + 16dp 圆角 + 10% 黑分隔线（HyperOS 分层：页底灰衬托卡片白）。
+     HyperOS 卡片无重描边，仅靠与 #F2F3F5 页底的明度反差立起层次，
+     故此处不画 stroke，贴合系统设置页观感。 -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="@color/mimux_ripple">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/mimux_surface" />
+            <corners android:radius="@dimen/mimux_radius_card" />
+        </shape>
+    </item>
+</ripple>

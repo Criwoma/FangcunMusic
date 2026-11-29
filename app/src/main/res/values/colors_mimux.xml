@@ -1,0 +1,140 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- =====================================================================
+     MIMUX 风格色板（0.10.0）—— 真实来源，非自拟。
+
+     ★ 全部取自 MIMU UI Pro 工程 com.mimu.ui.pro：
+       · core/Palette.kt        —— miuix 官方 lightColorScheme 派生 token（唯一色值来源）
+       · ui/watch/WatchTheme.kt —— mimuxColors() 的 HyperOS 浅色分层（页底灰 / 卡片白）
+
+     MIMUX = 澎湃 OS（HyperOS）浅色玻璃质感：
+       页面底 #F2F3F5（很浅的冷灰，衬托卡片）
+       卡片   #FFFFFF（纯白，靠底色反差立起来）
+       主色   #3482FF（miuix 蓝，与系统设置页一致）
+       分隔线 10% 黑（1px 实线）
+     与 md3_*（青绿 tonal）、ipod_*（经典白底蓝高亮）分离定义，
+     由 ThemeManager 的全局风格开关决定各页面套用哪套 token。
+     ===================================================================== -->
+<resources>
+    <!-- 底色：HyperOS 页面底（冷灰，衬托白色卡片） -->
+    <color name="mimux_background">#FFF2F3F5</color>
+    <!-- 卡片 / 表面：纯白，靠与底色的反差立起层次 -->
+    <color name="mimux_surface">#FFFFFFFF</color>
+    <!-- 表面高 / 次级容器：#F0F1F3（开关关闭态、滑块底） -->
+    <color name="mimux_surface_high">#FFF0F1F3</color>
+    <color name="mimux_surface_variant">#FFF7F8FA</color>
+
+    <!-- 强调色：miuix 官方蓝 -->
+    <color name="mimux_primary">#FF3482FF</color>
+    <color name="mimux_primary_variant">#FF4E93FF</color>
+    <!-- primary 容器：浅蓝底 -->
+    <color name="mimux_primary_container">#FFE3EEFF</color>
+    <color name="mimux_on_primary_container">#FF1A4C99</color>
+    <!-- 主色按钮上的文字：白 -->
+    <color name="mimux_on_primary">#FFFFFFFF</color>
+
+    <!-- 次要按钮：浅灰蓝底 + 深色文字（HyperOS 按钮不是深色，见 WatchTheme 注释） -->
+    <color name="mimux_secondary">#FFDCE2EA</color>
+    <color name="mimux_on_secondary">#FF0F0F10</color>
+
+    <!-- 文字：正文近黑 / 次级灰 / 弱化灰 -->
+    <color name="mimux_text_primary">#FF0F0F10</color>
+    <color name="mimux_text_secondary">#FF3C3C43</color>
+    <color name="mimux_text_tertiary">#FF8A8A8E</color>
+
+    <!-- 线与分隔：10% 黑，配合 1px 实线分隔 -->
+    <color name="mimux_outline">#FFD8D8DC</color>
+    <color name="mimux_divider">#1A000000</color>
+    <!-- 滑块底轨 -->
+    <color name="mimux_slider_track">#FFE8E9EB</color>
+
+    <!-- 语义色 -->
+    <color name="mimux_error">#FFFF3B30</color>
+    <color name="mimux_error_container">#FFFFE5E3</color>
+    <color name="mimux_on_error_container">#FF8C1D18</color>
+
+    <!-- 涟漪状态层：正文色低透明度 -->
+    <color name="mimux_ripple">#14000000</color>
+
+    <!-- =================================================================
+         0.10.2 MIMUX 调色板（任务 A）：用户可选强调色 / 页面底色。
+         结构：mimux_accent_N（主色） / _variant（FAB 渐变尾色） /
+               _halo（滑块光晕，主色 20% alpha） / _on（主色上的文字色）。
+         N=1 为默认 HyperOS 蓝（与上方 mimux_primary 同值，
+         用户选回 N=1 即等价于恢复默认，ThemeManager 存 0）。
+         底色三档：浅灰（默认 mimux_background，不存偏好）/ 米白 / 淡青。
+         仅在 MIMUX 域消费（ThemeOverlay + 设置页色板），MD3/iPod 域不读。
+         ================================================================= -->
+
+    <!-- 默认滑块光晕（Mimux 主题基础值，即 N=1 的 halo） -->
+    <color name="mimux_thumb_halo">#333482FF</color>
+
+    <!-- 页面底色备选 -->
+    <color name="mimux_bg_warm">#FFFAF6EE</color>   <!-- 米白 -->
+    <color name="mimux_bg_mint">#FFEAF3F1</color>   <!-- 淡青 -->
+
+    <!-- N=1 HyperOS 蓝（默认） -->
+    <color name="mimux_accent_1">#FF3482FF</color>
+    <color name="mimux_accent_1_variant">#FF4E93FF</color>
+    <color name="mimux_accent_1_halo">#333482FF</color>
+    <color name="mimux_accent_1_on">#FFFFFFFF</color>
+
+    <!-- N=2 青 -->
+    <color name="mimux_accent_2">#FF00AEAC</color>
+    <color name="mimux_accent_2_variant">#FF2FC2BF</color>
+    <color name="mimux_accent_2_halo">#3300AEAC</color>
+    <color name="mimux_accent_2_on">#FFFFFFFF</color>
+
+    <!-- N=3 绿 -->
+    <color name="mimux_accent_3">#FF34C759</color>
+    <color name="mimux_accent_3_variant">#FF5BD97B</color>
+    <color name="mimux_accent_3_halo">#3334C759</color>
+    <color name="mimux_accent_3_on">#FFFFFFFF</color>
+
+    <!-- N=4 橙 -->
+    <color name="mimux_accent_4">#FFFF9500</color>
+    <color name="mimux_accent_4_variant">#FFFFAE3D</color>
+    <color name="mimux_accent_4_halo">#33FF9500</color>
+    <color name="mimux_accent_4_on">#FFFFFFFF</color>
+
+    <!-- N=5 红 -->
+    <color name="mimux_accent_5">#FFFF3B30</color>
+    <color name="mimux_accent_5_variant">#FFFF6057</color>
+    <color name="mimux_accent_5_halo">#33FF3B30</color>
+    <color name="mimux_accent_5_on">#FFFFFFFF</color>
+
+    <!-- N=6 紫 -->
+    <color name="mimux_accent_6">#FF5E5CE6</color>
+    <color name="mimux_accent_6_variant">#FF7F7EEB</color>
+    <color name="mimux_accent_6_halo">#335E5CE6</color>
+    <color name="mimux_accent_6_on">#FFFFFFFF</color>
+
+    <!-- N=7 粉 -->
+    <color name="mimux_accent_7">#FFFF2D55</color>
+    <color name="mimux_accent_7_variant">#FFFF5A7E</color>
+    <color name="mimux_accent_7_halo">#33FF2D55</color>
+    <color name="mimux_accent_7_on">#FFFFFFFF</color>
+
+    <!-- N=8 金（主色较浅，主色上的文字用深色保证对比度） -->
+    <color name="mimux_accent_8">#FFD9A21B</color>
+    <color name="mimux_accent_8_variant">#FFE4B33C</color>
+    <color name="mimux_accent_8_halo">#33D9A21B</color>
+    <color name="mimux_accent_8_on">#FF1F1400</color>
+
+    <!-- N=9 玫红 -->
+    <color name="mimux_accent_9">#FFD6336C</color>
+    <color name="mimux_accent_9_variant">#FFE4608D</color>
+    <color name="mimux_accent_9_halo">#33D6336C</color>
+    <color name="mimux_accent_9_on">#FFFFFFFF</color>
+
+    <!-- N=10 咖啡 -->
+    <color name="mimux_accent_10">#FF8B5E3C</color>
+    <color name="mimux_accent_10_variant">#FFA97A57</color>
+    <color name="mimux_accent_10_halo">#338B5E3C</color>
+    <color name="mimux_accent_10_on">#FFFFFFFF</color>
+
+    <!-- N=11 橄榄 -->
+    <color name="mimux_accent_11">#FF6B8E23</color>
+    <color name="mimux_accent_11_variant">#FF86A33C</color>
+    <color name="mimux_accent_11_halo">#336B8E23</color>
+    <color name="mimux_accent_11_on">#FFFFFFFF</color>
+</resources>

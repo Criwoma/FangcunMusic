@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 浅色模式（Day）MD3 tonal 配色：青绿强调色 · 浅色表面。
+     通过 values / values-night 限定符覆盖同名的 md3_* 色键，
+     所有布局与 drawable 无需改动即可在深浅色间整体切换。 -->
+<resources>
+    <!-- Primary 主色阶（深青绿，浅底上保证对比度） -->
+    <color name="md3_primary">#FF0D9488</color>
+    <color name="md3_primary_deep">#FF0B7C72</color>
+    <color name="md3_on_primary">#FFFFFFFF</color>
+    <color name="md3_primary_container">#FF9BF0E6</color>
+    <color name="md3_on_primary_container">#FF00332B</color>
+    <!-- Secondary 次色阶 -->
+    <color name="md3_secondary">#FF2A6A63</color>
+    <color name="md3_on_secondary">#FFFFFFFF</color>
+    <color name="md3_secondary_container">#FFB7E4DC</color>
+    <color name="md3_on_secondary_container">#FF0E2E29</color>
+    <!-- Surface / Background 表面色阶（浅色） -->
+    <color name="md3_surface">#FFF5FAF8</color>
+    <color name="md3_surface_container">#FFFFFFFF</color>
+    <color name="md3_surface_variant">#FFE2EDEA</color>
+    <color name="md3_on_surface">#FF16201E</color>
+    <color name="md3_on_surface_variant">#FF43534F</color>
+    <color name="md3_outline">#FF7A8B86</color>
+    <color name="md3_outline_variant">#FFC7D5D1</color>
+    <!-- 涟漪状态层：浅色底用主色低透明度 -->
+    <color name="ripple">#1F0D9488</color>
+</resources>
