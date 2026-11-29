@@ -13,6 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -361,12 +367,17 @@ private fun SongRow(
                 .background(if (playing) c.primary.copy(alpha = 0.20f) else c.primary.copy(alpha = 0.10f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                painterResource(R.drawable.ic_music_note),
-                contentDescription = null,
-                modifier = Modifier.size(14.dp),
-                tint = c.primary
-            )
+            if (playing) {
+                // 0.10.6：正在播放的那一行用三根跳动柱子代替音符（借鉴 WearJelly）
+                PlayingBars(color = c.primary)
+            } else {
+                Icon(
+                    painterResource(R.drawable.ic_music_note),
+                    contentDescription = null,
+                    modifier = Modifier.size(14.dp),
+                    tint = c.primary
+                )
+            }
         }
 
         Spacer(Modifier.width(8.dp))
@@ -425,6 +436,34 @@ private fun SmallIconTap(onClick: () -> Unit, content: @Composable () -> Unit) {
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) { content() }
+}
+
+@Composable
+private fun PlayingBars(color: Color) {
+    val transition = rememberInfiniteTransition(label = "playing-bars")
+    Row(
+        verticalAlignment = Alignment.Bottom,
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        listOf(0, 1, 2).forEach { index ->
+            val h by transition.animateFloat(
+                initialValue = 4f,
+                targetValue = 13f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(340 + index * 110, easing = LinearEasing),
+                    repeatMode = RepeatMode.Reverse
+                ),
+                label = "bar-$index"
+            )
+            Box(
+                Modifier
+                    .width(2.dp)
+                    .height(h.dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(color)
+            )
+        }
+    }
 }
 
 @Composable
