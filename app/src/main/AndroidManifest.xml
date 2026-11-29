@@ -45,11 +45,13 @@
             </intent-filter>
         </activity>
 
-        <!-- 播放界面：适配手表小屏 -->
+        <!-- 播放界面（0.10.5：WMD3 弧形页已下线，只剩 MIMUX / iPod 两种播放页） -->
+        <!-- MIMUX 播放页（0.10.5 新增）：Compose 整页，模糊封面 + 药丸快捷区 -->
         <activity
-            android:name=".ui.PlayerActivity"
+            android:name=".ui.MimuxPlayerActivity"
             android:exported="false"
-            android:launchMode="singleTask" />
+            android:launchMode="singleTask"
+            android:theme="@style/Theme.WatchMusic.Mimux.Window" />
 
         <!-- 歌曲详情页（0.10.3 整页重做）：独立页面，整页固定 MIMUX 观感 -->
         <activity

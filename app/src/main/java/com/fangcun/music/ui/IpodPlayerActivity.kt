@@ -4,380 +4,714 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.graphics.Typeface
+import android.graphics.Bitmap
+import android.media.AudioManager
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.os.SystemClock
-import android.view.View
-import android.widget.ImageView
-import android.widget.ProgressBar
-import android.widget.TextView
+import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import com.fangcun.music.R
 import com.fangcun.music.data.LyricLine
-import com.fangcun.music.data.LyricsData
 import com.fangcun.music.data.LyricsLoader
 import com.fangcun.music.model.Song
 import com.fangcun.music.player.MusicService
+import com.fangcun.music.player.PlayMode
 import com.fangcun.music.player.PlaylistManager
+import com.fangcun.music.ui.compose.MimuTheme
 import java.util.Locale
+import kotlin.math.atan2
+import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
- * iPod 风格播放页（0.10.3 重写）。
+ * iPod 播放页（0.10.5 整页重写，Compose）。
  *
- * 本轮改动（相对旧版）：
- * 1. **补上封面**：旧版只有文字与进度条，视觉上空得像坏了一半；现在顶部显示专辑封面；
- * 2. **点击歌名打开歌词**（用户明确要求）：点歌名或左滑呼出全屏歌词层，
- *    点「关闭」或右滑收起；歌词高亮与滚动逻辑与弧形版一致（逐行主色 + 当前行放大）；
- * 3. **补齐停止态**：响应服务新增的 BROADCAST_GLOBAL_STOP，切歌瞬间立即清空旧曲显示，
- *    不再出现「界面还停在上一首」的错觉；
- * 4. 转盘行为保持不变：中心=播放/暂停、左右=上/下一首、上=主菜单、下=播放模式、
- *    环带扫动=快进/快退。
+ * ★ 为什么整页重写：上一版是 View + XML + 自绘 ClickWheelView 三件套拼出来的，
+ *   轮盘区域判定、进度条、文字排版各写一套，真机上观感与交互都很糟。
+ *   这一版按「经典 iPod Now Playing」重新画：
+ *   - 白底黑字、一条细进度条、左图右文的曲目区；
+ *   - 一个真正的点击转盘：上方 MENU、左右上一首/下一首、下方播放暂停、中心也是播放暂停；
+ *   - 沿轮盘拖动 = 音量（右上角出现经典音量条）；
+ *   - MENU 打开经典菜单：播放模式 / 倍速 / 倒放 / 歌词 / 返回列表。
  *
- * 视觉域：本页属于 iPod 风格域，颜色全部取自 colors_ipod.xml，**不参与** MIMUX / MD3 换肤
- * （域隔离铁律：ipod_* 只属 iPod 域）。
- *
- * 入口：IpodHomeActivity「正在播放」/ 歌曲列表点击 / 播放页「更多」菜单。
+ * ★ 功能与另外两个播放页对齐：切歌、暂停、seek、模式、倍速（滑杆 / 实验性输入）、
+ *   倒放、歌词都通过 MusicService 的广播协议走，不在页面里私存状态。
  */
 class IpodPlayerActivity : AppCompatActivity() {
 
     companion object {
-        /** 标题栏扫动提示的停留时长（毫秒） */
-        private const val HINT_MS = 1500L
-
-        /** 歌词高亮提前量（毫秒），与弧形版一致 */
-        private const val LYRIC_LEAD_MS = 300L
-
-        /** 静态引用：供 IpodHomeActivity「退出 iPod」统一关闭 iPod 页面 */
+        /** iPod 主菜单用它关闭本页（IpodHomeActivity 里有引用） */
         var instance: IpodPlayerActivity? = null
-            private set
-    }
-
-    private lateinit var textTitle: TextView
-    private lateinit var textArtist: TextView
-    private lateinit var textTimeElapsed: TextView
-    private lateinit var textTimeTotal: TextView
-    private lateinit var progressBar: ProgressBar
-    private lateinit var wheelView: ClickWheelView
-    private lateinit var imgCover: ImageView
-
-    private lateinit var lyricsPanel: View
-    private lateinit var lyricLines: android.widget.LinearLayout
-    private lateinit var lyricsScroll: android.widget.ScrollView
-
-    /** 标题栏提示恢复计时 */
-    private val uiHandler = Handler(Looper.getMainLooper())
-    private val restoreTitleRunnable = Runnable { showSongTitle() }
-
-    private var currentDurationMs = 0
-    private var lastPositionMs = 0
-    private var positionAtMs = 0L
-    private var isPlayingFlag = false
-    private var lastSpeed = 1.0f
-
-    /** 歌词状态 */
-    private var lyricKey: String? = null
-    private var lyricTimed = false
-    private var lyricActiveIndex = -1
-    private val lyricViews = ArrayList<TextView>()
-    private val lyricTimes = ArrayList<Long>()
-    private var lyricLinesData: List<LyricLine> = emptyList()
-
-    /** 封面加载的复用校验键 */
-    private var coverKey: String? = null
-
-    private val stateReceiver = object : BroadcastReceiver() {
-        // minSdk 21 需用旧版 getSerializableExtra
-        @Suppress("DEPRECATION")
-        override fun onReceive(context: Context?, intent: Intent?) {
-            when (intent?.action) {
-                MusicService.BROADCAST_GLOBAL_STOP -> {
-                    // 全局停止：先让界面进入静止态，避免切歌瞬间还显示上一首在走
-                    isPlayingFlag = false
-                    wheelView.setPlaying(false)
-                    stopLyricScrollState()
-                }
-                MusicService.BROADCAST_STATE -> {
-                    val song = intent.getSerializableExtra(MusicService.EXTRA_SONG) as? Song ?: return
-                    val playing = intent.getBooleanExtra(MusicService.EXTRA_PLAYING, false)
-                    val position = intent.getIntExtra(MusicService.EXTRA_POSITION, 0)
-                    val duration = intent.getIntExtra(MusicService.EXTRA_DURATION, 0)
-                    val speed = intent.getFloatExtra(MusicService.EXTRA_SPEED, 1f)
-                    render(song, playing, position, duration, speed)
-                }
-            }
-        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         instance = this
-        setContentView(R.layout.activity_ipod_player)
-
-        textTitle = findViewById(R.id.text_ipod_title)
-        textArtist = findViewById(R.id.text_ipod_artist)
-        textTimeElapsed = findViewById(R.id.text_ipod_time_elapsed)
-        textTimeTotal = findViewById(R.id.text_ipod_time_total)
-        progressBar = findViewById(R.id.progress_ipod)
-        wheelView = findViewById(R.id.click_wheel)
-        imgCover = findViewById(R.id.img_ipod_cover)
-        // 返回键（0.10.3）：iPod 播放页之前没有返回入口
-        findViewById<android.widget.ImageButton>(R.id.btn_ipod_back).setOnClickListener { finish() }
-        lyricsPanel = findViewById(R.id.ipod_lyrics_panel)
-        lyricLines = findViewById(R.id.ipod_lyric_lines)
-        lyricsScroll = findViewById(R.id.ipod_lyrics_scroll)
-
-        // Now Playing 页：环带拖动 = 扫动快进/快退（真 iPod Now Playing 核心手势）
-        wheelView.dragMode = ClickWheelView.DRAG_SCRUB
-
-        wheelView.onWheelListener = object : ClickWheelView.OnWheelListener {
-            override fun onWheelTap(sector: Int) {
-                when (sector) {
-                    ClickWheelView.SECTOR_CENTER ->
-                        MusicService.send(this@IpodPlayerActivity, MusicService.ACTION_TOGGLE)
-                    ClickWheelView.SECTOR_PREV ->
-                        MusicService.send(this@IpodPlayerActivity, MusicService.ACTION_PREV)
-                    ClickWheelView.SECTOR_NEXT ->
-                        MusicService.send(this@IpodPlayerActivity, MusicService.ACTION_NEXT)
-                    ClickWheelView.SECTOR_MENU ->
-                        startActivity(Intent(this@IpodPlayerActivity, IpodHomeActivity::class.java))
-                    ClickWheelView.SECTOR_BOTTOM ->
-                        MusicService.send(this@IpodPlayerActivity, MusicService.ACTION_MODE)
-                }
-            }
-
-            override fun onVolumeChanged(level: Int, max: Int) {
-                // Now Playing 页不使用音量拖动
-            }
-
-            override fun onScrub(deltaMs: Long) {
-                val target = (lastPositionMs + deltaMs).toInt().coerceIn(0, currentDurationMs)
-                MusicService.send(this@IpodPlayerActivity, MusicService.ACTION_SEEK) {
-                    putExtra(MusicService.EXTRA_SEEK_MS, target.toLong())
-                }
-                // 扫动后立即本地矫正，手感不等广播
-                lastPositionMs = target
-                positionAtMs = SystemClock.elapsedRealtime()
-                textTimeElapsed.text = formatTime(target)
-                textTitle.text = if (deltaMs > 0) getString(R.string.ipod_scrub_forward)
-                else getString(R.string.ipod_scrub_back)
-                uiHandler.removeCallbacks(restoreTitleRunnable)
-                uiHandler.postDelayed(restoreTitleRunnable, HINT_MS)
-            }
+        setContent {
+            IpodPlayerScreen(onExit = { finish() })
         }
-
-        // 点击歌名：打开歌词（用户要求：点歌名进歌词）
-        textTitle.setOnClickListener { openLyrics() }
-        findViewById<TextView>(R.id.btn_ipod_lyrics_close).setOnClickListener { closeLyrics() }
-
-        PlaylistManager.current?.let { render(it, false, 0, it.duration.toInt()) }
-    }
-
-    override fun onStart() {
-        super.onStart()
-        val filter = IntentFilter().apply {
-            addAction(MusicService.BROADCAST_STATE)
-            addAction(MusicService.BROADCAST_GLOBAL_STOP)
-        }
-        registerReceiver(stateReceiver, filter)
-        MusicService.lastSnapshot?.let {
-            render(it.song, it.playing, it.position, it.duration, it.speed)
-        }
-    }
-
-    override fun onStop() {
-        unregisterReceiver(stateReceiver)
-        super.onStop()
     }
 
     override fun onDestroy() {
-        uiHandler.removeCallbacks(restoreTitleRunnable)
         if (instance === this) instance = null
         super.onDestroy()
     }
+}
 
-    /** 根据状态刷新界面 */
-    private fun render(
-        song: Song,
-        playing: Boolean,
-        positionMs: Int,
-        durationMs: Int,
-        speed: Float = 1f
-    ) {
-        showSongTitle(song.title)
-        textArtist.text = song.artist.ifEmpty { getString(R.string.unknown_artist) }
-        lastPositionMs = positionMs
-        positionAtMs = SystemClock.elapsedRealtime()
-        currentDurationMs = durationMs
-        isPlayingFlag = playing
-        lastSpeed = speed
+private data class IpodUi(
+    val song: Song? = null,
+    val playing: Boolean = false,
+    val position: Int = 0,
+    val duration: Int = 0,
+    val mode: PlayMode = PlayMode.LOOP,
+    val speed: Float = 1f
+)
 
-        val display = displayPosition()
-        textTimeElapsed.text = formatTime(display)
-        textTimeTotal.text = formatTime(durationMs)
-        progressBar.progress = if (durationMs > 0) display * 1000 / durationMs else 0
-        wheelView.setPlaying(playing)
+private val IpodInk = Color(0xFF111114)
+private val IpodSecondary = Color(0xFF7C7C82)
+private val IpodTertiary = Color(0xFFA6A6AD)
+private val IpodBlue = Color(0xFF3B82F6)
+private val IpodWheel = Color(0xFFF5F5F7)
+private val IpodWheelLine = Color(0xFFD9D9DE)
 
-        loadCover(song)
-        renderLyrics(song)
-        if (lyricsPanel.visibility == View.VISIBLE) {
-            updateLyricHighlight(display + LYRIC_LEAD_MS.toInt())
+@Composable
+private fun IpodPlayerScreen(onExit: () -> Unit) {
+    val context = LocalContext.current
+    var ui by remember { mutableStateOf(IpodUi()) }
+    var cover by remember { mutableStateOf<Bitmap?>(null) }
+    var lyrics by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
+    var showMenu by remember { mutableStateOf(false) }
+    var showLyrics by remember { mutableStateOf(false) }
+    var dragProgress by remember { mutableStateOf<Float?>(null) }
+
+    // 音量：轮盘拖动调系统媒体音量
+    val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    val maxVolume = remember { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
+    var volume by remember { mutableIntStateOf(audio.getStreamVolume(AudioManager.STREAM_MUSIC)) }
+    var volumeAcc by remember { mutableFloatStateOf(0f) }
+    var showVolume by remember { mutableStateOf(false) }
+    var volumeTick by remember { mutableIntStateOf(0) }
+
+    // 进入页面先立即渲染
+    LaunchedEffect(Unit) {
+        PlaylistManager.current?.let { s ->
+            ui = ui.copy(song = s, duration = s.duration.toInt())
+        }
+        MusicService.lastSnapshot?.let { snap ->
+            ui = IpodUi(snap.song, snap.playing, snap.position, snap.duration, snap.mode, snap.speed)
         }
     }
 
-    /** 封面：占位图 → 异步内嵌封面；用 tag 校验避免切歌竞态 */
-    private fun loadCover(song: Song) {
-        if (coverKey == song.data) return
-        coverKey = song.data
-        imgCover.tag = song.data
-        imgCover.setImageResource(R.drawable.ic_music_note)
-        val pad = (22 * resources.displayMetrics.density).toInt()
-        imgCover.setPadding(pad, pad, pad, pad)
-        imgCover.clipToOutline = false
-        AlbumArtLoader.load(song) { bitmap ->
-            if (bitmap != null && imgCover.tag == song.data) {
-                imgCover.setImageBitmap(bitmap)
-                imgCover.setPadding(0, 0, 0, 0)
-                imgCover.clipToOutline = true
+    DisposableEffect(Unit) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    MusicService.BROADCAST_STATE -> {
+                        val song = intent.getSerializableExtra(MusicService.EXTRA_SONG) as? Song
+                            ?: return
+                        ui = IpodUi(
+                            song = song,
+                            playing = intent.getBooleanExtra(MusicService.EXTRA_PLAYING, false),
+                            position = intent.getIntExtra(MusicService.EXTRA_POSITION, 0),
+                            duration = intent.getIntExtra(MusicService.EXTRA_DURATION, 0),
+                            mode = PlayMode.fromName(intent.getStringExtra(MusicService.EXTRA_MODE)),
+                            speed = intent.getFloatExtra(MusicService.EXTRA_SPEED, 1f)
+                        )
+                    }
+                    MusicService.BROADCAST_GLOBAL_STOP -> ui = ui.copy(playing = false)
+                }
             }
         }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter().apply {
+                addAction(MusicService.BROADCAST_STATE)
+                addAction(MusicService.BROADCAST_GLOBAL_STOP)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose { context.unregisterReceiver(receiver) }
     }
 
-    /** 标题栏恢复歌名 */
-    private fun showSongTitle(title: String = PlaylistManager.current?.title ?: "") {
-        textTitle.text = title.ifEmpty { getString(R.string.unknown_title) }
+    LaunchedEffect(ui.song?.data) {
+        cover = null
+        lyrics = emptyList()
+        showLyrics = false
+        val song = ui.song ?: return@LaunchedEffect
+        AlbumArtLoader.load(song) { bmp -> cover = bmp }
+        LyricsLoader.load(song) { data -> lyrics = data.lines }
     }
 
-    // ---------- 歌词（0.10.3 新增：点歌名进入） ----------
-
-    private fun openLyrics() {
-        PlaylistManager.current?.let { song ->
-            renderLyrics(song)
-            updateLyricHighlight(displayPosition() + LYRIC_LEAD_MS.toInt())
-        }
-        lyricsPanel.visibility = View.VISIBLE
-    }
-
-    private fun closeLyrics() {
-        lyricsPanel.visibility = View.GONE
-    }
-
-    /** 全局停止时把歌词高亮复位，避免停止后仍停在某一行高亮上 */
-    private fun stopLyricScrollState() {
-        lyricActiveIndex = -1
-    }
-
-    /** 歌词加载：本地 .lrc → LRCLIB 在线 */
-    private fun renderLyrics(song: Song) {
-        if (song.data == lyricKey) return
-        lyricKey = song.data
-        lyricLines.removeAllViews()
-        lyricViews.clear()
-        lyricTimes.clear()
-        lyricLinesData = emptyList()
-        lyricTimed = false
-        lyricActiveIndex = -1
-        LyricsLoader.load(song) { data ->
-            if (song.data != lyricKey) return@load   // 切歌竞态校验
-            lyricLinesData = data.lines
-            lyricTimed = data.isTimed
-            buildLyricViews(data)
-            updateLyricHighlight(displayPosition() + LYRIC_LEAD_MS.toInt())
+    // 音量条 900ms 后自动消失：用 Compose 的帧时钟等待，不依赖 kotlinx-coroutines 的编译期可见性
+    LaunchedEffect(volumeTick) {
+        if (volumeTick > 0) {
+            val start = SystemClock.elapsedRealtime()
+            while (SystemClock.elapsedRealtime() - start < 900L) {
+                withFrameNanos { }
+            }
+            showVolume = false
         }
     }
 
-    /** 逐行铺歌词（当前行放大 + iPod 蓝高亮；带时间戳的行可点跳转） */
-    private fun buildLyricViews(data: LyricsData) {
-        lyricLines.removeAllViews()
-        lyricViews.clear()
-        lyricTimes.clear()
-        lyricActiveIndex = -1
-        val density = resources.displayMetrics.density
-        if (data.lines.isEmpty()) {
-            lyricLines.addView(TextView(this).apply {
-                text = getString(R.string.lyrics_none)
-                gravity = android.view.Gravity.CENTER
-                textSize = 12f
-                setTextColor(getColorCompat(R.color.ipod_text_secondary))
-                setPadding(0, (24 * density).toInt(), 0, 0)
-            })
-            return
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(360, easing = FastOutSlowInEasing)) }
+
+    val duration = ui.duration.coerceAtLeast(0)
+    val progress = dragProgress
+        ?: if (duration > 0) (ui.position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+
+    val song = ui.song
+    if (song == null) {
+        Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.Center) {
+            Text("没有正在播放的歌曲", style = MimuTheme.body(13.sp, IpodSecondary))
         }
-        val pad = (5 * density).toInt()
-        for (line in data.lines) {
-            val tv = TextView(this).apply {
-                text = line.text.ifEmpty { " " }
-                gravity = android.view.Gravity.CENTER
-                textSize = 13f
-                setTextColor(getColorCompat(R.color.ipod_text_secondary))
-                setPadding(0, pad, 0, pad)
-                setLineSpacing(2 * density, 1f)
-                if (line.timeMs != null) {
-                    isClickable = true
-                    setOnClickListener {
-                        val t = line.timeMs ?: return@setOnClickListener
-                        lastPositionMs = t.toInt()
-                        positionAtMs = SystemClock.elapsedRealtime()
-                        MusicService.send(this@IpodPlayerActivity, MusicService.ACTION_SEEK) {
-                            putExtra(MusicService.EXTRA_SEEK_MS, t)
-                        }
-                        updateLyricHighlight(t.toInt() + LYRIC_LEAD_MS.toInt())
+        return
+    }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.White)
+    ) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .graphicsLayer {
+                    alpha = enter.value
+                    translationY = (1f - enter.value) * 18f
+                }
+        ) {
+            // ── 经典顶栏：iPod + 电池 ──
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("iPod", style = MimuTheme.body(12.sp, IpodInk))
+                Spacer(Modifier.weight(1f))
+                Text("|||", style = MimuTheme.body(8.sp, IpodTertiary))
+            }
+
+            // ── 左图右文 ──
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier
+                        .size(82.dp)
+                        .shadow(1.dp, RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xFFEDEDF0)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val bmp = cover
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_cover_note),
+                            contentDescription = null,
+                            modifier = Modifier.size(32.dp),
+                            tint = IpodTertiary
+                        )
+                    }
+                }
+                Spacer(Modifier.width(11.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text = song.title.ifBlank { "未知歌曲" },
+                        style = MimuTheme.body(14.sp, IpodInk),
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = song.artist.ifBlank { "未知艺术家" },
+                        style = MimuTheme.body(11.sp, IpodSecondary),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (song.album.isNotBlank()) {
+                        Text(
+                            text = song.album,
+                            style = MimuTheme.body(9.5.sp, IpodTertiary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
             }
-            lyricViews.add(tv)
-            line.timeMs?.let { lyricTimes.add(it) }
-            lyricLines.addView(tv)
-        }
-    }
 
-    /** 高亮当前行并滚动居中 */
-    private fun updateLyricHighlight(positionMs: Int) {
-        if (!lyricTimed || lyricViews.isEmpty() || lyricTimes.isEmpty()) return
-        var lo = 0
-        var hi = lyricTimes.size - 1
-        var idx = -1
-        while (lo <= hi) {
-            val mid = (lo + hi) / 2
-            if (lyricTimes[mid] <= positionMs) {
-                idx = mid
-                lo = mid + 1
-            } else {
-                hi = mid - 1
+            // ── 进度条 ──
+            Box(Modifier.padding(top = 12.dp)) {
+                IpodSeekBar(
+                    progress = progress,
+                    onScrub = { dragProgress = it },
+                    onCommit = { value ->
+                        dragProgress = null
+                        if (duration > 0) {
+                            MusicService.send(context, MusicService.ACTION_SEEK) {
+                                putExtra(MusicService.EXTRA_SEEK_MS, (value * duration).toLong())
+                            }
+                        }
+                    }
+                )
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(
+                    text = formatTime((progress * duration).toInt()),
+                    style = MimuTheme.body(9.5.sp, IpodSecondary)
+                )
+                Text(
+                    text = if (duration > 0) formatTime(duration) else "--:--",
+                    style = MimuTheme.body(9.5.sp, IpodSecondary)
+                )
+            }
+
+            Spacer(Modifier.weight(1f))
+
+            // ── 点击转盘 ──
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                ClickWheel(
+                    diameter = 186.dp,
+                    playing = ui.playing,
+                    onMenu = { showMenu = true },
+                    onPrev = { MusicService.send(context, MusicService.ACTION_PREV) },
+                    onNext = { MusicService.send(context, MusicService.ACTION_NEXT) },
+                    onPlayPause = { MusicService.send(context, MusicService.ACTION_TOGGLE) },
+                    onVolume = { delta ->
+                        volumeAcc += delta
+                        val step = (volumeAcc / 30f).toInt()
+                        if (step != 0) {
+                            val next = (volume + step).coerceIn(0, maxVolume)
+                            if (next != volume) {
+                                audio.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
+                                volume = next
+                                showVolume = true
+                                volumeTick++
+                            }
+                            volumeAcc -= step * 30f
+                        }
+                    }
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+
+        // ── 音量提示：经典分段条 ──
+        if (showVolume) {
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("音量", style = MimuTheme.body(9.sp, IpodSecondary))
+                Spacer(Modifier.width(6.dp))
+                for (i in 0 until maxVolume) {
+                    Box(
+                        Modifier
+                            .padding(end = 2.dp)
+                            .width(9.dp)
+                            .height(6.dp)
+                            .clip(RoundedCornerShape(1.dp))
+                            .background(if (i < volume) IpodInk else Color(0xFFDCDCE1))
+                    )
+                }
             }
         }
-        if (idx == lyricActiveIndex) return
-        lyricActiveIndex.takeIf { it in lyricViews.indices }?.let { old ->
-            lyricViews[old].setTextColor(getColorCompat(R.color.ipod_text_secondary))
-            lyricViews[old].setTextSize(13f)
-            lyricViews[old].setTypeface(null, Typeface.NORMAL)
+
+        // ── 经典菜单 ──
+        if (showMenu) {
+            ClassicMenu(
+                ui = ui,
+                onClose = { showMenu = false },
+                onMode = {
+                    MusicService.send(context, MusicService.ACTION_MODE)
+                    showMenu = false
+                },
+                onSpeed = {
+                    showMenu = false
+                    (context as? android.app.Activity)?.let { act ->
+                        SpeedPickerDialog.show(act, kotlin.math.abs(ui.speed)) { target ->
+                            MusicService.send(context, MusicService.ACTION_SET_SPEED) {
+                                putExtra(MusicService.EXTRA_SPEED_VALUE, target)
+                            }
+                        }
+                    }
+                },
+                onReverse = {
+                    MusicService.send(context, MusicService.ACTION_REVERSE)
+                    showMenu = false
+                },
+                onLyrics = {
+                    showMenu = false
+                    showLyrics = true
+                },
+                onDetails = {
+                    showMenu = false
+                    context.startActivity(
+                        android.content.Intent(context, SongDetailsActivity::class.java).apply {
+                            putExtra(SongDetailsActivity.EXTRA_SONG_PATH, song.data)
+                        }
+                    )
+                },
+                onExit = onExit
+            )
         }
-        lyricActiveIndex = idx
-        idx.takeIf { it in lyricViews.indices }?.let { cur ->
-            val v = lyricViews[cur]
-            v.setTextColor(getColorCompat(R.color.ipod_highlight))
-            v.setTextSize(16f)
-            v.setTypeface(null, Typeface.BOLD)
-            val target = (v.top - lyricsScroll.height / 3).coerceAtLeast(0)
-            lyricsScroll.smoothScrollTo(0, target)
+
+        // ── 歌词层：三行（上一行 / 当前行 / 下一行） ──
+        if (showLyrics) {
+            val pos = ui.position.toLong()
+            val cur = remember(lyrics, ui.position) {
+                lyrics.indexOfLast { it.timeMs != null && it.timeMs <= pos }
+            }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0xF7FFFFFF))
+                    .clickable { showLyrics = false },
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (lyrics.isEmpty()) {
+                        Text(
+                            "未找到歌词",
+                            style = MimuTheme.body(13.sp, IpodSecondary)
+                        )
+                    } else {
+                        val i = if (cur >= 0) cur else 0
+                        Text(
+                            lyrics.getOrNull(i - 1)?.text ?: " ",
+                            style = MimuTheme.body(11.sp, IpodTertiary),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            lyrics.getOrNull(i)?.text ?: " ",
+                            style = MimuTheme.body(17.sp, IpodInk),
+                            textAlign = TextAlign.Center,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Text(
+                            lyrics.getOrNull(i + 1)?.text ?: " ",
+                            style = MimuTheme.body(11.sp, IpodTertiary),
+                            textAlign = TextAlign.Center,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.height(16.dp))
+                    Text("轻点收起", style = MimuTheme.body(9.sp, IpodTertiary))
+                }
+            }
         }
     }
+}
 
-    private fun getColorCompat(res: Int): Int =
-        androidx.core.content.ContextCompat.getColor(this, res)
-
-    /** 本地插值：按倍速外推位置 */
-    private fun displayPosition(): Int {
-        if (!isPlayingFlag || currentDurationMs <= 0) return lastPositionMs
-        val elapsed = (SystemClock.elapsedRealtime() - positionAtMs).coerceAtLeast(0)
-        val spd = if (lastSpeed > 0.01f) lastSpeed else 1f
-        return (lastPositionMs + elapsed * spd).toInt().coerceIn(0, currentDurationMs)
+/** 经典点击转盘：上 MENU / 右下一首 / 左上一首 / 下播放暂停；沿环拖动调音量 */
+@Composable
+private fun ClickWheel(
+    diameter: Dp,
+    playing: Boolean,
+    onMenu: () -> Unit,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onPlayPause: () -> Unit,
+    onVolume: (Float) -> Unit
+) {
+    Box(
+        Modifier
+            .size(diameter)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    val s = size.width.toFloat()
+                    val d = offset - Offset(s / 2f, s / 2f)
+                    if (d.getDistance() < s * 0.19f) {
+                        onPlayPause()
+                        return@detectTapGestures
+                    }
+                    val deg = ((Math.toDegrees(atan2(d.y, d.x).toDouble()) + 360) % 360).toFloat()
+                    when {
+                        deg < 45f || deg >= 315f -> onNext()      // 右
+                        deg < 135f -> onPlayPause()               // 下
+                        deg < 225f -> onPrev()                    // 左
+                        else -> onMenu()                          // 上
+                    }
+                }
+            }
+            .pointerInput(Unit) {
+                var last = 0f
+                detectDragGestures(
+                    onDragStart = { off ->
+                        last = angleOf(off, size.width.toFloat())
+                    },
+                    onDrag = { change, _ ->
+                        val a = angleOf(change.position, size.width.toFloat())
+                        var delta = a - last
+                        if (delta > 180f) delta -= 360f
+                        if (delta < -180f) delta += 360f
+                        last = a
+                        onVolume(delta)
+                    }
+                )
+            }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val r = size.minDimension / 2f
+            drawCircle(Color(0x14000000), r * 0.99f, center + Offset(0f, 2f.dp.toPx()))
+            drawCircle(IpodWheel, r * 0.99f)
+            drawCircle(IpodWheelLine, r * 0.99f, style = Stroke(1.2.dp.toPx()))
+            drawCircle(Color.White, r * 0.35f)
+            drawCircle(IpodWheelLine, r * 0.35f, style = Stroke(1.2.dp.toPx()))
+        }
+        Text(
+            "MENU",
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = diameter * 0.07f),
+            style = MimuTheme.body(10.sp, IpodSecondary)
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_prev),
+            contentDescription = "上一首",
+            modifier = Modifier
+                .align(Alignment.CenterStart)
+                .padding(start = diameter * 0.075f)
+                .size(19.dp),
+            tint = IpodSecondary
+        )
+        Icon(
+            painter = painterResource(R.drawable.ic_next),
+            contentDescription = "下一首",
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .padding(end = diameter * 0.075f)
+                .size(19.dp),
+            tint = IpodSecondary
+        )
+        Icon(
+            painter = painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
+            contentDescription = if (playing) "暂停" else "播放",
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = diameter * 0.06f)
+                .size(19.dp),
+            tint = IpodSecondary
+        )
+        Icon(
+            painter = painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
+            contentDescription = null,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(22.dp),
+            tint = IpodInk
+        )
     }
+}
 
-    /** 毫秒转为 mm:ss */
-    private fun formatTime(ms: Int): String {
-        val totalSec = (ms / 1000).coerceAtLeast(0)
-        return String.format(Locale.US, "%02d:%02d", totalSec / 60, totalSec % 60)
+private fun angleOf(offset: Offset, side: Float): Float {
+    val dx = offset.x - side / 2f
+    val dy = offset.y - side / 2f
+    return Math.toDegrees(atan2(dy, dx).toDouble()).toFloat()
+}
+
+/** 经典 iPod 菜单（MENU 键呼出） */
+@Composable
+private fun ClassicMenu(
+    ui: IpodUi,
+    onClose: () -> Unit,
+    onMode: () -> Unit,
+    onSpeed: () -> Unit,
+    onReverse: () -> Unit,
+    onLyrics: () -> Unit,
+    onDetails: () -> Unit,
+    onExit: () -> Unit
+) {
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(200)) }
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(Color.White)
+            .graphicsLayer { alpha = enter.value }
+            .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+        Text(
+            text = "iPod",
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 6.dp),
+            style = MimuTheme.body(12.sp, IpodBlue),
+            textAlign = TextAlign.Center
+        )
+        IpodMenuRow("播放模式", modeLabel(ui.mode), onMode)
+        IpodMenuRow("倍速", speedText(ui.speed), onSpeed)
+        IpodMenuRow("倒放", if (ui.speed < 0f) "已开启" else "关闭", onReverse)
+        IpodMenuRow("歌词", "", onLyrics)
+        IpodMenuRow("歌曲详情", "", onDetails)
+        IpodMenuRow("返回列表", "", onExit)
     }
+}
+
+@Composable
+private fun IpodMenuRow(label: String, value: String, onClick: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MimuTheme.body(13.sp, IpodInk))
+        Spacer(Modifier.weight(1f))
+        if (value.isNotBlank()) {
+            Text(value, style = MimuTheme.body(11.sp, IpodSecondary))
+            Spacer(Modifier.width(6.dp))
+        }
+        Text("›", style = MimuTheme.body(14.sp, IpodTertiary))
+    }
+    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x12000000)))
+}
+
+/** 细进度条（可拖动 seek，松手提交） */
+@Composable
+private fun IpodSeekBar(
+    progress: Float,
+    onScrub: (Float) -> Unit,
+    onCommit: (Float) -> Unit
+) {
+    var widthPx by remember { mutableStateOf(1f) }
+    var last by remember { mutableStateOf(progress) }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(18.dp)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { off ->
+                        val v = (off.x / widthPx).coerceIn(0f, 1f)
+                        last = v
+                        onScrub(v)
+                    },
+                    onDrag = { change, _ ->
+                        val v = (change.position.x / widthPx).coerceIn(0f, 1f)
+                        last = v
+                        onScrub(v)
+                    },
+                    onDragEnd = { onCommit(last) },
+                    onDragCancel = { onCommit(last) }
+                )
+            }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            widthPx = size.width
+            val cy = size.height / 2f
+            val h = 3.dp.toPx()
+            drawRoundRect(
+                color = Color(0xFFDCDCE1),
+                topLeft = Offset(0f, cy - h / 2f),
+                size = Size(size.width, h),
+                cornerRadius = CornerRadius(h / 2f, h / 2f)
+            )
+            drawRoundRect(
+                color = IpodInk,
+                topLeft = Offset(0f, cy - h / 2f),
+                size = Size(size.width * progress.coerceIn(0f, 1f), h),
+                cornerRadius = CornerRadius(h / 2f, h / 2f)
+            )
+            val x = (size.width * progress.coerceIn(0f, 1f)).coerceIn(3.dp.toPx(), size.width - 3.dp.toPx())
+            drawCircle(Color.White, 3.dp.toPx(), Offset(x, cy))
+            drawCircle(IpodInk, 3.dp.toPx(), Offset(x, cy), style = Stroke(1.6.dp.toPx()))
+        }
+    }
+}
+
+private fun modeLabel(mode: PlayMode): String = when (mode) {
+    PlayMode.ORDER -> "顺序"
+    PlayMode.LOOP -> "循环"
+    PlayMode.ONE -> "单曲"
+    PlayMode.SHUFFLE -> "随机"
+}
+
+private fun speedText(speed: Float): String {
+    val abs = kotlin.math.abs(speed)
+    val text = String.format(Locale.US, "%.2f×", abs)
+    return if (speed < 0f) "倒放 $text" else text
+}
+
+private fun formatTime(ms: Int): String {
+    val totalSec = (ms / 1000).coerceAtLeast(0)
+    return String.format(Locale.US, "%02d:%02d", totalSec / 60, totalSec % 60)
 }

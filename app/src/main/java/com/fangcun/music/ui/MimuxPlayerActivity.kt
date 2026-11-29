@@ -1,0 +1,767 @@
+package com.fangcun.music.ui
+
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.graphics.Bitmap
+import android.os.Bundle
+import androidx.activity.compose.setContent
+import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.fangcun.music.R
+import com.fangcun.music.data.LyricLine
+import com.fangcun.music.data.LyricOffsetStore
+import com.fangcun.music.data.LyricsLoader
+import com.fangcun.music.model.Song
+import com.fangcun.music.player.MusicService
+import com.fangcun.music.player.PlayMode
+import com.fangcun.music.player.PlaylistManager
+import com.fangcun.music.ui.compose.MimuTheme
+import java.util.Locale
+
+/**
+ * MIMUX 播放页（0.10.5 新增，第三种播放器样式）。
+ *
+ * ★ 为什么用 Compose 新写一页：
+ *   WMD3 弧形页与 iPod 页都是 View + XML 时代的产物，观感与 0.10.3 之后全面 MIMUX
+ *   化的设置 / 列表割裂。这一页整页用 Compose + MIMUX 语义色，作为「官方观感」的播放页。
+ *
+ * ★ 交互与另两页保持一致（都通过 MusicService 广播协议）：
+ *   上一首 / 播放暂停 / 下一首、拖动进度、播放模式、倍速、倒放、歌词。
+ *
+ * ★ 动画全部用 animation-core 原语（animateFloatAsState / Animatable / InfiniteTransition），
+ *   不额外引入 compose-animation 依赖 —— 这台机器的离线构建只认缓存里已有的 artifact。
+ */
+class MimuxPlayerActivity : AppCompatActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            MimuTheme.Wrap {
+                MimuxPlayerScreen(onBack = { finish() })
+            }
+        }
+    }
+}
+
+/** 播放页的整页状态快照（由广播驱动） */
+private data class PlayerUiState(
+    val song: Song? = null,
+    val playing: Boolean = false,
+    val positionMs: Int = 0,
+    val durationMs: Int = 0,
+    val mode: PlayMode = PlayMode.LOOP,
+    val speed: Float = 1f,
+    val preparePercent: Int = -1
+)
+
+@Composable
+private fun MimuxPlayerScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    var ui by remember { mutableStateOf(PlayerUiState()) }
+    var cover by remember { mutableStateOf<Bitmap?>(null) }
+    var backdrop by remember { mutableStateOf<Bitmap?>(null) }
+    var lyrics by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
+    var showLyrics by remember { mutableStateOf(false) }
+    var dragProgress by remember { mutableStateOf<Float?>(null) }
+    // 歌词校正偏移（毫秒，正 = 提前）：按歌曲路径持久化，换歌重新读取
+    var lyricOffset by remember { mutableIntStateOf(0) }
+
+    // 进入页面先立即渲染（不用等第一次 300ms 广播）：当前曲目 + 服务端最近一次快照
+    LaunchedEffect(Unit) {
+        PlaylistManager.current?.let { s ->
+            ui = ui.copy(song = s, durationMs = s.duration.toInt())
+        }
+        MusicService.lastSnapshot?.let { snap ->
+            ui = PlayerUiState(
+                song = snap.song,
+                playing = snap.playing,
+                positionMs = snap.position,
+                durationMs = snap.duration,
+                mode = snap.mode,
+                speed = snap.speed
+            )
+        }
+    }
+
+    // 状态广播 / 全局停止
+    DisposableEffect(Unit) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(c: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    MusicService.BROADCAST_STATE -> {
+                        val song = intent.getSerializableExtra(MusicService.EXTRA_SONG) as? Song
+                            ?: return
+                        ui = PlayerUiState(
+                            song = song,
+                            playing = intent.getBooleanExtra(MusicService.EXTRA_PLAYING, false),
+                            positionMs = intent.getIntExtra(MusicService.EXTRA_POSITION, 0),
+                            durationMs = intent.getIntExtra(MusicService.EXTRA_DURATION, 0),
+                            mode = PlayMode.fromName(intent.getStringExtra(MusicService.EXTRA_MODE)),
+                            speed = intent.getFloatExtra(MusicService.EXTRA_SPEED, 1f),
+                            preparePercent = intent.getIntExtra(MusicService.EXTRA_REVERSE_PREPARE, -1)
+                        )
+                    }
+                    MusicService.BROADCAST_GLOBAL_STOP -> ui = ui.copy(playing = false)
+                }
+            }
+        }
+        ContextCompat.registerReceiver(
+            context,
+            receiver,
+            IntentFilter().apply {
+                addAction(MusicService.BROADCAST_STATE)
+                addAction(MusicService.BROADCAST_GLOBAL_STOP)
+            },
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+
+    // 换歌才重新取封面 / 模糊背景 / 歌词（同曲 300ms 广播不重复触发）
+    LaunchedEffect(ui.song?.data) {
+        cover = null
+        backdrop = null
+        lyrics = emptyList()
+        showLyrics = false
+        val song = ui.song ?: return@LaunchedEffect
+        lyricOffset = LyricOffsetStore.offset(context, song.data)
+        AlbumArtLoader.load(song) { bmp -> cover = bmp }
+        BlurBackdropLoader.load(song, 12) { bmp -> backdrop = bmp }
+        LyricsLoader.load(song) { data -> lyrics = data.lines }
+    }
+
+    // 整页入场：淡入 + 轻微上移（比 Activity 默认转场更「一体化」）
+    val enter = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { enter.animateTo(1f, tween(420, easing = FastOutSlowInEasing)) }
+
+    // 封面呼吸：播放时 0.985 ↔ 1.015 缓慢往复；暂停时回到 1.0
+    val breath = rememberInfiniteTransition(label = "breath")
+    val breathScale by breath.animateFloat(
+        initialValue = 0.985f,
+        targetValue = 1.015f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(3200, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "breathScale"
+    )
+    val coverScale by animateFloatAsState(
+        targetValue = if (ui.playing) breathScale else 1f,
+        animationSpec = tween(420, easing = FastOutSlowInEasing),
+        label = "coverScale"
+    )
+
+    val duration = ui.durationMs.coerceAtLeast(0)
+    val progress = dragProgress
+        ?: if (duration > 0) (ui.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
+    val shownPosition = (progress * duration).toInt()
+
+    // 高亮位置 = 播放位置 + 校正偏移（正 = 提前），偏移按歌曲记忆
+    val lyricIndex = remember(lyrics, ui.positionMs, lyricOffset) {
+        val pos = ui.positionMs.toLong() + lyricOffset
+        lyrics.indexOfLast { it.timeMs != null && it.timeMs <= pos }
+    }
+
+    fun adjustLyricOffset(delta: Int) {
+        val path = ui.song?.data ?: return
+        lyricOffset = (lyricOffset + delta)
+            .coerceIn(-LyricOffsetStore.MAX_OFFSET_MS, LyricOffsetStore.MAX_OFFSET_MS)
+        LyricOffsetStore.setOffset(context, path, lyricOffset)
+    }
+    val lyricAlpha by animateFloatAsState(
+        targetValue = if (showLyrics) 1f else 0f,
+        animationSpec = tween(240),
+        label = "lyricAlpha"
+    )
+
+    Box(Modifier.fillMaxSize()) {
+        // 背景：模糊封面（低透明度）+ 白色到浅灰的渐变，保证 MIMUX 浅色观感
+        backdrop?.let { bmp ->
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                alpha = 0.5f
+            )
+        }
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Color(0xF2FFFFFF), Color(0xF7F2F3F5))
+                    )
+                )
+        )
+
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp, vertical = 8.dp)
+                .graphicsLayer {
+                    alpha = enter.value
+                    translationY = (1f - enter.value) * 26f
+                }
+        ) {
+            // ── 顶栏：返回 + 标题（左右各留一个等宽占位，标题真正居中）──
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .clickable(onClick = onBack),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_prev),
+                        contentDescription = "返回",
+                        modifier = Modifier.size(18.dp),
+                        tint = MimuTheme.TextPrimary
+                    )
+                }
+                Text(
+                    text = "正在播放",
+                    modifier = Modifier.weight(1f),
+                    style = MimuTheme.body(12.sp, MimuTheme.TextSecondary),
+                    textAlign = TextAlign.Center
+                )
+                // 0.10.5：右上角三个点 → 音量浮窗（与设置里的样式下拉同一套浮层）
+                Box(
+                    Modifier
+                        .size(34.dp)
+                        .clip(CircleShape)
+                        .clickable {
+                            (context as? android.app.Activity)?.let { VolumeDialog.show(it) }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_more_vert),
+                        contentDescription = "音量",
+                        modifier = Modifier.size(18.dp),
+                        tint = MimuTheme.TextPrimary
+                    )
+                }
+            }
+
+            // ── 封面（占满剩余空间，保证不同字号下都不挤）──
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier
+                        .size(148.dp)
+                        .graphicsLayer {
+                            scaleX = coverScale
+                            scaleY = coverScale
+                        }
+                        .shadow(16.dp, RoundedCornerShape(22.dp))
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(Color(0xFFE7EBF1))
+                        // 0.10.5：点封面进歌曲详情（与弧形页「更多 → 歌曲详情」等价）
+                        .clickable {
+                            ui.song?.let { s ->
+                                context.startActivity(
+                                    Intent(context, SongDetailsActivity::class.java).apply {
+                                        putExtra(SongDetailsActivity.EXTRA_SONG_PATH, s.data)
+                                    }
+                                )
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    val bmp = cover
+                    if (bmp != null) {
+                        Image(
+                            bitmap = bmp.asImageBitmap(),
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_cover_note),
+                            contentDescription = null,
+                            modifier = Modifier.size(52.dp),
+                            tint = Color(0xFFB9C2CF)
+                        )
+                    }
+                }
+            }
+
+            // ── 歌名 / 艺术家（换歌时重新淡入，避免文字「硬切」）──
+            val textAlpha = remember(ui.song?.id) { Animatable(0f) }
+            LaunchedEffect(ui.song?.id) { textAlpha.animateTo(1f, tween(320)) }
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        alpha = textAlpha.value
+                        translationY = (1f - textAlpha.value) * 8f
+                    },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = ui.song?.title?.ifBlank { "未知歌曲" } ?: "未在播放",
+                    style = MimuTheme.body(19.sp, MimuTheme.TextPrimary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = ui.song?.artist?.ifBlank { "未知艺术家" } ?: "",
+                    style = MimuTheme.body(12.sp, MimuTheme.TextSecondary),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // ── 进度：可拖动（拖动时只更新本地预览，松手才下发 seek）──
+            MimuxSeekBar(
+                progress = progress,
+                onScrub = { dragProgress = it },
+                onCommit = { value ->
+                    dragProgress = null
+                    if (duration > 0) {
+                        MusicService.send(context, MusicService.ACTION_SEEK) {
+                            putExtra(MusicService.EXTRA_SEEK_MS, (value * duration).toLong())
+                        }
+                    }
+                }
+            )
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = formatTime(shownPosition),
+                    style = MimuTheme.body(11.sp, MimuTheme.TextSecondary)
+                )
+                Text(
+                    text = if (duration > 0) formatTime(duration) else "--:--",
+                    style = MimuTheme.body(11.sp, MimuTheme.TextSecondary)
+                )
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            // ── 主控制：上一首 / 播放暂停 / 下一首 ──
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RoundControl(R.drawable.ic_prev, 42.dp) {
+                    MusicService.send(context, MusicService.ACTION_PREV)
+                }
+                Spacer(Modifier.width(20.dp))
+                Box(
+                    Modifier
+                        .size(60.dp)
+                        .shadow(10.dp, CircleShape)
+                        .clip(CircleShape)
+                        .background(MimuTheme.Primary)
+                        .clickable {
+                            MusicService.send(context, MusicService.ACTION_TOGGLE)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        painter = painterResource(
+                            if (ui.playing) R.drawable.ic_pause else R.drawable.ic_play
+                        ),
+                        contentDescription = if (ui.playing) "暂停" else "播放",
+                        modifier = Modifier.size(28.dp),
+                        tint = Color.White
+                    )
+                }
+                Spacer(Modifier.width(20.dp))
+                RoundControl(R.drawable.ic_next, 42.dp) {
+                    MusicService.send(context, MusicService.ACTION_NEXT)
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // ── 快捷药丸：模式 / 倍速 / 倒放 / 歌词 ──
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                QuickPill(text = modeLabel(ui.mode), active = false, modifier = Modifier.weight(1f)) {
+                    MusicService.send(context, MusicService.ACTION_MODE)
+                }
+                QuickPill(text = speedLabel(ui.speed), active = ui.speed < 0f, modifier = Modifier.weight(1f)) {
+                    // 0.10.5：点一下打开倍速弹层（滑杆；实验性打开后是数字输入框）
+                    (context as? android.app.Activity)?.let { act ->
+                        SpeedPickerDialog.show(act, kotlin.math.abs(ui.speed)) { target ->
+                            MusicService.send(context, MusicService.ACTION_SET_SPEED) {
+                                putExtra(MusicService.EXTRA_SPEED_VALUE, target)
+                            }
+                        }
+                    }
+                }
+                QuickPill(text = "倒放", active = ui.speed < 0f, modifier = Modifier.weight(1f)) {
+                    MusicService.send(context, MusicService.ACTION_REVERSE)
+                }
+                QuickPill(text = "词", active = showLyrics, modifier = Modifier.weight(0.8f)) {
+                    showLyrics = !showLyrics
+                }
+            }
+        }
+
+        // ── 歌词面板（0.10.5）：全量歌词，可滚动，当前行高亮并自动居中 ──
+        if (lyricAlpha > 0.01f) {
+            val listState = rememberLazyListState()
+            LaunchedEffect(showLyrics, lyricIndex) {
+                if (showLyrics && lyricIndex >= 0) {
+                    // 当前行放到屏幕中上部（上面留 2 行上下文），和常见播放器一致
+                    listState.animateScrollToItem((lyricIndex - 2).coerceAtLeast(0))
+                }
+            }
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color(0xF7FFFFFF))
+                    .graphicsLayer { alpha = lyricAlpha }
+            ) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp, vertical = 6.dp)
+                        .graphicsLayer { translationY = (1f - lyricAlpha) * 18f }
+                ) {
+                    // 顶栏：歌名 + 收起
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = ui.song?.title?.ifBlank { "歌词" } ?: "歌词",
+                            modifier = Modifier.weight(1f),
+                            style = MimuTheme.body(12.sp, MimuTheme.TextSecondary),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "收起",
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { showLyrics = false }
+                                .padding(horizontal = 10.dp, vertical = 4.dp),
+                            style = MimuTheme.body(10.sp, MimuTheme.Primary)
+                        )
+                    }
+
+                    if (lyrics.isEmpty()) {
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "未找到歌词\n可将同名 .lrc 放在歌曲同目录，或联网自动查询",
+                                style = MimuTheme.body(12.sp, MimuTheme.TextSecondary),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    } else {
+                        LazyColumn(
+                            state = listState,
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxWidth(),
+                            contentPadding = PaddingValues(vertical = 8.dp)
+                        ) {
+                            itemsIndexed(lyrics) { index, line ->
+                                val isCurrent = index == lyricIndex
+                                Text(
+                                    text = line.text.ifBlank { " " },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .then(
+                                            if (line.timeMs != null) {
+                                                Modifier.clickable {
+                                                    // 点某行 = 跳到该行（带校正偏移，且不关闭面板）
+                                                    val target = ((line.timeMs ?: 0L) + lyricOffset).coerceAtLeast(0L)
+                                                    MusicService.send(context, MusicService.ACTION_SEEK) {
+                                                        putExtra(MusicService.EXTRA_SEEK_MS, target)
+                                                    }
+                                                }
+                                            } else Modifier
+                                        )
+                                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                                    style = MimuTheme.body(
+                                        if (isCurrent) 16.sp else 12.sp,
+                                        if (isCurrent) MimuTheme.Primary else Color(0xFF9AA0AA)
+                                    ),
+                                    textAlign = TextAlign.Center,
+                                    maxLines = if (isCurrent) 3 else 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
+
+                    // 底部：歌词校正（按歌曲记忆）
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        CalibChip("提前 0.5s") { adjustLyricOffset(500) }
+                        Text(
+                            text = offsetLabel(lyricOffset),
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                            style = MimuTheme.body(11.sp, MimuTheme.Primary)
+                        )
+                        CalibChip("延后 0.5s") { adjustLyricOffset(-500) }
+                    }
+                    if (lyricOffset != 0) {
+                        Text(
+                            text = "点此复位",
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { adjustLyricOffset(-lyricOffset) },
+                            style = MimuTheme.body(9.sp, MimuTheme.TextSecondary),
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    Text(
+                        text = "点歌词可跳转 · 校正按歌曲记忆",
+                        modifier = Modifier.fillMaxWidth(),
+                        style = MimuTheme.body(9.sp, Color(0xFFC5CAD3)),
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 圆形次级控制键（上一首 / 下一首） */
+@Composable
+private fun RoundControl(iconRes: Int, size: androidx.compose.ui.unit.Dp, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color(0xCCFFFFFF))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(size * 0.46f),
+            tint = MimuTheme.TextPrimary
+        )
+    }
+}
+
+/** 快捷药丸（模式 / 倍速 / 倒放 / 歌词）：选中态用主色实底 */
+@Composable
+private fun QuickPill(
+    text: String,
+    active: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    // 用 0→1 的插值 + lerp 手动混色：只依赖 animation-core，不引 compose-animation
+    val activeF by animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = tween(220),
+        label = "pillFactor"
+    )
+    val bg = androidx.compose.ui.graphics.lerp(Color(0xCCFFFFFF), MimuTheme.Primary, activeF)
+    val fg = androidx.compose.ui.graphics.lerp(MimuTheme.TextSecondary, Color.White, activeF)
+    Box(
+        modifier
+            .height(32.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(bg)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = MimuTheme.body(11.sp, fg),
+            maxLines = 1
+        )
+    }
+}
+
+/**
+ * 自绘进度条：细轨道 + 主色已播段 + 白色描边圆点。
+ * 拖动过程中只回调 [onScrub]（本地预览），松手才回调 [onCommit] —— 避免拖动时
+ * 每帧都往 Service 发 seek 指令。
+ */
+@Composable
+private fun MimuxSeekBar(
+    progress: Float,
+    onScrub: (Float) -> Unit,
+    onCommit: (Float) -> Unit
+) {
+    var widthPx by remember { mutableStateOf(1f) }
+    var lastValue by remember { mutableStateOf(progress) }
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(22.dp)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        val v = (offset.x / widthPx).coerceIn(0f, 1f)
+                        lastValue = v
+                        onScrub(v)
+                    },
+                    onDrag = { change, _ ->
+                        val v = (change.position.x / widthPx).coerceIn(0f, 1f)
+                        lastValue = v
+                        onScrub(v)
+                    },
+                    onDragEnd = { onCommit(lastValue) },
+                    onDragCancel = { onCommit(lastValue) }
+                )
+            }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            widthPx = size.width
+            val centerY = size.height / 2f
+            val trackHeight = 5.dp.toPx()
+            val radius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
+            // 轨道
+            drawRoundRect(
+                color = Color(0x33000000),
+                topLeft = Offset(0f, centerY - trackHeight / 2f),
+                size = Size(size.width, trackHeight),
+                cornerRadius = radius
+            )
+            // 已播段
+            if (progress > 0f) {
+                drawRoundRect(
+                    color = MimuTheme.Primary,
+                    topLeft = Offset(0f, centerY - trackHeight / 2f),
+                    size = Size(size.width * progress.coerceIn(0f, 1f), trackHeight),
+                    cornerRadius = radius
+                )
+            }
+            // 拖拽圆点
+            val thumbX = (size.width * progress.coerceIn(0f, 1f))
+                .coerceIn(6.dp.toPx(), size.width - 6.dp.toPx())
+            drawCircle(color = Color.White, radius = 6.dp.toPx(), center = Offset(thumbX, centerY))
+            drawCircle(
+                color = MimuTheme.Primary,
+                radius = 6.dp.toPx(),
+                center = Offset(thumbX, centerY),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+            )
+        }
+    }
+}
+
+/** 歌词校正小药丸 */
+@Composable
+private fun CalibChip(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x14000000))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 5.dp)
+    ) {
+        Text(text = text, style = MimuTheme.body(10.sp, MimuTheme.TextPrimary))
+    }
+}
+
+private fun offsetLabel(ms: Int): String =
+    if (ms == 0) "未校正" else String.format(Locale.US, "%+.1fs", ms / 1000f)
+
+private fun modeLabel(mode: PlayMode): String = when (mode) {
+    PlayMode.ORDER -> "顺序"
+    PlayMode.LOOP -> "循环"
+    PlayMode.ONE -> "单曲"
+    PlayMode.SHUFFLE -> "随机"
+}
+
+private fun speedLabel(speed: Float): String {
+    val abs = kotlin.math.abs(speed)
+    val text = String.format(Locale.US, "%.1fx", abs)
+    return if (speed < 0f) "倒 $text" else text
+}
+
+private fun formatTime(ms: Int): String {
+    val totalSec = (ms / 1000).coerceAtLeast(0)
+    return String.format(Locale.US, "%02d:%02d", totalSec / 60, totalSec % 60)
+}

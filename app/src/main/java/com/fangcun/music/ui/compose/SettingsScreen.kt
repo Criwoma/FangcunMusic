@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.fangcun.music.R
+import com.fangcun.music.ui.ThemeManager
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.SmallTitle
@@ -39,18 +40,20 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
  */
 @Composable
 fun SettingsScreen(
-    mimuxSkin: Boolean,
-    onSkinChange: (Boolean) -> Unit,
     themeMode: Int,
     onThemeModeChange: (Int) -> Unit,
     playerStyle: Int,
     onPlayerStyleChange: (Int) -> Unit,
     backdropEnabled: Boolean,
     onBackdropEnabledChange: (Boolean) -> Unit,
-    backdropLevel: String,
-    onBackdropLevelClick: () -> Unit,
-    sleepLabel: String,
-    onSleepClick: () -> Unit,
+    backdropRadius: Int,
+    onBackdropRadiusChange: (Int) -> Unit,
+    sleepMinutes: Int,
+    onSleepMinutesChange: (Int) -> Unit,
+    turboSpeed: Boolean,
+    onTurboSpeedChange: (Boolean) -> Unit,
+    speakerGuard: Boolean,
+    onSpeakerGuardChange: (Boolean) -> Unit,
     resumeEnabled: Boolean,
     onResumeChange: (Boolean) -> Unit,
     trashCount: Int,
@@ -91,12 +94,7 @@ fun SettingsScreen(
             item { SmallTitle(text = "外观") }
             item {
                 Card(Modifier.fillMaxWidth()) {
-                    SuperSwitch(
-                        title = "MIMUX 风格",
-                        summary = "澎湃 OS 浅色玻璃观感",
-                        checked = mimuxSkin,
-                        onCheckedChange = onSkinChange
-                    )
+                    // 0.10.5：MIMUX 风格开关已移除 —— 全局只有这一套风格，留着只会误导
                     SuperCheckbox(
                         title = "浅色",
                         checked = themeMode == 1,
@@ -119,17 +117,12 @@ fun SettingsScreen(
             item { SmallTitle(text = "播放器样式") }
             item {
                 Card(Modifier.fillMaxWidth()) {
-                    SuperCheckbox(
-                        title = "WMD3 弧形",
-                        summary = "波浪进度环 + 中心时间",
-                        checked = playerStyle == 0,
-                        onCheckedChange = { if (it) onPlayerStyleChange(0) }
-                    )
-                    SuperCheckbox(
-                        title = "iPod 转盘",
-                        summary = "经典点击转盘",
-                        checked = playerStyle == 2,
-                        onCheckedChange = { if (it) onPlayerStyleChange(2) }
+                    // 0.10.5：三种样式改用下拉选择，避免在方屏上堆三行单选
+                    MimuxDropdownRow(
+                        title = "当前样式",
+                        options = listOf("MIMUX 播放器", "iPod 转盘"),
+                        selectedIndex = styleIndex(playerStyle),
+                        onSelect = { onPlayerStyleChange(styleValue(it)) }
                     )
                 }
             }
@@ -144,10 +137,11 @@ fun SettingsScreen(
                         checked = backdropEnabled,
                         onCheckedChange = onBackdropEnabledChange
                     )
-                    SuperArrow(
+                    MimuxDropdownRow(
                         title = "模糊程度",
-                        summary = backdropLevel,
-                        onClick = onBackdropLevelClick
+                        options = listOf("轻", "标准", "重"),
+                        selectedIndex = backdropIndex(backdropRadius),
+                        onSelect = { onBackdropRadiusChange(backdropValue(it)) }
                     )
                 }
             }
@@ -156,16 +150,31 @@ fun SettingsScreen(
             item { SmallTitle(text = "播放控制") }
             item {
                 Card(Modifier.fillMaxWidth()) {
-                    SuperArrow(
+                    // 0.10.5：档位改用下拉，比「点一下轮一档」更直观
+                    MimuxDropdownRow(
                         title = "睡眠定时",
-                        summary = sleepLabel,
-                        onClick = onSleepClick
+                        options = listOf("关闭", "15 分钟", "30 分钟", "60 分钟"),
+                        selectedIndex = sleepIndex(sleepMinutes),
+                        onSelect = { onSleepMinutesChange(sleepValue(it)) }
                     )
                     SuperSwitch(
                         title = "启动时恢复上次播放",
                         summary = "定位到上次曲目与进度，不自动播放",
                         checked = resumeEnabled,
                         onCheckedChange = onResumeChange
+                    )
+                }
+            }
+
+            // ── 音量（0.10.5）──
+            item { SmallTitle(text = "音量") }
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    SuperSwitch(
+                        title = "扬声器保护",
+                        summary = "外放时默认 50%，避免长时间高音量损伤喇叭",
+                        checked = speakerGuard,
+                        onCheckedChange = onSpeakerGuardChange
                     )
                 }
             }
@@ -178,6 +187,19 @@ fun SettingsScreen(
                         title = "回收站",
                         summary = "$trashCount 首",
                         onClick = onOpenTrash
+                    )
+                }
+            }
+
+            // ── 实验性（0.10.5）──
+            item { SmallTitle(text = "实验性") }
+            item {
+                Card(Modifier.fillMaxWidth()) {
+                    SuperSwitch(
+                        title = "最高 60× 倍速",
+                        summary = "打开后倍速改为输入框；超过 8× 为静音快进",
+                        checked = turboSpeed,
+                        onCheckedChange = onTurboSpeedChange
                     )
                 }
             }
@@ -198,4 +220,43 @@ fun SettingsScreen(
             }
         }
     }
+}
+
+// ── 0.10.5：下拉控件的取值映射 ─────────────────────────────────────────────
+// 偏好里存的是真实值（样式码 / 模糊半径 / 分钟数），下拉只认索引；
+// 互转集中在这里，Activity 与界面都不用各自记一套。
+
+/** 播放器样式：只剩 MIMUX / iPod（WMD3 已整页下线，历史值 0/1 都归到 MIMUX） */
+private fun styleIndex(style: Int): Int =
+    if (style == ThemeManager.STYLE_IPOD) 1 else 0
+
+private fun styleValue(index: Int): Int =
+    if (index == 1) ThemeManager.STYLE_IPOD else ThemeManager.STYLE_MIMUX
+
+/** 模糊档位：轻 6 / 标准 12 / 重 20 */
+private fun backdropIndex(radius: Int): Int = when {
+    radius <= 8 -> 0
+    radius >= 16 -> 2
+    else -> 1
+}
+
+private fun backdropValue(index: Int): Int = when (index) {
+    0 -> 6
+    2 -> 20
+    else -> 12
+}
+
+/** 睡眠档位：关闭 / 15 / 30 / 60 分钟 */
+private fun sleepIndex(minutes: Int): Int = when {
+    minutes <= 0 -> 0
+    minutes <= 20 -> 1
+    minutes <= 45 -> 2
+    else -> 3
+}
+
+private fun sleepValue(index: Int): Int = when (index) {
+    1 -> 15
+    2 -> 30
+    3 -> 60
+    else -> 0
 }

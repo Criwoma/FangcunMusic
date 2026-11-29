@@ -77,8 +77,8 @@
     <string name="details_not_found">未查询到</string>
     <string name="menu_more">更多</string>
     <string name="style_section">播放风格</string>
-    <string name="style_arc">WMD3 弧形</string>
-    <string name="style_arc_desc">弧形进度环 + 中心时间（自定义）</string>
+    <string name="style_arc">MIMUX 播放器</string>
+    <string name="style_arc_desc">模糊封面 · 药丸快捷区（WMD3 已下线）</string>
     <string name="style_native">完全遵循 WMD3</string>
     <string name="style_native_desc">独立页面 · 官方波浪线进度条</string>
     <string name="style_ipod">iPod 转盘</string>
@@ -141,7 +141,7 @@
     <string name="guide_tip_mode">• 模式：底栏模式键切换 顺序 / 循环 / 单曲 / 随机</string>
     <string name="guide_tip_speed">• 倍速：底栏倍速键切换 0.5x–2x 六档</string>
     <string name="guide_tip_reverse">• 倒放：底栏倒放键一键反向播放，再按恢复</string>
-    <string name="guide_tip_switch">• 换样式：更多菜单 → 完全遵循 WMD3 / iPod 播放器；设置页也可更换</string>
+    <string name="guide_tip_switch">• 换样式：设置 → 播放器样式（MIMUX / iPod）</string>
     <string name="guide_manual_entry">使用指南</string>
     <string name="guide_restart">重新查看激活向导</string>
     <string name="settings_theme_section">外观</string>

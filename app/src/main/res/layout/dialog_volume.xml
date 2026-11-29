@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 音量浮窗（0.10.5）：大号百分比 + 滑杆 + 外放提示。
+     由 MIMUX AlertDialog 主题 inflate，颜色全部用 color 资源（不用 skin_* 属性）。 -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingLeft="18dp"
+    android:paddingRight="18dp"
+    android:paddingTop="10dp"
+    android:paddingBottom="4dp">
+
+    <TextView
+        android:id="@+id/volume_value"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:text="50%"
+        android:textColor="@color/mimux_text_primary"
+        android:textSize="26sp"
+        android:fontFeatureSettings="tnum" />
+
+    <SeekBar
+        android:id="@+id/volume_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp" />
+
+    <TextView
+        android:id="@+id/volume_hint"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:gravity="center"
+        android:text="外放建议不超过 50%"
+        android:textColor="@color/mimux_text_secondary"
+        android:textSize="11sp" />
+</LinearLayout>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 0.10.5：应用内页面过场动画（Activity 级，淡入 + 轻微位移；返回反向） -->
+    <style name="Animation.WatchMusic.Page" parent="@android:style/Animation.Activity">
+        <item name="android:activityOpenEnterAnimation">@anim/page_in</item>
+        <item name="android:activityOpenExitAnimation">@anim/page_out</item>
+        <item name="android:activityCloseEnterAnimation">@anim/page_back_in</item>
+        <item name="android:activityCloseExitAnimation">@anim/page_back_out</item>
+    </style>
+</resources>

@@ -9,8 +9,15 @@
 
      ★ 用法：
        - 弹出菜单：ContextThemeWrapper(this, ThemeOverlay.WatchMusic.Mimux.Popup) 再 new PopupMenu
-       - 对话框：  AlertDialog.Builder(ContextThemeWrapper(this, ThemeOverlay.WatchMusic.Mimux.Dialog))
+       - 对话框：  用**完整**对话框主题 Theme.WatchMusic.Mimux.AlertDialog：
+                   AlertDialog.Builder(this, R.style.Theme_WatchMusic_Mimux_AlertDialog)
        - 整页窗口（如歌曲详情页）：清单里 android:theme 指定 Theme.WatchMusic.Mimux.Window
+
+     ⚠ 2026-11-29 真机崩溃教训：**不要拿 ThemeOverlay 当对话框的基础主题**。
+       overlay 只覆盖颜色，缺少 alertDialogStyle / colorButtonNormal 等 AppCompat 属性，
+       Dialog.show() 在 inflate 按钮时抛 UnsupportedOperationException（Failed to resolve attribute）
+       → 应用闪退。检查更新、开源许可、删除确认、回收站恢复四类对话框都踩过，
+       现统一改用 Theme.WatchMusic.Mimux.AlertDialog。
 
      ★ 域约束：设置页仍按播放器样式走 WMD3 / iPod 皮肤（用户要求），因此这些样式
        只应用到「设置页以外」的窗口；设置页内的对话框沿用其自身皮肤，不套本文件。
@@ -39,11 +46,10 @@
         <item name="android:dividerHeight">1px</item>
     </style>
 
-    <!-- 对话框（歌曲详情、确认框、色值输入等）：浅色面板 + HyperOS 圆角。
-         注意父样式必须是**存在**的 AppCompat 样式：AppCompat 只有深色的
-         ThemeOverlay.AppCompat.Dialog，没有 .Light.Dialog 变体；
-         因此这里以 ThemeOverlay.AppCompat.Light 为父，再显式指定 alertDialogTheme
-         换成浅色 AlertDialog 样式，避免对话框中又出现深色面板。 -->
+    <!-- ⚠ 2026-11-29 起不再用于 AlertDialog：把 overlay 当基础主题会让 Dialog.show()
+         在 inflate 按钮时崩（缺 alertDialogStyle / 按钮色属性，见文件顶部说明）。
+         对话框统一改用完整主题 Theme.WatchMusic.Mimux.AlertDialog（下方）。
+         本样式保留仅为历史兼容，不要在新代码里引用。 -->
     <style name="ThemeOverlay.WatchMusic.Mimux.Dialog" parent="ThemeOverlay.AppCompat.Light">
         <item name="android:windowBackground">@drawable/mimux_dialog_bg</item>
         <item name="android:textColorPrimary">@color/mimux_text_primary</item>

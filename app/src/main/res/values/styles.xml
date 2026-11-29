@@ -2,6 +2,7 @@
 <resources>
     <!-- Wear MD3 深色主题：以 AppCompat 为基底，套用 Material 3 的色值与排版语义 -->
     <style name="Theme.WatchMusicPlayer" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowAnimationStyle">@style/Animation.WatchMusic.Page</item>
         <item name="colorPrimary">@color/md3_primary</item>
         <item name="colorPrimaryDark">@color/md3_surface</item>
         <item name="colorAccent">@color/md3_primary</item>
@@ -54,6 +55,7 @@
          只要一处漏写就会在该 API 段丢样式（v23 曾只声明 windowLightStatusBar，
          导致 API 23+ 丢掉 windowBackground/文字色）。 -->
     <style name="Theme.IpodLight.Base" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowAnimationStyle">@style/Animation.WatchMusic.Page</item>
         <item name="android:windowBackground">@color/ipod_background</item>
         <item name="android:textColorPrimary">@color/ipod_text_primary</item>
         <item name="android:textColorSecondary">@color/ipod_text_secondary</item>
@@ -114,6 +116,7 @@
          skin_* 全部回落到父级 SkinBase（= MD3 青绿），MIMUX 蓝/白卡/无描边
          在真机上全部不生效。 -->
     <style name="Theme.WatchMusic.Mimux.Base" parent="Theme.WatchMusic.SkinBase">
+        <item name="android:windowAnimationStyle">@style/Animation.WatchMusic.Page</item>
         <item name="skin_background">@color/mimux_background</item>
         <item name="skin_surface">@color/mimux_surface</item>
         <item name="skin_on_surface">@color/mimux_text_primary</item>

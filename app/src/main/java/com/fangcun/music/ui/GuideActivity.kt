@@ -24,9 +24,8 @@ class GuideActivity : AppCompatActivity() {
         /** 步骤总数 */
         private const val STEP_COUNT = 5
 
-        /** 播放器样式取值（与 ThemeManager.STYLE_* 一致） */
-        private const val STYLE_ARC = 0
-        private const val STYLE_WMD3 = 1
+        /** 播放器样式取值（与 ThemeManager.STYLE_* 一致；WMD3 已下线） */
+        private const val STYLE_MIMUX = 3
         private const val STYLE_IPOD = 2
     }
 
@@ -43,8 +42,8 @@ class GuideActivity : AppCompatActivity() {
     /** 用户在向导中选定的全局风格（默认 MD3） */
     private var selectedSkin = ThemeManager.SKIN_MD3
 
-    /** 用户在向导中选定的播放器样式（默认弧形版） */
-    private var selectedStyle = STYLE_ARC
+    /** 用户在向导中选定的播放器样式（默认 MIMUX 播放器） */
+    private var selectedStyle = STYLE_MIMUX
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -142,10 +141,10 @@ class GuideActivity : AppCompatActivity() {
         }
     }
 
-    /** 播放器样式选项：点选高亮，完成时统一写入 */
+    /** 播放器样式选项：点选高亮，完成时统一写入（只剩 MIMUX / iPod） */
     private fun setupStyleOptions() {
         findViewById<LinearLayout>(R.id.option_style_arc).setOnClickListener {
-            selectedStyle = STYLE_ARC; highlightStyle()
+            selectedStyle = STYLE_MIMUX; highlightStyle()
         }
         findViewById<LinearLayout>(R.id.option_style_ipod).setOnClickListener {
             selectedStyle = STYLE_IPOD; highlightStyle()
@@ -154,7 +153,7 @@ class GuideActivity : AppCompatActivity() {
     }
 
     private fun highlightStyle() {
-        setCardActive(findViewById(R.id.option_style_arc), selectedStyle == STYLE_ARC)
+        setCardActive(findViewById(R.id.option_style_arc), selectedStyle == STYLE_MIMUX)
         setCardActive(findViewById(R.id.option_style_ipod), selectedStyle == STYLE_IPOD)
     }
 

@@ -15,6 +15,7 @@ import com.fangcun.music.data.TrashManager
 import com.fangcun.music.data.UpdateChecker
 import com.fangcun.music.player.MusicService
 import com.fangcun.music.player.PlaybackPrefs
+import com.fangcun.music.player.SpeakerVolume
 import com.fangcun.music.player.ResumeStore
 import com.fangcun.music.player.SleepTimer
 import com.fangcun.music.ui.compose.MimuTheme
@@ -43,27 +44,20 @@ class SettingsActivity : AppCompatActivity() {
         setContent {
             MimuTheme.Wrap {
                 // 界面状态从偏好初始化；改动后立即回写偏好并同步状态
-                var mimuxSkin by remember { mutableStateOf(ThemeManager.isMimux(this)) }
                 var themeMode by remember { mutableIntStateOf(ThemeManager.getThemeMode(this)) }
                 var playerStyle by remember { mutableIntStateOf(normalizeStyle(ThemeManager.getPlayerStyle(this))) }
                 var backdropEnabled by remember { mutableStateOf(PlaybackPrefs.isBackdropEnabled(this)) }
                 var backdropRadius by remember { mutableIntStateOf(PlaybackPrefs.backdropRadius(this)) }
                 var sleepMinutes by remember { mutableIntStateOf(PlaybackPrefs.sleepMinutes(this)) }
+                // 实验性：200× 倍速（0.10.5），打开后倍速弹层从滑杆变为数字输入
+                var turboSpeed by remember { mutableStateOf(PlaybackPrefs.isTurboSpeedEnabled(this)) }
+                // 扬声器保护（0.10.5）：外放默认 50%，设置里可关
+                var speakerGuard by remember { mutableStateOf(SpeakerVolume.isGuardEnabled(this)) }
                 var resumeEnabled by remember { mutableStateOf(ResumeStore.isEnabled(this)) }
                 // 检查更新状态：初始为「点击检查」，检查后显示结果
                 var updateSummary by remember { mutableStateOf("点击检查更新") }
 
                 SettingsScreen(
-                    mimuxSkin = mimuxSkin,
-                    onSkinChange = { on ->
-                        ThemeManager.setGlobalSkin(
-                            this,
-                            if (on) ThemeManager.SKIN_MIMUX else ThemeManager.SKIN_MD3
-                        )
-                        mimuxSkin = on
-                        // 风格是整树换肤：必须重建 Activity 才生效（Compose 主题只包住本页）
-                        recreate()
-                    },
                     themeMode = themeMode,
                     onThemeModeChange = { mode ->
                         ThemeManager.setThemeMode(this, mode)
@@ -81,18 +75,39 @@ class SettingsActivity : AppCompatActivity() {
                         PlaybackPrefs.setBackdropEnabled(this, on)
                         backdropEnabled = on
                     },
-                    backdropLevel = backdropLabel(backdropRadius),
-                    onBackdropLevelClick = {
-                        backdropRadius = cycleBackdropLevel(backdropRadius)
-                        PlaybackPrefs.setBackdropRadius(this, backdropRadius)
+                    backdropRadius = backdropRadius,
+                    onBackdropRadiusChange = { radius ->
+                        backdropRadius = radius
+                        PlaybackPrefs.setBackdropRadius(this, radius)
                     },
-                    sleepLabel = if (sleepMinutes > 0) "$sleepMinutes 分钟" else "关闭",
-                    onSleepClick = {
-                        sleepMinutes = nextSleepMinutes(sleepMinutes)
-                        PlaybackPrefs.setSleepMinutes(this, sleepMinutes)
+                    sleepMinutes = sleepMinutes,
+                    onSleepMinutesChange = { minutes ->
+                        sleepMinutes = minutes
+                        PlaybackPrefs.setSleepMinutes(this, minutes)
                         // 下发到 Service：真正的倒计时在 Service 里，锁屏/退出设置页仍继续
                         MusicService.send(this, MusicService.ACTION_SLEEP_TIMER) {
-                            putExtra(MusicService.EXTRA_SLEEP_MINUTES, sleepMinutes)
+                            putExtra(MusicService.EXTRA_SLEEP_MINUTES, minutes)
+                        }
+                    },
+                    speakerGuard = speakerGuard,
+                    onSpeakerGuardChange = { on ->
+                        SpeakerVolume.setGuardEnabled(this, on)
+                        speakerGuard = on
+                        // 打开时立刻生效一次（当前若在外放且音量偏高，会降到 50%）
+                        if (on) SpeakerVolume.applyGuardIfNeeded(this)
+                    },
+                    turboSpeed = turboSpeed,
+                    onTurboSpeedChange = { on ->
+                        PlaybackPrefs.setTurboSpeedEnabled(this, on)
+                        turboSpeed = on
+                        // 关掉时把当前倍速拉回 8× 以内：否则服务里还挂着 60× / 200× 的快进
+                        if (!on) {
+                            val cur = kotlin.math.abs(MusicService.lastSnapshot?.speed ?: 1f)
+                            if (cur > MusicService.MAX_NORMAL_SPEED) {
+                                MusicService.send(this, MusicService.ACTION_SET_SPEED) {
+                                    putExtra(MusicService.EXTRA_SPEED_VALUE, MusicService.MAX_NORMAL_SPEED)
+                                }
+                            }
                         }
                     },
                     resumeEnabled = resumeEnabled,
@@ -127,39 +142,17 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /**
-     * 播放器样式归一化：「完全遵循 WMD3」播放页已下线，
-     * 历史偏好值 1 一律视为弧形版（否则老用户会卡在一个打不开的样式上）。
+     * 播放器样式归一化：WMD3 弧形页已整页下线（历史值 0/1），一律回到 MIMUX；
+     * 只有 iPod 是另一个独立样式。
      */
     private fun normalizeStyle(style: Int): Int =
-        if (style == ThemeManager.STYLE_IPOD) ThemeManager.STYLE_IPOD else ThemeManager.STYLE_ARC
+        if (style == ThemeManager.STYLE_IPOD) ThemeManager.STYLE_IPOD else ThemeManager.STYLE_MIMUX
 
-    private fun styleName(style: Int): String = getString(
-        if (style == ThemeManager.STYLE_IPOD) R.string.style_ipod else R.string.style_arc
-    )
+    private fun styleName(style: Int): String =
+        if (style == ThemeManager.STYLE_IPOD) getString(R.string.style_ipod) else "MIMUX 播放器"
 
-    /** 模糊档位循环：轻 6 → 标准 12 → 重 20 → 轻 */
-    private fun cycleBackdropLevel(current: Int): Int = when {
-        current <= 8 -> 12
-        current <= 14 -> 20
-        else -> 6
-    }
-
-    private fun backdropLabel(radius: Int): String {
-        val name = when {
-            radius <= 8 -> getString(R.string.backdrop_light)
-            radius >= 16 -> getString(R.string.backdrop_heavy)
-            else -> getString(R.string.backdrop_normal)
-        }
-        return getString(R.string.backdrop_level_fmt, name, radius)
-    }
-
-    /** 睡眠档位循环：关 → 15 → 30 → 60 → 关 */
-    private fun nextSleepMinutes(current: Int): Int = when {
-        current <= 0 -> 15
-        current < 30 -> 30
-        current < 60 -> 60
-        else -> 0
-    }
+    // 0.10.5：模糊档位与睡眠档位改由 MIMUX 下拉控件直接给出真实值，
+    // 原来的 cycleBackdropLevel / backdropLabel / nextSleepMinutes 已删除。
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 
@@ -171,8 +164,12 @@ class SettingsActivity : AppCompatActivity() {
      */
     private fun showUpdateDialog(result: UpdateChecker.Result) {
         val notes = result.releaseNotes?.take(500) ?: "（该版本没有填写更新说明）"
+        // 0.10.5 修复：这里原来传的是 ThemeOverlay.WatchMusic.Mimux.Dialog。
+        // ThemeOverlay 只覆盖颜色，不带 AppCompat 的 alertDialogStyle / 按钮色属性，
+        // show() 时 inflate 按钮会抛「Failed to resolve attribute」→ 直接闪退
+        // （2026-11-29 真机 dropbox 崩溃记录）。必须用**完整**的对话框主题。
         androidx.appcompat.app.AlertDialog.Builder(
-            android.view.ContextThemeWrapper(this, R.style.ThemeOverlay_WatchMusic_Mimux_Dialog)
+            this, R.style.Theme_WatchMusic_Mimux_AlertDialog
         )
             .setTitle("发现新版本 ${result.latestVersion}")
             .setMessage("当前版本：${result.currentVersion}\n\n$notes")
@@ -199,8 +196,9 @@ class SettingsActivity : AppCompatActivity() {
      * 用户有权在应用内看到这些约束，而不是只能去仓库翻 LICENSE。
      */
     private fun showLicense() {
+        // 同 showUpdateDialog：必须用完整对话框主题（overlay 会让 Button 解析不到属性 → 闪退）
         androidx.appcompat.app.AlertDialog.Builder(
-            android.view.ContextThemeWrapper(this, R.style.ThemeOverlay_WatchMusic_Mimux_Dialog)
+            this, R.style.Theme_WatchMusic_Mimux_AlertDialog
         )
             .setTitle("开源许可")
             .setMessage(

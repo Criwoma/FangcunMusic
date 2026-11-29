@@ -125,7 +125,10 @@ class TrashActivity : AppCompatActivity() {
         }
     }
 
-    /** 对话框统一 MIMUX 浅色（AlertDialog 是独立窗口，不继承 Compose 主题） */
+    /** 对话框统一 MIMUX 浅色（AlertDialog 是独立窗口，不继承 Compose 主题）。
+     *  注意：这里必须用**完整**的对话框主题，不能把 ThemeOverlay 当基础主题 ——
+     *  overlay 缺少 alertDialogStyle / 按钮色属性，show() 时 inflate 按钮会崩
+     *  （2026-11-29 真机崩溃，与检查更新对话框同一根因，见 0.10.5 修复）。 */
     private fun mimuxDialogContext(): android.content.Context =
-        android.view.ContextThemeWrapper(this, R.style.ThemeOverlay_WatchMusic_Mimux_Dialog)
+        android.view.ContextThemeWrapper(this, R.style.Theme_WatchMusic_Mimux_AlertDialog)
 }

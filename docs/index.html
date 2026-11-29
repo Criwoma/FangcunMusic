@@ -1,479 +1,623 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>方寸音乐 · FangcunMusic</title>
-<meta name="description" content="方寸音乐 —— 为 368×448 方屏 Android 手表打造的本地音乐播放器。开源、无广告、不收集数据。">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='%233482FF'/><path d='M62 24v34a10 10 0 1 1-6-9V34l-22 5v26a10 10 0 1 1-6-9V30z' fill='white'/></svg>">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>方寸音乐 · 方寸之间，装下一整张唱片</title>
+<meta name="description" content="方寸音乐（FangcunMusic）：为 368×448 方屏智能手表打造的本地音乐播放器。三种播放页、软件倒放、模糊封面、睡眠定时、断点续播；不联网也能完整使用，无广告、无统计、不收集任何数据。">
+<meta name="theme-color" content="#F3F5F8">
+<meta property="og:title" content="方寸音乐 · FangcunMusic">
+<meta property="og:description" content="为方屏智能手表打造的本地音乐播放器。三种播放页、软件倒放、模糊封面；无广告、无统计、不收集数据。">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%233482FF'/%3E%3Cpath d='M48 73V40l30-6v33' stroke='%23fff' stroke-width='7.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cellipse cx='39' cy='73' rx='9' ry='7.6' fill='%23fff'/%3E%3Cellipse cx='69' cy='67' rx='9' ry='7.6' fill='%23fff'/%3E%3C/svg%3E">
 <style>
-  :root {
-    --blue: #3482FF;
-    --blue-deep: #1F5FD0;
-    --blue-soft: #E3EEFF;
-    --bg: #F2F3F5;
-    --card: #FFFFFF;
-    --text: #0F0F10;
-    --text-2: #3C3C43;
-    --text-3: #8A8A8E;
-    --line: rgba(0,0,0,.10);
-    --radius: 18px;
-    --shadow: 0 1px 2px rgba(0,0,0,.04), 0 8px 24px rgba(0,0,0,.06);
-  }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #0E0F11;
-      --card: #1A1C1F;
-      --text: #F2F3F5;
-      --text-2: #C4C6CA;
-      --text-3: #8A8C90;
-      --line: rgba(255,255,255,.10);
-      --blue-soft: #16233A;
-      --shadow: 0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35);
-    }
-  }
+/* ── 字体：得意黑（Smiley Sans，OFL 开源），按本站用字子集化后自托管 ── */
+@font-face{
+  font-family:"Smiley Display";
+  src:url("./fonts/smiley-display.woff2") format("woff2");
+  font-display:swap;
+  font-weight:400;
+}
 
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; }
-  body {
-    margin: 0;
-    background: var(--bg);
-    color: var(--text);
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
-                 "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
-    line-height: 1.65;
-    -webkit-font-smoothing: antialiased;
-  }
-  .wrap { max-width: 920px; margin: 0 auto; padding: 0 20px; }
+:root{
+  --ink:#0D1117;
+  --ink-2:#3A4350;
+  --muted:#6A7482;
+  --line:rgba(13,17,23,.08);
+  --page:#F3F5F8;
+  --blue:#3482FF;
+  --blue-deep:#1F5FD0;
+  --radius:22px;
+  --shadow:0 20px 60px -20px rgba(16,38,84,.28);
+  --max:1120px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--page);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","Microsoft YaHei",sans-serif;
+  -webkit-font-smoothing:antialiased;line-height:1.7;overflow-x:hidden;
+}
+a{color:inherit;text-decoration:none}
+::selection{background:rgba(52,130,255,.22)}
+.display{font-family:"Smiley Display","PingFang SC","Microsoft YaHei",sans-serif;font-weight:400;letter-spacing:.01em}
 
-  /* ── 顶栏 ── */
-  header {
-    position: sticky; top: 0; z-index: 50;
-    backdrop-filter: saturate(180%) blur(20px);
-    -webkit-backdrop-filter: saturate(180%) blur(20px);
-    background: color-mix(in srgb, var(--bg) 82%, transparent);
-    border-bottom: 1px solid var(--line);
-  }
-  .nav {
-    max-width: 920px; margin: 0 auto; padding: 12px 20px;
-    display: flex; align-items: center; gap: 12px;
-  }
-  .logo {
-    width: 30px; height: 30px; border-radius: 9px;
-    background: linear-gradient(135deg, var(--blue), var(--blue-deep));
-    display: grid; place-items: center; flex: none;
-  }
-  .logo svg { width: 17px; height: 17px; }
-  .brand { font-weight: 650; font-size: 15.5px; letter-spacing: .2px; }
-  .brand small { font-weight: 400; color: var(--text-3); margin-left: 6px; font-size: 12px; }
-  .nav-links { margin-left: auto; display: flex; gap: 4px; }
-  .nav-links a {
-    color: var(--text-2); text-decoration: none; font-size: 13.5px;
-    padding: 6px 10px; border-radius: 9px; transition: .15s;
-  }
-  .nav-links a:hover { color: var(--blue); background: var(--blue-soft); }
-  @media (max-width: 560px) { .nav-links { display: none; } }
+/* ── 背景光斑：缓慢漂移 ── */
+.blobs{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+.blob{position:absolute;border-radius:50%;filter:blur(70px);opacity:.55;will-change:transform}
+.b1{width:52vw;height:52vw;left:-12vw;top:-16vw;background:radial-gradient(circle at 30% 30%,#BBD4FF,transparent 65%);animation:drift1 26s ease-in-out infinite alternate}
+.b2{width:44vw;height:44vw;right:-10vw;top:8vh;background:radial-gradient(circle at 60% 40%,#C9F7EA,transparent 62%);animation:drift2 32s ease-in-out infinite alternate}
+.b3{width:38vw;height:38vw;left:22vw;bottom:-14vw;background:radial-gradient(circle at 50% 50%,#FFE7C9,transparent 60%);animation:drift3 29s ease-in-out infinite alternate}
+@keyframes drift1{to{transform:translate3d(6vw,4vh,0) scale(1.08)}}
+@keyframes drift2{to{transform:translate3d(-5vw,6vh,0) scale(1.12)}}
+@keyframes drift3{to{transform:translate3d(4vw,-5vh,0) scale(1.06)}}
+.glow{position:fixed;width:420px;height:420px;border-radius:50%;z-index:-1;pointer-events:none;background:radial-gradient(circle,rgba(52,130,255,.13),transparent 65%);transform:translate(-50%,-50%);transition:opacity .4s;opacity:0}
 
-  /* ── Hero ── */
-  .hero { padding: 58px 0 20px; text-align: center; }
-  .badge {
-    display: inline-flex; align-items: center; gap: 6px;
-    background: var(--blue-soft); color: var(--blue);
-    font-size: 12.5px; font-weight: 550;
-    padding: 5px 12px; border-radius: 999px; margin-bottom: 18px;
-  }
-  .badge .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--blue); }
-  h1 {
-    font-size: clamp(30px, 6vw, 46px); line-height: 1.2; margin: 0 0 14px;
-    letter-spacing: -.8px; font-weight: 700;
-    text-wrap: balance;
-  }
-  h1 em {
-    font-style: normal;
-    background: linear-gradient(120deg, var(--blue), #7B5CFF);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-  }
-  .lede {
-    font-size: clamp(15px, 2.6vw, 17px); color: var(--text-2);
-    max-width: 620px; margin: 0 auto 26px;
-    text-wrap: pretty;
-  }
-  .cta { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
-  .btn {
-    display: inline-flex; align-items: center; gap: 7px;
-    padding: 11px 20px; border-radius: 12px; font-size: 14.5px;
-    font-weight: 550; text-decoration: none; transition: .18s;
-    border: 1px solid transparent;
-  }
-  .btn-primary {
-    background: var(--blue); color: #fff;
-    box-shadow: 0 4px 14px rgba(52,130,255,.30);
-  }
-  .btn-primary:hover { background: var(--blue-deep); transform: translateY(-1px); }
-  .btn-ghost {
-    background: var(--card); color: var(--text);
-    border-color: var(--line); box-shadow: var(--shadow);
-  }
-  .btn-ghost:hover { border-color: var(--blue); color: var(--blue); }
+/* ── 导航 ── */
+.nav{position:sticky;top:0;z-index:50;backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);background:rgba(243,245,248,.72);border-bottom:1px solid transparent;transition:border-color .3s,box-shadow .3s,background .3s}
+.nav.scrolled{border-bottom-color:var(--line);box-shadow:0 8px 30px -24px rgba(9,27,60,.5)}
+.nav-in{max-width:var(--max);margin:0 auto;padding:14px 22px;display:flex;align-items:center;gap:26px}
+.logo{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:.02em}
+.logo-mark{width:30px;height:30px;border-radius:9px;background:linear-gradient(140deg,#5B9BFF,#2A6FE8);display:grid;place-items:center;box-shadow:0 6px 16px -6px rgba(42,111,232,.7)}
+.logo-mark svg{width:17px;height:17px}
+.nav-links{display:flex;gap:22px;margin-left:auto;font-size:13.5px;color:var(--ink-2)}
+.nav-links a{position:relative;padding:4px 0}
+.nav-links a::after{content:"";position:absolute;left:0;right:100%;bottom:0;height:2px;background:var(--blue);transition:right .28s cubic-bezier(.22,.61,.36,1)}
+.nav-links a:hover::after{right:0}
+.gh{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;background:var(--ink);color:#fff;font-size:13px;transition:transform .25s,box-shadow .25s}
+.gh:hover{transform:translateY(-1px);box-shadow:0 10px 22px -12px rgba(0,0,0,.6)}
+.gh svg{width:15px;height:15px}
 
-  /* ── Watch 展示 ── */
-  /* 展示区：两台手表按真实 368×448 比例放大呈现 */
-  .showcase {
-    display: flex; justify-content: center; gap: 34px;
-    padding: 52px 0 10px; flex-wrap: wrap;
-  }
-  .watch { width: 236px; flex: none; }
-  .watch-screen {
-    aspect-ratio: 368 / 448;
-    background: var(--card);
-    border-radius: 34px;
-    border: 8px solid #2A2C30;
-    box-shadow: 0 10px 34px rgba(0,0,0,.14), 0 2px 6px rgba(0,0,0,.08);
-    overflow: hidden;
-    display: flex; flex-direction: column;
-    padding: 16px 14px;
-  }
-  .watch-cap {
-    text-align: center; font-size: 12.5px; color: var(--text-3); margin-top: 11px;
-  }
-  /* 窄屏：手表按屏宽收缩，避免撑破 270~360px 的手机视口 */
-  @media (max-width: 560px) {
-    .showcase { gap: 22px; padding: 36px 0 6px; }
-    .watch { width: min(236px, 78vw); }
-    .scr-ringwrap { width: 116px; height: 116px; }
-    .scr-center { width: 50px; height: 50px; }
-    .scr-time { font-size: 19px; }
-  }
+/* ── 区块通用 ── */
+.wrap{max-width:var(--max);margin:0 auto;padding:0 22px}
+section{padding:96px 0;position:relative}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--blue-deep);font-weight:600}
+.eyebrow::before{content:"";width:18px;height:2px;background:currentColor;border-radius:2px}
+h2{font-size:clamp(28px,4.4vw,44px);line-height:1.12;margin:14px 0 12px;letter-spacing:-.01em}
+h2 .em{color:var(--blue)}
+.lead{max-width:640px;color:var(--ink-2);font-size:clamp(14px,1.5vw,16.5px);margin:0}
 
-  /* 屏幕内模拟 UI：字号按放大后的比例重定，保证清楚可读 */
-  .scr-top { font-size: 13px; font-weight: 650; color: var(--text); text-align: center; letter-spacing: -.2px; }
-  .scr-sub { font-size: 10.5px; color: var(--text-3); text-align: center; margin-bottom: 10px; }
-  .scr-card {
-    background: var(--bg); border-radius: 11px; padding: 8px 9px;
-    display: flex; align-items: center; gap: 8px; margin-bottom: 6px;
-  }
-  .scr-art {
-    width: 26px; height: 26px; border-radius: 8px; flex: none;
-    background: var(--blue-soft); display: grid; place-items: center;
-  }
-  .scr-art svg { width: 14px; height: 14px; }
-  .scr-lines { flex: 1; min-width: 0; }
-  .scr-t { font-size: 11.5px; font-weight: 620; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .scr-a { font-size: 9.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ── Hero ── */
+.hero{padding:72px 0 56px}
+.hero-grid{display:grid;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr);gap:40px;align-items:center}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;background:rgba(52,130,255,.09);color:var(--blue-deep);font-size:12px;font-weight:600;letter-spacing:.02em}
+.badge i{width:7px;height:7px;border-radius:50%;background:#31C48D;box-shadow:0 0 0 4px rgba(49,196,141,.18);animation:pulse 2.4s infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(49,196,141,.06)}}
+h1{font-size:clamp(46px,8.4vw,92px);line-height:1.02;margin:20px 0 18px;letter-spacing:-.015em}
+h1 .line{display:block}
+h1 .em{color:var(--blue);position:relative}
+h1 .em::after{content:"";position:absolute;left:2%;right:2%;bottom:.02em;height:.14em;background:linear-gradient(90deg,rgba(52,130,255,.28),rgba(66,232,192,.35));border-radius:999px;z-index:-1;transform:scaleX(0);transform-origin:left;animation:underline 1s .55s cubic-bezier(.22,.61,.36,1) forwards}
+@keyframes underline{to{transform:scaleX(1)}}
+.lede{color:var(--ink-2);font-size:clamp(14.5px,1.6vw,17px);max-width:520px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.btn{display:inline-flex;align-items:center;gap:9px;padding:13px 22px;border-radius:14px;font-size:14px;font-weight:600;transition:transform .25s cubic-bezier(.22,.61,.36,1),box-shadow .25s,background .25s}
+.btn:hover{transform:translateY(-2px)}
+.btn-primary{background:var(--blue);color:#fff;box-shadow:0 16px 34px -16px rgba(31,95,208,.75)}
+.btn-primary:hover{box-shadow:0 22px 40px -18px rgba(31,95,208,.8)}
+.btn-ghost{background:rgba(255,255,255,.7);border:1px solid var(--line);color:var(--ink)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin-top:26px;font-size:12px;color:var(--muted)}
+.meta span{padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.6);border:1px solid var(--line)}
 
-  /* 波浪进度环：用 SVG 画真实圆弧，不靠 CSS 边框拼近似 */
-  .scr-ringwrap { margin: 4px auto 2px; width: 132px; height: 132px; position: relative; }
-  .scr-ringwrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-  .scr-center {
-    position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
-    width: 56px; height: 56px; border-radius: 50%;
-    background: linear-gradient(135deg, var(--blue), var(--blue-deep));
-    display: grid; place-items: center;
-    box-shadow: 0 3px 10px rgba(52,130,255,.32);
-  }
-  .scr-center svg { width: 20px; height: 20px; margin-left: 2px; }
-  .scr-time {
-    text-align: center; font-size: 22px; font-weight: 680;
-    color: var(--text); letter-spacing: -.8px; margin-top: 2px;
-    font-variant-numeric: tabular-nums;
-  }
-  .scr-times {
-    display: flex; justify-content: space-between; font-size: 10px;
-    color: var(--text-3); padding: 2px 6px 0;
-    font-variant-numeric: tabular-nums;
-  }
+/* ── 手表演示 ── */
+.stage{position:relative;display:grid;place-items:center;min-height:520px}
+.ring{position:absolute;border-radius:50%;border:1px solid rgba(52,130,255,.16)}
+.r1{width:440px;height:440px;animation:spin 40s linear infinite}
+.r2{width:330px;height:330px;border-style:dashed;border-color:rgba(66,232,192,.35);animation:spin 30s linear infinite reverse}
+@keyframes spin{to{transform:rotate(360deg)}}
+.watch{position:relative;width:250px;height:304px;border-radius:44px;background:linear-gradient(160deg,#2A2F39,#12151B 60%,#232833);padding:9px;box-shadow:0 40px 80px -30px rgba(10,20,40,.55),inset 0 1px 0 rgba(255,255,255,.18);animation:float 7s ease-in-out infinite;will-change:transform;transition:transform .3s}
+.watch::after{content:"";position:absolute;right:-13px;top:96px;width:5px;height:44px;border-radius:4px;background:#3A4150}
+@keyframes float{50%{transform:translateY(-12px) rotate(-.6deg)}}
+.screen{position:absolute;inset:9px;border-radius:36px;overflow:hidden;background:#F4F6FA}
+.screen .scr{position:absolute;inset:0;opacity:0;transform:scale(.985) translateY(6px);transition:opacity .5s ease,transform .5s cubic-bezier(.22,.61,.36,1);padding:14px 12px;display:flex;flex-direction:column}
+.screen .scr.on{opacity:1;transform:none}
+.status{display:flex;justify-content:space-between;font-size:8px;color:#7A8494;letter-spacing:.06em}
+.scr-title{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:600;margin:6px 0 9px}
+.scr-title .gear{width:13px;height:13px;border-radius:50%;border:2px dotted #8A94A4}
+.chips{display:flex;gap:6px;margin-bottom:8px}
+.chip{flex:1;height:20px;border-radius:7px;background:#fff;border:1px solid rgba(13,17,23,.05);display:grid;place-items:center;font-size:7.5px;color:#4A5464}
+.chip.blue{background:var(--blue);color:#fff;border-color:transparent}
+.rows{display:flex;flex-direction:column;gap:5px}
+.row{display:flex;align-items:center;gap:7px;background:#fff;border-radius:10px;padding:6px 7px;box-shadow:0 1px 2px rgba(16,38,84,.05)}
+.art{width:24px;height:24px;border-radius:7px;background:linear-gradient(140deg,#C9D9F5,#9FB9E8)}
+.art.a2{background:linear-gradient(140deg,#F8D7C0,#E7AE86)}
+.art.a3{background:linear-gradient(140deg,#CDEBE2,#9FD3C4)}
+.row .t{display:flex;flex-direction:column;line-height:1.25;min-width:0}
+.row .t b{font-size:8.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .t i{font-style:normal;font-size:7px;color:#8A94A4;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row em{margin-left:auto;font-style:normal;font-size:7px;color:#9AA3B0}
+/* 播放页演示 */
+.cover{width:98px;height:98px;border-radius:18px;margin:8px auto 0;background:linear-gradient(150deg,#7FB3FF,#3482FF 55%,#1F5FD0);box-shadow:0 14px 26px -12px rgba(31,95,208,.65);animation:breathe 4s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.035)}}
+.ptitle{text-align:center;font-size:10.5px;font-weight:600;margin-top:11px}
+.partist{text-align:center;font-size:7.5px;color:#8A94A4}
+.seek{height:4px;border-radius:4px;background:rgba(13,17,23,.12);margin:12px 6px 0;position:relative}
+.seek::before{content:"";position:absolute;left:0;top:0;bottom:0;width:38%;border-radius:4px;background:var(--blue);animation:playhead 9s linear infinite}
+.seek::after{content:"";position:absolute;left:38%;top:50%;width:8px;height:8px;border-radius:50%;background:#fff;border:2px solid var(--blue);transform:translate(-50%,-50%)}
+@keyframes playhead{to{width:92%}}
+.times{display:flex;justify-content:space-between;font-size:6.5px;color:#9AA3B0;margin:4px 6px 0}
+.pctrl{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:12px}
+.pctrl .sm{width:27px;height:27px;border-radius:50%;background:#fff;display:grid;place-items:center;font-size:9px;color:#4A5464}
+.pctrl .big{width:42px;height:42px;border-radius:50%;background:var(--blue);display:grid;place-items:center;box-shadow:0 10px 20px -10px rgba(31,95,208,.8)}
+.pctrl .big span{width:0;height:0;border-left:11px solid #fff;border-top:7px solid transparent;border-bottom:7px solid transparent;margin-left:3px}
+.pills{display:flex;gap:5px;margin-top:12px}
+.pill{flex:1;height:19px;border-radius:10px;background:#fff;display:grid;place-items:center;font-size:7px;color:#5B6472;border:1px solid rgba(13,17,23,.05)}
+.pill.on{background:var(--blue);color:#fff;border-color:transparent}
+/* 设置 + 下拉演示 */
+.setrow{display:flex;align-items:center;justify-content:space-between;background:#fff;border-radius:10px;padding:7px 9px;margin-bottom:5px;font-size:8.5px;box-shadow:0 1px 2px rgba(16,38,84,.05)}
+.setrow i{font-style:normal;font-size:7px;color:#8A94A4}
+.dd{background:#fff;border-radius:12px;padding:5px 0;box-shadow:0 16px 34px -14px rgba(10,25,60,.35);margin:2px 0 6px;transform-origin:top;animation:ddIn .5s cubic-bezier(.22,.61,.36,1)}
+@keyframes ddIn{from{opacity:0;transform:scale(.94) translateY(-4px)}}
+.dd .opt{display:flex;align-items:center;justify-content:space-between;padding:6px 11px;font-size:8px;color:#3A4350}
+.dd .opt.sel{color:var(--blue);font-weight:600}
+.dd .opt.sel::after{content:"✓";font-size:8px}
+.dd .hr{height:1px;background:rgba(13,17,23,.05);margin:0 10px}
+.dots{position:absolute;bottom:-38px;left:50%;transform:translateX(-50%);display:flex;gap:8px}
+.dots button{width:7px;height:7px;padding:0;border:0;border-radius:50%;background:rgba(13,17,23,.18);cursor:pointer;transition:transform .25s,background .25s}
+.dots button.on{background:var(--blue);transform:scale(1.35)}
 
-  /* ── 区块 ── */
-  section { padding: 54px 0; }
-  section h2 {
-    font-size: clamp(21px, 4vw, 27px); margin: 0 0 8px;
-    letter-spacing: -.4px; font-weight: 680;
-  }
-  section .sub { color: var(--text-2); margin: 0 0 26px; font-size: 14.5px; }
+/* ── 跑马灯 ── */
+.marquee{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0;overflow:hidden;background:rgba(255,255,255,.4)}
+.marquee .track{display:flex;gap:38px;width:max-content;animation:slide 26s linear infinite}
+.marquee span{font-size:13px;color:var(--muted);white-space:nowrap;display:inline-flex;align-items:center;gap:38px}
+.marquee span::after{content:"·";color:rgba(52,130,255,.5)}
+@keyframes slide{to{transform:translateX(-50%)}}
 
-  .grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); }
-  .card {
-    background: var(--card); border: 1px solid var(--line);
-    border-radius: var(--radius); padding: 20px;
-    box-shadow: var(--shadow); transition: .2s;
-  }
-  .card:hover { transform: translateY(-2px); }
-  .card h3 { margin: 0 0 6px; font-size: 15px; font-weight: 620; display: flex; align-items: center; gap: 8px; }
-  .card h3 .ico {
-    width: 26px; height: 26px; border-radius: 8px; flex: none;
-    background: var(--blue-soft); display: grid; place-items: center;
-  }
-  .card h3 .ico svg { width: 14px; height: 14px; }
-  .card p { margin: 0; font-size: 13.5px; color: var(--text-2); }
+/* ── 特性卡 ── */
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:38px}
+.card{background:rgba(255,255,255,.78);border:1px solid rgba(255,255,255,.9);border-radius:var(--radius);padding:24px;box-shadow:0 18px 40px -34px rgba(16,38,84,.4);transition:transform .35s cubic-bezier(.22,.61,.36,1),box-shadow .35s,border-color .35s}
+.card:hover{transform:translateY(-4px);box-shadow:0 30px 60px -36px rgba(16,38,84,.55);border-color:rgba(52,130,255,.28)}
+.card .k{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:rgba(52,130,255,.1);color:var(--blue);font-size:15px;margin-bottom:14px}
+.card h3{font-size:16px;margin:0 0 6px;letter-spacing:-.005em}
+.card p{margin:0;font-size:13.5px;color:var(--ink-2)}
 
-  /* ── 规格表 ── */
-  .specs { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }
-  .spec-row { display: flex; padding: 13px 20px; border-bottom: 1px solid var(--line); font-size: 14px; }
-  .spec-row:last-child { border-bottom: none; }
-  .spec-row dt { width: 130px; flex: none; color: var(--text-3); margin: 0; }
-  .spec-row dd { margin: 0; color: var(--text); flex: 1; }
-  @media (max-width: 480px) {
-    .spec-row { flex-direction: column; gap: 2px; padding: 11px 16px; }
-    .spec-row dt { width: auto; font-size: 12px; }
-  }
+/* ── 播放页切换 ── */
+.players{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:34px;align-items:center;margin-top:36px}
+.tabs{display:flex;flex-direction:column;gap:10px}
+.tab{text-align:left;background:transparent;border:1px solid transparent;border-radius:16px;padding:16px 18px;cursor:pointer;transition:background .28s,border-color .28s,transform .28s;color:var(--ink);font-family:inherit}
+.tab:hover{background:rgba(255,255,255,.65)}
+.tab.on{background:#fff;border-color:rgba(52,130,255,.3);box-shadow:0 16px 34px -28px rgba(16,38,84,.5);transform:translateX(4px)}
+.tab b{display:block;font-size:15px;margin-bottom:3px}
+.tab i{font-style:normal;font-size:12.5px;color:var(--muted)}
+.pv{position:relative;border-radius:26px;background:rgba(255,255,255,.72);border:1px solid rgba(255,255,255,.9);padding:26px;min-height:330px;overflow:hidden}
+.pv .pv-item{position:absolute;inset:26px;opacity:0;transform:translateY(10px);transition:opacity .45s,transform .45s;pointer-events:none}
+.pv .pv-item.on{opacity:1;transform:none;pointer-events:auto}
+.pv-item h4{margin:0 0 8px;font-size:17px}
+.pv-item p{margin:0 0 14px;font-size:13px;color:var(--ink-2)}
+.pv-item ul{margin:0;padding-left:18px;font-size:13px;color:var(--ink-2)}
+.pv-item li{margin:5px 0}
+.pv-shot{margin-top:16px;height:120px;border-radius:16px;background:linear-gradient(120deg,#E8F0FF,#F7FAFF 60%,#EAFBF5);position:relative;overflow:hidden}
+.pv-shot::before,.pv-shot::after{content:"";position:absolute;border-radius:50%}
+.pv-shot::before{width:90px;height:90px;left:26px;top:15px;background:radial-gradient(circle at 35% 35%,#7FB3FF,#3482FF)}
+.pv-shot::after{width:60px;height:60px;right:40px;top:32px;background:radial-gradient(circle at 35% 35%,#9FF0D8,#42E8C0)}
 
-  /* ── 代码块 ── */
-  pre {
-    background: var(--card); border: 1px solid var(--line);
-    border-radius: 12px; padding: 14px 16px; overflow-x: auto;
-    font-size: 13px; line-height: 1.7; margin: 0;
-    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
-  }
-  code { font-family: inherit; }
-  pre .cmt { color: var(--text-3); }
+/* ── 规格 ── */
+.specs-wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:34px;align-items:start;margin-top:34px}
+.spec-list{display:grid;gap:1px;background:var(--line);border-radius:18px;overflow:hidden;border:1px solid var(--line);margin:0}
+.spec{display:flex;justify-content:space-between;gap:18px;background:rgba(255,255,255,.86);padding:14px 18px;font-size:13.5px}
+.spec dt{color:var(--muted);margin:0}
+.spec dd{margin:0;text-align:right;font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+.stat{background:rgba(255,255,255,.8);border:1px solid var(--line);border-radius:18px;padding:20px}
+.stat b{display:block;font-size:34px;line-height:1.1;letter-spacing:-.02em}
+.stat span{font-size:12px;color:var(--muted)}
+.stat .unit{font-size:15px;color:var(--muted);margin-left:3px}
 
-  /* ── 版本列表 ── */
-  .release {
-    display: flex; align-items: center; gap: 14px;
-    background: var(--card); border: 1px solid var(--line);
-    border-radius: 14px; padding: 15px 18px; margin-bottom: 10px;
-    text-decoration: none; color: inherit; transition: .18s;
-  }
-  .release:hover { border-color: var(--blue); }
-  .release .tag {
-    font-size: 13px; font-weight: 650; color: var(--blue);
-    background: var(--blue-soft); padding: 3px 9px; border-radius: 7px; flex: none;
-  }
-  .release .meta { flex: 1; min-width: 0; }
-  .release .meta b { display: block; font-size: 14px; font-weight: 580; }
-  .release .meta span { font-size: 12.5px; color: var(--text-3); }
-  .release .arrow { color: var(--text-3); flex: none; }
+/* ── 安装 ── */
+.steps{display:grid;gap:12px;margin-top:30px}
+.step{display:flex;gap:16px;background:rgba(255,255,255,.75);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
+.step .n{width:26px;height:26px;flex:none;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:12px;font-weight:700}
+.step h3{margin:0 0 4px;font-size:15px}
+.step p{margin:0;font-size:13px;color:var(--ink-2)}
+pre{position:relative;margin:14px 0 0;background:#0F141C;color:#D8E2F1;border-radius:14px;padding:16px 18px;font-size:12.5px;overflow:auto;line-height:1.7;font-family:"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+pre .c{color:#7C8CA6}
+.copy{position:absolute;right:10px;top:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#C7D5E8;font-size:11px;padding:4px 9px;border-radius:8px;cursor:pointer;transition:background .2s;font-family:inherit}
+.copy:hover{background:rgba(255,255,255,.14)}
 
-  /* ── 页脚 ── */
-  footer {
-    border-top: 1px solid var(--line); padding: 30px 0 44px;
-    font-size: 13px; color: var(--text-3); text-align: center;
-  }
-  footer a { color: var(--text-2); text-decoration: none; }
-  footer a:hover { color: var(--blue); }
-  footer .lic {
-    display: inline-block; margin-top: 8px; padding: 3px 10px;
-    border: 1px solid var(--line); border-radius: 7px; font-size: 12px;
-  }
+/* ── 版本 ── */
+.releases{display:grid;gap:10px;margin-top:32px}
+.release{display:flex;align-items:center;gap:16px;background:rgba(255,255,255,.8);border:1px solid var(--line);border-radius:16px;padding:15px 18px;transition:transform .28s,border-color .28s}
+.release:hover{transform:translateX(4px);border-color:rgba(52,130,255,.3)}
+.release .tag{font-family:"Smiley Display",sans-serif;font-size:17px;min-width:64px;color:var(--blue)}
+.release .m{flex:1;font-size:13px}
+.release .m small{display:block;color:var(--muted);font-size:11.5px}
+.release .go{color:var(--muted);transition:transform .28s}
+.release:hover .go{transform:translateX(4px);color:var(--blue)}
+
+/* ── 隐私 / 页脚 ── */
+.privacy{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:34px;align-items:center}
+.privacy .panel{background:linear-gradient(150deg,rgba(255,255,255,.9),rgba(240,247,255,.9));border:1px solid rgba(255,255,255,.9);border-radius:26px;padding:30px;box-shadow:var(--shadow)}
+.privacy ul{margin:0;padding-left:18px;font-size:13.5px;color:var(--ink-2)}
+.privacy li{margin:7px 0}
+footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,255,.5)}
+.foot{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;font-size:12.5px;color:var(--muted)}
+.foot a{color:var(--ink-2)}
+.foot a:hover{color:var(--blue)}
+
+/* ── 入场动画 ── */
+.reveal{opacity:0;transform:translateY(26px);transition:opacity .7s cubic-bezier(.22,.61,.36,1),transform .7s cubic-bezier(.22,.61,.36,1)}
+.reveal.in{opacity:1;transform:none}
+.reveal.d1{transition-delay:.08s}.reveal.d2{transition-delay:.16s}.reveal.d3{transition-delay:.24s}
+.reveal.d4{transition-delay:.32s}.reveal.d5{transition-delay:.4s}.reveal.d6{transition-delay:.48s}
+
+@media (max-width:960px){
+  .hero-grid,.players,.specs-wrap,.privacy{grid-template-columns:minmax(0,1fr)}
+  .stage{min-height:470px;order:-1}
+  .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  section{padding:72px 0}
+}
+@media (max-width:640px){
+  .nav-links{display:none}
+  .grid{grid-template-columns:minmax(0,1fr)}
+  h1{font-size:clamp(40px,11vw,56px)}
+  .watch{width:220px;height:268px}
+  .ring{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  html{scroll-behavior:auto}
+}
 </style>
 </head>
 <body>
+<div class="blobs" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+<div class="glow" id="glow" aria-hidden="true"></div>
 
-<header>
-  <nav class="nav">
-    <div class="logo">
-      <svg viewBox="0 0 100 100"><path d="M62 24v34a10 10 0 1 1-6-9V34l-22 5v26a10 10 0 1 1-6-9V30z" fill="#fff"/></svg>
-    </div>
-    <div class="brand">方寸音乐<small>FangcunMusic</small></div>
-    <div class="nav-links">
-      <a href="#features">功能</a>
+<header class="nav" id="nav">
+  <div class="nav-in">
+    <a class="logo" href="#top">
+      <span class="logo-mark">
+        <svg viewBox="0 0 108 108" aria-hidden="true"><path d="M48 73V40l30-6v33" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/><ellipse cx="39" cy="73" rx="9" ry="7.6" fill="#fff"/><ellipse cx="69" cy="67" rx="9" ry="7.6" fill="#fff"/></svg>
+      </span>
+      方寸音乐
+    </a>
+    <nav class="nav-links">
+      <a href="#features">特性</a>
+      <a href="#players">三种播放页</a>
       <a href="#device">适配</a>
       <a href="#install">安装</a>
-      <a href="#build">构建</a>
-      <a href="https://github.com/Criwoma/FangcunMusic">源码</a>
-    </div>
-  </nav>
+      <a href="#releases">版本</a>
+    </nav>
+    <a class="gh" href="https://github.com/Criwoma/FangcunMusic" target="_blank" rel="noreferrer">
+      <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.4 7.4 0 0 1 2-.27c.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg>
+      GitHub
+    </a>
+  </div>
 </header>
 
-<div class="wrap">
-
-  <div class="hero">
-    <div class="badge"><span class="dot"></span>v0.10.2-beta · 开源 · GPL-3.0</div>
-    <h1>方寸之间<br><em>装下一整张唱片</em></h1>
-    <p class="lede">
-      为 368×448 方屏 Android 手表打造的本地音乐播放器。
-      不联网也能完整使用，无广告、无统计、不收集任何数据。
-    </p>
-    <div class="cta">
-      <a class="btn btn-primary" href="https://github.com/Criwoma/FangcunMusic/releases/latest">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-        下载 APK
-      </a>
-      <a class="btn btn-ghost" href="https://github.com/Criwoma/FangcunMusic">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .3a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2c-3.3.7-4-1.6-4-1.6-.6-1.4-1.4-1.8-1.4-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2-.1-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0C17 4.7 18 5 18 5c.6 1.7.2 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .3z"/></svg>
-        查看源码
-      </a>
-    </div>
-  </div>
-
-  <!-- 界面示意：用 HTML 按真实比例复刻 -->
-  <div class="showcase">
-    <div class="watch">
-      <div class="watch-screen">
-        <div class="scr-top">我的音乐</div>
-        <div class="scr-sub">全部歌曲（128）</div>
-        <div class="scr-card">
-          <div class="scr-art"><svg viewBox="0 0 24 24" fill="#3482FF"><path d="M12 3v10.6a4 4 0 1 0 2 3.4V7h5V3z"/></svg></div>
-          <div class="scr-lines"><div class="scr-t">晴天</div><div class="scr-a">周杰伦</div></div>
+<main id="top">
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div>
+        <span class="badge reveal"><i></i>v0.10.5-beta · 开源 · GPL-3.0</span>
+        <h1 class="display reveal d1">
+          <span class="line">方寸之间</span>
+          <span class="line em">装下一整张唱片</span>
+        </h1>
+        <p class="lede reveal d2">为 368×448 方屏手表打造的本地音乐播放器。三种播放页、软件倒放、模糊封面、睡眠定时、断点续播 —— 不联网也能完整使用，无广告、无统计、不收集任何数据。</p>
+        <div class="cta reveal d3">
+          <a class="btn btn-primary" href="https://github.com/Criwoma/FangcunMusic/releases/latest">
+            下载最新版
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M4 19h16"/></svg>
+          </a>
+          <a class="btn btn-ghost" href="#players">看看三种播放页</a>
         </div>
-        <div class="scr-card">
-          <div class="scr-art"><svg viewBox="0 0 24 24" fill="#3482FF"><path d="M12 3v10.6a4 4 0 1 0 2 3.4V7h5V3z"/></svg></div>
-          <div class="scr-lines"><div class="scr-t">夜空中最亮的星</div><div class="scr-a">逃跑计划</div></div>
-        </div>
-        <div class="scr-card">
-          <div class="scr-art"><svg viewBox="0 0 24 24" fill="#3482FF"><path d="M12 3v10.6a4 4 0 1 0 2 3.4V7h5V3z"/></svg></div>
-          <div class="scr-lines"><div class="scr-t">起风了</div><div class="scr-a">买辣椒也用券</div></div>
-        </div>
-        <div class="scr-card">
-          <div class="scr-art"><svg viewBox="0 0 24 24" fill="#3482FF"><path d="M12 3v10.6a4 4 0 1 0 2 3.4V7h5V3z"/></svg></div>
-          <div class="scr-lines"><div class="scr-t">平凡之路</div><div class="scr-a">朴树</div></div>
+        <div class="meta reveal d4">
+          <span>展锐 8541E · ARM64</span>
+          <span>Android 8.1 / API 27</span>
+          <span>MIMUX 官方控件</span>
+          <span>不收集数据</span>
         </div>
       </div>
-      <div class="watch-cap">曲库 · 搜索 · 收藏</div>
-    </div>
 
-    <div class="watch">
-      <div class="watch-screen">
-        <div class="scr-top">晴天</div>
-        <div class="scr-sub">周杰伦</div>
-        <div class="scr-ringwrap">
-          <svg viewBox="0 0 132 132">
-            <!-- 轨道：未播放段 -->
-            <circle cx="66" cy="66" r="58" fill="none"
-                    stroke="var(--blue-soft)" stroke-width="6"/>
-            <!-- 已播放段：31% 进度，圆头端点，与 App 的波浪环观感一致 -->
-            <circle cx="66" cy="66" r="58" fill="none"
-                    stroke="var(--blue)" stroke-width="6" stroke-linecap="round"
-                    stroke-dasharray="113 251"/>
-          </svg>
-          <div class="scr-center">
-            <svg viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg>
+      <div class="stage reveal d2">
+        <i class="ring r1" aria-hidden="true"></i><i class="ring r2" aria-hidden="true"></i>
+        <div class="watch" id="watch">
+          <div class="screen">
+            <!-- 屏 1：我的音乐 -->
+            <div class="scr on" data-screen="0">
+              <div class="status"><span>9:41</span><span>◔</span></div>
+              <div class="scr-title"><span>我的音乐</span><span class="gear"></span></div>
+              <div class="chips"><span class="chip blue">播放全部</span><span class="chip">随机播放</span></div>
+              <div class="rows">
+                <div class="row"><span class="art a1"></span><span class="t"><b>That Girl</b><i>Olly Murs</i></span><em>2:52</em></div>
+                <div class="row"><span class="art a2"></span><span class="t"><b>打上花火</b><i>Daoko / 米津玄師</i></span><em>4:49</em></div>
+                <div class="row"><span class="art a3"></span><span class="t"><b>東南苦行山</b><i>沈鳳 海川 宋汶娜</i></span><em>3:36</em></div>
+              </div>
+            </div>
+            <!-- 屏 2：MIMUX 播放页 -->
+            <div class="scr" data-screen="1">
+              <div class="status"><span>9:41</span><span>◔</span></div>
+              <div class="cover"></div>
+              <div class="ptitle">打上花火</div>
+              <div class="partist">Daoko / 米津玄師</div>
+              <div class="seek"></div>
+              <div class="times"><span>1:38</span><span>4:49</span></div>
+              <div class="pctrl"><span class="sm">◀</span><span class="big"><span></span></span><span class="sm">▶</span></div>
+              <div class="pills"><span class="pill">循环</span><span class="pill on">1.0x</span><span class="pill">倒放</span><span class="pill">词</span></div>
+            </div>
+            <!-- 屏 3：设置 + 下拉 -->
+            <div class="scr" data-screen="2">
+              <div class="status"><span>9:41</span><span>◔</span></div>
+              <div class="scr-title"><span>设置</span><span class="gear"></span></div>
+              <div class="setrow"><span>MIMUX 风格</span><i>开</i></div>
+              <div class="setrow"><span>模糊封面背景</span><i>开</i></div>
+              <div class="setrow"><span>播放器样式</span><i>MIMUX ▾</i></div>
+              <div class="dd">
+                <div class="opt">WMD3 弧形</div><div class="hr"></div>
+                <div class="opt">iPod 转盘</div><div class="hr"></div>
+                <div class="opt sel">MIMUX 播放器</div>
+              </div>
+              <div class="setrow"><span>睡眠定时</span><i>关闭</i></div>
+            </div>
           </div>
         </div>
-        <div class="scr-time">01:24</div>
-        <div class="scr-times"><span>01:24</span><span>04:29</span></div>
+        <div class="dots" id="dots"><button class="on" aria-label="列表"></button><button aria-label="播放页"></button><button aria-label="设置"></button></div>
       </div>
-      <div class="watch-cap">WMD3 弧形 · 波浪进度环</div>
+    </div>
+  </section>
+
+  <div class="marquee" aria-hidden="true">
+    <div class="track">
+      <span>本地播放</span><span>软件倒放</span><span>模糊封面</span><span>睡眠定时</span><span>断点续播</span><span>搜索</span><span>收藏</span><span>歌词校正</span><span>回收站</span><span>两种播放页</span>
+      <span>本地播放</span><span>软件倒放</span><span>模糊封面</span><span>睡眠定时</span><span>断点续播</span><span>搜索</span><span>收藏</span><span>歌词校正</span><span>回收站</span><span>两种播放页</span>
     </div>
   </div>
 
   <section id="features">
-    <h2>功能</h2>
-    <p class="sub">围绕方屏手表的实际使用场景取舍，不堆功能。</p>
-    <div class="grid">
-      <div class="card">
-        <h3><span class="ico"><svg viewBox="0 0 24 24" fill="#3482FF"><path d="M12 3v10.6a4 4 0 1 0 2 3.4V7h5V3z"/></svg></span>本地播放</h3>
-        <p>扫描本机音乐，前台服务持续播放。通知栏可切换上一首 / 暂停 / 下一首 / 播放模式 / 倒放 / 睡眠定时，锁屏也能操作。</p>
+    <div class="wrap">
+      <span class="eyebrow reveal">Features</span>
+      <h2 class="reveal">该有的都有，<span class="em">不该有的一个都没有</span></h2>
+      <p class="lead reveal d1">不塞广告、不做账号、不上传统计。所有能力都为这块小方屏重新设计过，而不是把手机播放器硬塞进来。</p>
+      <div class="grid">
+        <article class="card reveal d1"><div class="k">◉</div><h3>本地优先</h3><p>MediaStore 扫描本机音乐，前台服务持续播放，通知栏、蓝牙 AVRCP、拔耳机暂停全部打通。</p></article>
+        <article class="card reveal d2"><div class="k">↺</div><h3>软件倒放</h3><p>不依赖硬件负倍速：MediaCodec 解码为 PCM 后用 AudioTrack 反向播放，随时进入、随时退出。</p></article>
+        <article class="card reveal d3"><div class="k">◐</div><h3>模糊封面</h3><p>用当前封面程序化模糊成背景。API 27 上没有系统模糊，于是自己写了 CPU 版 Stack Blur。</p></article>
+        <article class="card reveal d1"><div class="k">☾</div><h3>睡眠定时</h3><p>到点自动暂停并保留进度；倒计时活在服务里，锁屏、退出设置页都继续计时。</p></article>
+        <article class="card reveal d2"><div class="k">⏱</div><h3>断点续播</h3><p>再进来就停在昨天的那一句。只恢复位置，不自动出声；进度 5 秒粒度落盘，不磨闪存。</p></article>
+        <article class="card reveal d3"><div class="k">⌕</div><h3>搜索与收藏</h3><p>按歌名、艺术家、专辑实时过滤，可与「只看收藏」叠加；收藏按文件路径持久化。</p></article>
       </div>
-      <div class="card">
-        <h3><span class="ico"><svg viewBox="0 0 24 24" fill="#3482FF"><path d="M4 18V6h3l5 7 5-7h3v12h-3v-6l-5 7-5-7v6z"/></svg></span>两种播放页</h3>
-        <p>WMD3 弧形页（波浪进度环，沿环拖动跳转）与经典 iPod 点击转盘（环带扫动快进快退）。设置页二选一。</p>
-      </div>
-      <div class="card">
-        <h3><span class="ico"><svg viewBox="0 0 24 24" fill="#3482FF"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg></span>倒放</h3>
-        <p>软件解码 PCM 后反向写入 AudioTrack，不依赖系统负倍速。支持解码进度显示、中途取消、退出恢复正向。</p>
-      </div>
-      <div class="card">
-        <h3><span class="ico"><svg viewBox="0 0 24 24" fill="#3482FF"><circle cx="12" cy="12" r="9" opacity=".3"/><circle cx="12" cy="12" r="4"/></svg></span>模糊封面背景</h3>
-        <p>用当前封面程序化模糊后铺满播放页，三档程度可调。自研 CPU 版 Stack Blur，在弱硬件上也不卡。</p>
-      </div>
-      <div class="card">
-        <h3><span class="ico"><svg viewBox="0 0 24 24" fill="#3482FF"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 10.6V6h-2v7.6l5 3 1-1.7z"/></svg></span>睡眠定时</h3>
-        <p>5–90 分钟多档，到点自动<strong>暂停</strong>而非停止，醒来按一下即续听。倒计时在服务内，锁屏继续。</p>
-      </div>
-      <div class="card">
-        <h3><span class="ico"><svg viewBox="0 0 24 24" fill="#3482FF"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></span>断点续播</h3>
-        <p>再次进入自动定位到上次曲目与进度，但不自动播放。进度按 5 秒取整并节流写盘，不磨损存储。</p>
-      </div>
-      <div class="card">
-        <h3><span class="ico"><svg viewBox="0 0 24 24" fill="#3482FF"><path d="M12 3l2.6 5.3 5.8.9-4.2 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8L3.6 9.2l5.8-.9z"/></svg></span>收藏与搜索</h3>
-        <p>行内直接收藏 / 删除，「只看收藏」一键筛选。搜索按歌名、艺术家、专辑模糊匹配，可与收藏叠加。</p>
-      </div>
-      <div class="card">
-        <h3><span class="ico"><svg viewBox="0 0 24 24" fill="#3482FF"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5z"/></svg></span>歌词与详情</h3>
-        <p>同名 <code>.lrc</code> 优先，未命中再查 LRCLIB。逐行高亮自动滚动，点歌名即可打开。详情页展示专辑、年份、艺人、封面。</p>
+    </div>
+  </section>
+
+  <section id="players">
+    <div class="wrap">
+      <span class="eyebrow reveal">Players</span>
+      <h2 class="reveal">两种播放页，<span class="em">随心情换</span></h2>
+      <p class="lead reveal d1">设置页用下拉控件切换；所有入口（列表、通知栏、蓝牙）统一走路由，不会再出现「选了却进不去」。WMD3 弧形页已整页下线。</p>
+      <div class="players">
+        <div class="tabs reveal d1">
+          <button class="tab on" data-tab="0"><b>MIMUX 播放器</b><i>模糊封面 · 呼吸封面 · 药丸快捷区</i></button>
+          <button class="tab" data-tab="2"><b>iPod 转盘</b><i>经典点击转盘 · 轮盘拖动调音量</i></button>
+        </div>
+        <div class="pv reveal d2">
+          <div class="pv-item on" data-pv="0">
+            <h4>MIMUX 播放器</h4>
+            <p>和设置页、列表同一套 HyperOS 语言：白色卡片、蓝色强调、圆角与细描边。</p>
+            <ul><li>封面随播放轻微呼吸，换歌淡入</li><li>进度条拖到哪、松手才 seek</li><li>歌词面板支持按歌曲校正时间轴（提前 / 延后 0.5s）</li></ul>
+            <div class="pv-shot"></div>
+          </div>
+          <div class="pv-item" data-pv="2">
+            <h4>iPod 转盘</h4>
+            <p>照经典 iPod Now Playing 重做：白底、左图右文、细进度条、手绘点击转盘。</p>
+            <ul><li>上方 MENU、左右上一首/下一首、下方播放暂停</li><li>沿轮盘拖动调音量，右上角出现分段音量条</li><li>MENU 呼出经典菜单：模式 / 倍速 / 倒放 / 歌词 / 歌曲详情</li></ul>
+            <div class="pv-shot"></div>
+          </div>
+        </div>
       </div>
     </div>
   </section>
 
   <section id="device">
-    <h2>适配设备</h2>
-    <p class="sub">针对展锐 8541E 与方屏做过专门调优，不是通用手机播放器。</p>
-    <div class="specs">
-      <div class="spec-row"><dt>目标设备</dt><dd>搭载 MIMU UI 的方屏智能手表</dd></div>
-      <div class="spec-row"><dt>芯片</dt><dd>展锐 8541E（ARM64，<code>arm64-v8a</code> 单 ABI）</dd></div>
-      <div class="spec-row"><dt>系统</dt><dd>Android 8.1（API 27，MIMU UI 2.1.1）</dd></div>
-      <div class="spec-row"><dt>屏幕</dt><dd>368 × 448 方屏（不是圆屏，无圆形安全区适配）</dd></div>
-      <div class="spec-row"><dt>兼容范围</dt><dd>Android 6.0+（API 23+）即可安装；界面按方屏设计</dd></div>
-      <div class="spec-row"><dt>技术栈</dt><dd>Kotlin · Jetpack Compose + MIMUX 官方控件 · 系统 MediaPlayer</dd></div>
+    <div class="wrap">
+      <span class="eyebrow reveal">Device</span>
+      <h2 class="reveal">为这块方屏，<span class="em">从零调过</span></h2>
+      <p class="lead reveal d1">不是「能装就行」：屏幕比例、字号、触控区、内存上限、系统字库，全都按真机实测重新调过。</p>
+      <div class="specs-wrap">
+        <dl class="spec-list reveal d1">
+          <div class="spec"><dt>目标设备</dt><dd>搭载 MIMU UI 的方屏智能手表</dd></div>
+          <div class="spec"><dt>芯片</dt><dd>展锐 8541E（ARM64，单 ABI）</dd></div>
+          <div class="spec"><dt>系统</dt><dd>Android 8.1（API 27，MIMU UI 2.1.1）</dd></div>
+          <div class="spec"><dt>屏幕</dt><dd>368 × 448 方屏（不是圆屏）</dd></div>
+          <div class="spec"><dt>兼容范围</dt><dd>Android 6.0+（API 23+）可安装</dd></div>
+          <div class="spec"><dt>技术栈</dt><dd>Kotlin · Compose + MIMUX 控件</dd></div>
+        </dl>
+        <div class="stats reveal d2">
+          <div class="stat"><b><span class="num" data-count="368">0</span><span class="unit">×448</span></b><span>方屏像素</span></div>
+          <div class="stat"><b><span class="num" data-count="2">0</span></b><span>种播放页</span></div>
+          <div class="stat"><b><span class="num" data-count="0">0</span></b><span>条埋点 / 广告</span></div>
+          <div class="stat"><b><span class="num" data-count="100">0</span><span class="unit">%</span></b><span>本地可用</span></div>
+        </div>
+      </div>
     </div>
   </section>
 
   <section id="install">
-    <h2>安装</h2>
-    <p class="sub">从 Releases 下载最新 APK，或用 adb 直接装。</p>
-    <pre><code><span class="cmt"># 方式一：adb 安装（推荐）</span>
-adb install -r FangcunMusic-0.10.2-beta.apk
-
-<span class="cmt"># 方式二：把手表连电脑后推到设备再手动安装</span>
-adb push FangcunMusic-0.10.2-beta.apk /sdcard/Download/</code></pre>
-    <p style="font-size:13.5px;color:var(--text-3);margin-top:14px">
-      首次启动会请求「读取音频」权限。删除歌曲到回收站另需写权限，会在首次删除时单独询问，未授予也不影响播放。
-    </p>
-  </section>
-
-  <section id="build">
-    <h2>从源码构建</h2>
-    <p class="sub">需要 JDK 21 与 Android SDK（platform 36）。Gradle 由 wrapper 自动下载。</p>
-    <pre><code>git clone https://github.com/Criwoma/FangcunMusic.git
-cd FangcunMusic
-
-<span class="cmt"># 指定 Android SDK 路径（该文件不入库）</span>
-echo "sdk.dir=/path/to/android-sdk" &gt; local.properties
-
-<span class="cmt"># 交付构建（含 R8）</span>
-./gradlew assembleRelease
-
-<span class="cmt"># 产物</span>
-app/build/outputs/apk/release/方寸音乐-release.apk</code></pre>
-    <p style="font-size:13.5px;color:var(--text-3);margin-top:14px">
-      未配置签名时 release 会自动退回 debug 签名，保证 clone 后即可构建。
-      正式签名配置见
-      <a href="https://github.com/Criwoma/FangcunMusic#签名配置" style="color:var(--blue)">README</a>。
-    </p>
+    <div class="wrap">
+      <span class="eyebrow reveal">Install</span>
+      <h2 class="reveal">三步装好，<span class="em">不用电脑也行</span></h2>
+      <div class="steps">
+        <div class="step reveal d1"><span class="n">1</span><div><h3>下载 APK</h3><p>到 GitHub Releases 下载最新的 <code>FangcunMusic-*.apk</code>。</p></div></div>
+        <div class="step reveal d2"><span class="n">2</span><div><h3>传到手表</h3><p>用数据线、蓝牙或手表端文件管理器把 APK 放进存储目录。</p></div></div>
+        <div class="step reveal d3"><span class="n">3</span><div><h3>安装并授予读取音频</h3><p>首次启动会请求「读取音频」；删除到回收站时会单独请求写权限，不授予也不影响播放。</p></div></div>
+      </div>
+      <pre class="reveal d4"><button class="copy" data-copy="#cmd1">复制</button><code id="cmd1"><span class="c"># 或用 adb 直接装（需要手表已开 USB 调试）</span>
+adb install -r FangcunMusic-0.10.5-beta.apk</code></pre>
+    </div>
   </section>
 
   <section id="releases">
-    <h2>版本发布</h2>
-    <p class="sub">所有版本都在 GitHub Releases 上，含 APK 与更新说明。</p>
-    <a class="release" href="https://github.com/Criwoma/FangcunMusic/releases/tag/v0.10.2-beta">
-      <span class="tag">v0.10.2</span>
-      <span class="meta"><b>新增搜索、播放全部 / 随机播放</b><span>versionCode 18 · 最新</span></span>
-      <span class="arrow">→</span>
-    </a>
-    <a class="release" href="https://github.com/Criwoma/FangcunMusic/releases/tag/v0.10.1-beta">
-      <span class="tag">v0.10.1</span>
-      <span class="meta"><b>首个开源版本 · MIMUX 官方控件重做界面</b><span>versionCode 17</span></span>
-      <span class="arrow">→</span>
-    </a>
-    <a class="btn btn-ghost" href="https://github.com/Criwoma/FangcunMusic/releases" style="margin-top:8px">全部版本</a>
+    <div class="wrap">
+      <span class="eyebrow reveal">Releases</span>
+      <h2 class="reveal">更新节奏，<span class="em">看得见</span></h2>
+      <div class="releases">
+        <a class="release reveal d1" href="https://github.com/Criwoma/FangcunMusic/releases/tag/v0.10.5-beta" target="_blank" rel="noreferrer">
+          <span class="tag">v0.10.5</span>
+          <span class="m">重写切歌逻辑 · 修复对话框闪退 · 新增 MIMUX 播放页 · 下拉控件 · 字号放大 · 新图标<small>versionCode 21 · 最新</small></span>
+          <span class="go">→</span>
+        </a>
+        <a class="release reveal d2" href="https://github.com/Criwoma/FangcunMusic/releases/tag/v0.10.4-beta" target="_blank" rel="noreferrer">
+          <span class="tag">v0.10.4</span>
+          <span class="m">修复切歌无限跳曲<small>versionCode 20</small></span>
+          <span class="go">→</span>
+        </a>
+        <a class="release reveal d3" href="https://github.com/Criwoma/FangcunMusic/releases/tag/v0.10.3-beta" target="_blank" rel="noreferrer">
+          <span class="tag">v0.10.3</span>
+          <span class="m">列表版式重做 · 官网上线<small>versionCode 19</small></span>
+          <span class="go">→</span>
+        </a>
+        <a class="release reveal d4" href="https://github.com/Criwoma/FangcunMusic/releases" target="_blank" rel="noreferrer">
+          <span class="tag">全部</span>
+          <span class="m">在 GitHub 查看完整版本列表与更新说明<small>Releases</small></span>
+          <span class="go">→</span>
+        </a>
+      </div>
+    </div>
   </section>
 
   <section id="privacy">
-    <h2>隐私</h2>
-    <p class="sub">不收集任何用户数据。没有统计 SDK、没有广告、没有账号体系。</p>
-    <div class="specs">
-      <div class="spec-row"><dt>音乐信息</dt><dd>全部来自本机 MediaStore，不上传</dd></div>
-      <div class="spec-row"><dt>联网请求</dt><dd>仅三项只读公开 API：歌词（LRCLIB）、详情（MusicBrainz / Cover Art Archive）、检查更新（GitHub）</dd></div>
-      <div class="spec-row"><dt>是否带设备标识</dt><dd>否。不发送安装 ID、IMEI、位置或使用统计</dd></div>
-      <div class="spec-row"><dt>断网可用性</dt><dd>除在线歌词、详情补全、检查更新外全部功能正常</dd></div>
+    <div class="wrap privacy">
+      <div>
+        <span class="eyebrow reveal">Privacy</span>
+        <h2 class="reveal">没有账号，<span class="em">没有埋点</span></h2>
+        <p class="lead reveal d1">歌词查询、详情补全、检查更新都是单向只读请求，不附带设备标识、安装 ID 或使用数据。断网时，除了这三项，全部功能照常。</p>
+      </div>
+      <div class="panel reveal d2">
+        <ul>
+          <li>无统计 SDK、无广告、无内购</li>
+          <li>音乐信息只来自本机 MediaStore，不上传</li>
+          <li>在线请求仅到 LRCLIB / MusicBrainz / GitHub</li>
+          <li>回收站在应用私有目录，卸载即清空</li>
+        </ul>
+      </div>
     </div>
   </section>
-
-</div>
+</main>
 
 <footer>
-  <div class="wrap">
-    <div>
-      <a href="https://github.com/Criwoma/FangcunMusic">源码</a> ·
-      <a href="https://github.com/Criwoma/FangcunMusic/releases">下载</a> ·
-      <a href="https://github.com/Criwoma/FangcunMusic/blob/main/LICENSE">许可证</a> ·
-      <a href="https://github.com/Criwoma/FangcunMusic/issues">反馈</a>
-    </div>
-    <div style="margin-top:10px">方寸音乐 · FangcunMusic</div>
-    <div class="lic">GPL-3.0 · 禁止商用</div>
+  <div class="wrap foot">
+    <span>© 2026 方寸音乐 · FangcunMusic · GPL-3.0（附禁止商用条款）</span>
+    <span>
+      <a href="https://github.com/Criwoma/FangcunMusic" target="_blank" rel="noreferrer">GitHub</a> ·
+      <a href="https://github.com/Criwoma/FangcunMusic/blob/main/LICENSE" target="_blank" rel="noreferrer">许可</a> ·
+      <a href="https://github.com/Criwoma/FangcunMusic/releases" target="_blank" rel="noreferrer">下载</a>
+    </span>
   </div>
 </footer>
 
+<script>
+(function(){
+  "use strict";
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* 导航：滚动后加阴影 */
+  var nav = document.getElementById("nav");
+  var onScroll = function(){
+    if (window.scrollY > 8) nav.classList.add("scrolled"); else nav.classList.remove("scrolled");
+  };
+  onScroll(); window.addEventListener("scroll", onScroll, {passive:true});
+
+  /* 入场：IntersectionObserver 逐个点亮 */
+  var items = document.querySelectorAll(".reveal");
+  if ("IntersectionObserver" in window && !reduce) {
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+      });
+    }, {threshold:.14, rootMargin:"0px 0px -6% 0px"});
+    items.forEach(function(el){ io.observe(el); });
+  } else {
+    items.forEach(function(el){ el.classList.add("in"); });
+  }
+
+  /* 数字滚动 */
+  var nums = document.querySelectorAll(".num");
+  var runNum = function(el){
+    var target = parseInt(el.getAttribute("data-count"), 10) || 0;
+    if (reduce || target === 0) { el.textContent = String(target); return; }
+    var start = null, dur = 900;
+    var tick = function(ts){
+      if (!start) start = ts;
+      var p = Math.min(1, (ts - start) / dur);
+      var eased = 1 - Math.pow(1 - p, 3);
+      el.textContent = String(Math.round(target * eased));
+      if (p < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  };
+  if ("IntersectionObserver" in window) {
+    var io2 = new IntersectionObserver(function(entries){
+      entries.forEach(function(e){
+        if (e.isIntersecting) { runNum(e.target); io2.unobserve(e.target); }
+      });
+    }, {threshold:.6});
+    nums.forEach(function(el){ io2.observe(el); });
+  } else {
+    nums.forEach(runNum);
+  }
+
+  /* 手表三屏轮播 */
+  var screens = document.querySelectorAll("[data-screen]");
+  var dots = document.getElementById("dots").querySelectorAll("button");
+  var cur = 0, timer = null;
+  var show = function(i){
+    cur = i;
+    screens.forEach(function(s, k){ s.classList.toggle("on", k === i); });
+    dots.forEach(function(d, k){ d.classList.toggle("on", k === i); });
+  };
+  var play = function(){
+    if (reduce) return;
+    clearInterval(timer);
+    timer = setInterval(function(){ show((cur + 1) % screens.length); }, 4200);
+  };
+  dots.forEach(function(d, i){
+    d.addEventListener("click", function(){ show(i); play(); });
+  });
+  var watch = document.getElementById("watch");
+  watch.addEventListener("mouseenter", function(){ clearInterval(timer); });
+  watch.addEventListener("mouseleave", play);
+  play();
+
+  /* 播放页标签切换 */
+  var tabs = document.querySelectorAll("[data-tab]");
+  var pvs = document.querySelectorAll("[data-pv]");
+  tabs.forEach(function(t){
+    t.addEventListener("click", function(){
+      var i = t.getAttribute("data-tab");
+      tabs.forEach(function(x){ x.classList.toggle("on", x === t); });
+      pvs.forEach(function(p){ p.classList.toggle("on", p.getAttribute("data-pv") === i); });
+    });
+  });
+
+  /* 复制命令 */
+  document.querySelectorAll(".copy").forEach(function(btn){
+    btn.addEventListener("click", function(){
+      var el = document.querySelector(btn.getAttribute("data-copy"));
+      var text = el ? el.innerText.replace(/^#.*\n/, "") : "";
+      var done = function(){ btn.textContent = "已复制"; setTimeout(function(){ btn.textContent = "复制"; }, 1400); };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta);
+        ta.select(); try { document.execCommand("copy"); } catch(e){} document.body.removeChild(ta); done();
+      }
+    });
+  });
+
+  /* 鼠标光晕（仅精确指针，移动端不跑） */
+  var glow = document.getElementById("glow");
+  if (!reduce && window.matchMedia && window.matchMedia("(pointer: fine)").matches) {
+    var gx = 0, gy = 0, tx = 0, ty = 0;
+    document.addEventListener("mousemove", function(e){
+      tx = e.clientX; ty = e.clientY; glow.style.opacity = "1";
+    }, {passive:true});
+    var loop = function(){
+      gx += (tx - gx) * .12; gy += (ty - gy) * .12;
+      glow.style.left = gx + "px"; glow.style.top = gy + "px";
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
+  }
+})();
+</script>
 </body>
 </html>

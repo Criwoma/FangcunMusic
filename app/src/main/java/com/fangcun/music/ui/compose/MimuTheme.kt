@@ -1,10 +1,13 @@
 package com.fangcun.music.ui.compose
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
 
@@ -68,6 +71,14 @@ object MimuTheme {
             background = PageBackground,
             surface = CardSurface
         )
-        MiuixTheme(colors = colors) { content() }
+        // 0.10.5：真机 368×448 / 184dpi 上 14sp 正文偏小，全局把字体放大约 18%。
+        // 只放大 fontScale、不动 density —— dp 布局与触控区域保持原样，
+        // 行高由 Compose 文本测量自适应撑开，不需要逐页改字号。
+        val baseDensity = LocalDensity.current
+        CompositionLocalProvider(
+            LocalDensity provides Density(baseDensity.density, baseDensity.fontScale * 1.18f)
+        ) {
+            MiuixTheme(colors = colors) { content() }
+        }
     }
 }

@@ -53,4 +53,20 @@ object PlaybackPrefs {
     fun setSleepMinutes(context: Context, minutes: Int) {
         prefs(context).edit().putInt(KEY_SLEEP_MINUTES, minutes).apply()
     }
+
+    // ---------- 实验性：200× 倍速（0.10.5） ----------
+
+    private const val KEY_TURBO_SPEED = "turbo_speed_enabled"
+
+    /**
+     * 是否允许倍速超过 8×（最高 200×）。
+     * 默认关闭：>8× 时 MediaPlayer 不可能真实变速，服务会退化为「静音 + seek 快进」，
+     * 所以藏进「实验性」里，避免普通用户误以为是正常播放。
+     */
+    fun isTurboSpeedEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_TURBO_SPEED, false)
+
+    fun setTurboSpeedEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_TURBO_SPEED, enabled).apply()
+    }
 }

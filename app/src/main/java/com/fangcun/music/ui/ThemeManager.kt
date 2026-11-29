@@ -43,9 +43,13 @@ object ThemeManager {
     const val SKIN_MIMUX = 1
 
     /** 播放器样式（与 PlayerActivity / SettingsActivity 共用） */
+    // 0.10.5：WMD3 弧形页整页下线，0 / 1 只作为历史偏好值保留（读到一律回 MIMUX）
     const val STYLE_ARC = 0
     const val STYLE_WMD3 = 1
     const val STYLE_IPOD = 2
+
+    /** MIMUX 播放页（Compose 整页，模糊封面 + 药丸快捷区）—— 现在的默认样式 */
+    const val STYLE_MIMUX = 3
 
     private const val PREFS_NAME = "player_prefs"
     private const val KEY_THEME_MODE = "theme_mode"
@@ -203,21 +207,18 @@ object ThemeManager {
      *   不会叠加任何 overlay，行为与 0.10.x 完全一致。
      */
     fun applyTheme(activity: Activity) {
-        activity.setTheme(
-            if (isMimux(activity)) R.style.Theme_WatchMusic_Mimux
-            else R.style.Theme_WatchMusic
-        )
-        if (isMimux(activity)) {
-            val accentOverlay = accentOverlayFor(activity, getMimuxAccent(activity))
-            if (accentOverlay != 0) activity.theme.applyStyle(accentOverlay, true)
-            val bgOverlay = bgOverlayFor(activity, getMimuxBg(activity))
-            if (bgOverlay != 0) activity.theme.applyStyle(bgOverlay, true)
-        }
+        // 0.10.5：全局只保留 MIMUX 一套风格（设置里的风格开关已移除，因为「只有这一个」）。
+        // 强调色 / 底色 overlay 仍然叠加在完整主题之上，二者是叠加关系，不是替代关系。
+        activity.setTheme(R.style.Theme_WatchMusic_Mimux)
+        val accentOverlay = accentOverlayFor(activity, getMimuxAccent(activity))
+        if (accentOverlay != 0) activity.theme.applyStyle(accentOverlay, true)
+        val bgOverlay = bgOverlayFor(activity, getMimuxBg(activity))
+        if (bgOverlay != 0) activity.theme.applyStyle(bgOverlay, true)
     }
 
     // ---------- 播放器样式 ----------
 
-    fun getPlayerStyle(context: Context): Int = prefs(context).getInt(KEY_STYLE, STYLE_ARC)
+    fun getPlayerStyle(context: Context): Int = prefs(context).getInt(KEY_STYLE, STYLE_MIMUX)
 
     fun setPlayerStyle(context: Context, style: Int) {
         prefs(context).edit().putInt(KEY_STYLE, style).apply()

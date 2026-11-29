@@ -207,8 +207,9 @@ class MainActivity : AppCompatActivity() {
 
     private fun showDeleteConfirm(song: Song) {
         val title = song.title.ifEmpty { getString(R.string.unknown_title) }
+        // 完整对话框主题（勿用 ThemeOverlay：缺 alertDialogStyle，show() 会崩 —— 见 0.10.5 修复）
         val themed = android.view.ContextThemeWrapper(
-            this, R.style.ThemeOverlay_WatchMusic_Mimux_Dialog
+            this, R.style.Theme_WatchMusic_Mimux_AlertDialog
         )
         androidx.appcompat.app.AlertDialog.Builder(themed)
             .setTitle(R.string.delete_confirm_title)

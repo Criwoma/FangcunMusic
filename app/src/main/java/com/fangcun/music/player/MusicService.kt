@@ -46,7 +46,7 @@ data class PlaybackSnapshot(
  * - 服务通过 sendBroadcast 回传状态，Activity 注册接收器刷新 UI；
  * - 播放期间服务每 1 秒广播一次进度，保证播放页时间与进度条持续走动。
  */
-class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.OnErrorListener {
+class MusicService : Service(), MediaPlayer.OnCompletionListener {
 
     companion object {
         const val CHANNEL_ID = "watch_music_playback"
@@ -86,6 +86,12 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         /** 播放期间状态广播间隔（毫秒）：300ms 高频刷新，供弧形进度环与歌词逐行同步 */
         private const val TICK_INTERVAL_MS = 300L
 
+        /**
+         * 「真的在出声」判定（0.10.5）：当前播放器连续 [HEALTHY_TICKS] 个 tick
+         * （5 × 300ms ≈ 1.5 秒）都有非 0 位置，才认为这首能正常播放、清空失败链。
+         */
+        private const val HEALTHY_TICKS = 5
+
         /** 播放偏好持久化用的 SharedPreferences（模式/倍速） */
         private const val PREFS_NAME = "player_prefs"
         private const val KEY_PLAY_MODE = "play_mode"
@@ -98,7 +104,26 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         const val EXTRA_SLEEP_MINUTES = "extra_sleep_minutes"
 
         /** 可循环的倍速档位（点击倍速按钮按此顺序切换） */
-        val SPEED_STEPS = floatArrayOf(1.0f, 1.25f, 1.5f, 2.0f, 0.5f, 0.75f)
+        /**
+         * 通知栏「倍速」键的循环档位（0.10.5 起播放页改为滑杆 / 输入框，
+         * 这里只保留一组常用档位给通知栏快速切换）。
+         */
+        val SPEED_STEPS = floatArrayOf(0.5f, 0.75f, 1.0f, 1.25f, 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 8.0f)
+
+        /** 正常上限：8×（再高不可能真实变速，会退化为快进） */
+        const val MAX_NORMAL_SPEED = 8f
+
+        /**
+         * 实验性上限：60×（0.10.5 由 200× 下调）。
+         * 实测：8× 真实出声可达 7.86×；>8× 是静音 seek 快进，CPU 只占 3% 左右，
+         * 真正的限制是「每 300ms 跳 speed×0.3 秒」——200× 一次跳 60 秒，完全没法看。
+         * 60× 一次跳 18 秒，4 分钟的歌约 4 秒扫完，是这块表上可用的极限。
+         */
+        const val MAX_TURBO_SPEED = 60f
+
+        /** 0.10.5：播放页滑杆 / 输入框直接下发目标倍速 */
+        const val ACTION_SET_SPEED = "com.fangcun.music.action.SET_SPEED"
+        const val EXTRA_SPEED_VALUE = "extra_speed_value"
 
         /** 最近一次状态快照，供播放页启动时立即渲染 */
         @Volatile
@@ -187,10 +212,33 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
                 broadcastState()
                 // 通知栏进度与歌词更新（节流：歌词行变化或每 5 秒刷新一次进度）
                 val position = mediaPlayer?.currentPosition ?: 0
-                // ★ 播放健康信号（0.10.4）：进度真的推进了才认为这首是好的。
-                //   这是唯一可靠的判据 —— 坏文件的 start() 往往也返回成功，
-                //   真正失败要等异步 onError，所以不能拿 start() 当成功。
-                if (position > 0) markPlaybackHealthy()
+                // ★ 播放健康信号（0.10.5 重写）：不能拿 `position > 0` 当判据 ——
+                //   坏文件 start() 之后也会短暂报出非 0 位置，用它清空失败链会让
+                //   自动跳曲重新变成死循环（0.10.4 的补丁只对「同步失败」有效）。
+                //   现在要求「当前这一代播放器连续出声 ≥ HEALTHY_TICKS 个 tick」才算真能放。
+                if (position > 0) {
+                    audibleTicks++
+                    if (audibleTicks >= HEALTHY_TICKS) markPlaybackHealthy()
+                } else {
+                    audibleTicks = 0
+                }
+
+                // 快进模式（>8× 或系统拒绝高倍速）：引擎按 1× 跑且已静音，
+                // 由这里按倍速推进位置；尾部留 500ms 让 onCompletion 正常触发。
+                if (turboSeekSpeed > 0f) {
+                    val dur = mediaPlayer?.duration ?: 0
+                    if (dur > 0) {
+                        val step = (turboSeekSpeed * TICK_INTERVAL_MS / 1000f).toInt()
+                        val next = (position + step).coerceAtMost(dur - 500)
+                        if (next > position) {
+                            try {
+                                mediaPlayer?.seekTo(next)
+                            } catch (e: Exception) {
+                                // 忽略：个别数据源会拒绝 seek，不影响下一拍重试
+                            }
+                        }
+                    }
+                }
                 val line = activeLyricLine(position)
                 val bucket = (position / 5000).toInt()
                 if (line != lastNotifiedLyric || bucket != lastNotifiedProgressBucket) {
@@ -205,12 +253,18 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
 
     override fun onCreate() {
         super.onCreate()
+        // 0.10.5：开始播放前先做扬声器保护 —— 外放且开启保护时把媒体音量压到 50%，
+        // 避免这块表的喇叭长时间 100% 被烧坏（耳机 / 蓝牙下不动）
+        SpeakerVolume.applyGuardIfNeeded(this)
         createNotificationChannel()
         // 恢复上次的播放模式与倍速
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         PlaylistManager.mode = PlayMode.fromName(prefs.getString(KEY_PLAY_MODE, null))
         speed = prefs.getFloat(KEY_SPEED, 1.0f)
-        if (speed <= 0f || SPEED_STEPS.none { Math.abs(it - speed) < 0.001f }) speed = 1.0f
+        // 0.10.5：倍速是连续值（滑杆 / 输入框），不再要求命中固定档位；
+        // 下限 0.5×，上限按「实验性 200×」开关决定。
+        val maxSpeed = if (PlaybackPrefs.isTurboSpeedEnabled(this)) MAX_TURBO_SPEED else MAX_NORMAL_SPEED
+        speed = speed.coerceIn(0.5f, maxSpeed)
 
         // 初始化软件倒放引擎（倒放重做）：解码 PCM 反向写入 AudioTrack
         initReversePlayer()
@@ -231,11 +285,11 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
                 }
 
                 override fun onSkipToNext() {
-                    playSong(PlaylistManager.next())
+                    userPlay(PlaylistManager.next())
                 }
 
                 override fun onSkipToPrevious() {
-                    playSong(PlaylistManager.previous())
+                    userPlay(PlaylistManager.previous())
                 }
 
                 override fun onSeekTo(pos: Long) {
@@ -255,12 +309,16 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
             ACTION_PLAY -> play()
             ACTION_PAUSE -> pause()
             ACTION_TOGGLE -> if (isPlaying) pause() else play()
-            ACTION_NEXT -> playSong(PlaylistManager.next())
-            ACTION_PREV -> playSong(PlaylistManager.previous())
+            // 用户主动切歌：先清空失败链 —— 每次按键都按「再试一次」处理，
+            // 不能因为上一首失败过就把后面的歌也直接拒绝（0.10.5 重写）
+            ACTION_NEXT -> userPlay(PlaylistManager.next())
+            ACTION_PREV -> userPlay(PlaylistManager.previous())
             ACTION_STOP -> stopSelf()
             ACTION_SEEK -> seekTo(intent.getLongExtra(EXTRA_SEEK_MS, 0L).toInt())
             ACTION_MODE -> cyclePlayMode()
             ACTION_SPEED -> cycleSpeed()
+            // 0.10.5：播放页滑杆 / 输入框直接下发目标倍速（不再只能按档位轮换）
+            ACTION_SET_SPEED -> setSpeed(intent.getFloatExtra(EXTRA_SPEED_VALUE, speed))
             ACTION_REVERSE -> toggleReverse()
             ACTION_SLEEP_TIMER -> {
                 // 通知栏 action 不带 extra（PendingIntent 只带 action），此时语义是「切换」：
@@ -286,127 +344,76 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         return START_STICKY
     }
 
-    /** 开始/恢复播放 */
+    /** 开始/恢复播放（用户点播放键、通知栏、耳机线控、进入应用时调用） */
     private fun play() {
         val song = PlaylistManager.current
         if (song == null) {
             Toast.makeText(this, R.string.no_songs, Toast.LENGTH_SHORT).show()
             return
         }
-        // 若 MediaPlayer 尚未初始化或已释放，则重新创建并设置数据源
-        if (mediaPlayer == null) {
-            mediaPlayer = MediaPlayer().apply {
-                setOnCompletionListener(this@MusicService)
-                setOnErrorListener(this@MusicService)
-            }
+        // 0.10.5 重写：只有「同一首歌暂停后继续」才复用现有播放器；
+        // 其余情况（冷启动 / 换了曲目 / 上次播放已失败）一律走 playSong 重建。
+        // 不再复用旧实例 reset() —— 展锐 MediaPlayer 在 reset 时会回调 onError，
+        // 会把刚起播的曲目误判成坏文件（见「播放失败与自动跳曲」区块）。
+        if (mediaPlayer == null || loadedPath != song.data) {
+            failedInChain.clear()
+            setErrorState(false)
+            playSong(song, applyResume = true)
+            return
         }
         val player = mediaPlayer ?: return
-        if (!player.isPlaying) {
-            try {
-                // 仅在“尚未加载任何曲目”或“切换了曲目”时重新装载数据源；
-                // 同一首歌的暂停后播放保留原进度。
-                if (loadedPath != song.data) {
-                    player.reset()
-                    player.setDataSource(song.data)
-                    player.prepare()
-                    loadedPath = song.data
-                    applySpeed(player)   // prepare 后倍速会回到 1.0，需重新应用
-                    loadLyricsForNotification(song)   // 通知栏歌词换源
-                    // 断点续播：首次装载该曲时若存在记忆进度，先跳到那里再播放。
-                    // 只在「刚装载」时做——同曲暂停后继续播必须保留当前进度，不能回跳。
-                    val resumeMs = ResumeStore.savedPositionFor(this, song.data)
-                    if (resumeMs > 0) {
-                        val dur = player.duration
-                        if (dur > 0) player.seekTo(resumeMs.coerceIn(0, dur))
-                    }
-                } else {
-                    applySpeed(player)   // 同曲恢复也应用当前倍速（暂停态下改过档位的场景）
-                }
-                // 无论是「从倒放恢复」还是「同曲暂停后继续」，都必须先让倒放通道彻底静音，
-                // 否则倒放 AudioTrack 与 MediaPlayer 会同时出声（0.10.3 修复）
-                exitReverse()
-                player.start()
-                isPlaying = true
-                startTicker()
-                updateSessionState()
-                showNotification(song)
-                broadcastState()
-                prefetchReverseCache()   // 空闲时机后台预生成当前曲倒放缓存
-            } catch (e: Exception) {
-                // 0.10.3：文件被删/无权限时不再只弹一句“播放失败”卡住，
-                // 而是提示后自动跳到下一首（与 onError 的兜底行为保持一致）
-                Toast.makeText(this, R.string.playback_file_missing, Toast.LENGTH_SHORT).show()
-                skipToNextAfterFailure(song)
-            }
+        if (player.isPlaying) return
+        try {
+            // 无论是「从倒放恢复」还是「同曲暂停后继续」，都必须先让倒放通道彻底静音，
+            // 否则倒放 AudioTrack 与 MediaPlayer 会同时出声（0.10.3 修复）
+            exitReverse()
+            applySpeed(player)   // 暂停态下改过档位的场景
+            player.start()
+            isPlaying = true
+            startTicker()
+            updateSessionState()
+            showNotification(song)
+            broadcastState()
+            prefetchReverseCache()   // 空闲时机后台预生成当前曲倒放缓存
+        } catch (e: Exception) {
+            Toast.makeText(this, R.string.playback_file_missing, Toast.LENGTH_SHORT).show()
+            handlePlaybackFailure(song, playerGeneration)
         }
     }
 
-/**
-     * 播放失败后跳过当前曲目（0.10.4 重写，修复「无限切歌」）。
-     *
-     * ★ 修复的真实缺陷（用户实测：切歌时一直提示「文件不可访问」并疯狂跳曲）：
-     *   旧实现把「连续失败计数」清零写在 `playSong` 的 `start()` 之后，
-     *   而 `MediaPlayer.start()` 成功不代表解码成功 —— 坏文件会在 start 之后
-     *   由 `onError` 异步回调报错。于是顺序变成：
-     *     playSong → start() 成功 → 计数清零 → 异步 onError → skip → playSong → …
-     *   计数永远清不到底，循环无终止。
-     *
-     *   另外旧实现只比对「失败次数 vs 列表长度」，但 ORDER 模式下 `next()`
-     *   到末尾会绕回开头，同一首歌可能被反复尝试，次数统计失去意义。
-     *
-     * 新策略（三重保险）：
-     *   1. **按路径记录已失败集合**，而不是只数次数 —— 同一首不会重试第二次；
-     *   2. 只有「真正开始出声」才清空集合（由播放进度推进判定，见 markPlaybackHealthy）；
-     *   3. 已失败集合覆盖全列表时立刻停下并提示，不再绕圈。
-     */
-    private fun skipToNextAfterFailure(failed: Song) {
-        val songs = PlaylistManager.songs
-        if (songs.isEmpty()) return
+    // ===================== 播放失败与自动跳曲（0.10.5 重写） =====================
+    //
+    // ★ 0.10.4 那版补丁为什么不够（三个互相叠着的问题）：
+    //   ① 失败集合靠 ticker 里 `position > 0` 清空，而坏文件 start() 之后也会
+    //      短暂报出非 0 位置 → 集合被清 → 失败→跳→清空→再失败，循环照旧；
+    //   ② 失败集合是 Service 级、跨用户操作保留 → 文件恢复后仍被当成坏文件直接拒绝
+    //      （「切歌根本没用」的实际原因）；
+    //   ③ stopAllPlayback() 对旧播放器 reset()，展锐 MediaPlayer 在 reset 时会回调
+    //      onError，而 onError 去跳「当前曲目」→ 换曲瞬间把刚起播的新歌也跳掉。
+    //
+    // ★ 新模型（四条规则，别再往上糊补丁）：
+    //   1. 每次播放都新建 MediaPlayer，旧的先解绑监听再 release，不复用 reset；
+    //   2. 每次播放有 generation 代号，onError 必须带代号，不匹配直接丢弃；
+    //   3. 失败集合只活在一条自动跳曲链里；用户任何主动操作、或当前曲目连续出声
+    //      ≥ HEALTHY_TICKS 个 tick，都会清空它 —— 链外不保留任何「坏文件」记忆；
+    //   4. 全列表都失败 → 停下提示，下次用户操作重新开链。
 
-        // 1) 记录本次失败（按路径，跨 ORDER 绕回也能识别）
-        failedPaths.add(failed.data)
+    /** 本次自动跳曲链里已失败的路径。只活在链内，链外一律清空。 */
+    private val failedInChain = LinkedHashSet<String>()
 
-        // 2) 全部曲目都失败过 → 停止并如实告知，不再继续跳
-        if (failedPaths.size >= songs.size) {
-            failedPaths.clear()
-            isPlaying = false
-            setErrorState(true)
-            Toast.makeText(this, R.string.playback_all_failed, Toast.LENGTH_LONG).show()
-            updateSessionState()
-            broadcastState()
-            return
-        }
+    /** 当前播放器代号：每次换曲 +1；旧实例的迟到回调靠它识别并丢弃。 */
+    private var playerGeneration = 0
 
-        // 3) 找下一首「还没失败过」的曲目；找不到就停
-        var next: Song? = null
-        var probe = PlaylistManager.next()
-        var guard = 0
-        while (probe != null && guard < songs.size) {
-            if (!failedPaths.contains(probe.data)) {
-                next = probe
-                break
-            }
-            probe = PlaylistManager.next()
-            guard++
-        }
-        if (next == null) {
-            failedPaths.clear()
-            isPlaying = false
-            setErrorState(true)
-            updateSessionState()
-            broadcastState()
-            return
-        }
-        playSong(next)
-    }
+    /** 当前曲目连续出声的 tick 数；换曲 / 停止时归零 */
+    private var audibleTicks = 0
 
-    /**
-     * 本次「连续失败会话」中已失败过的曲目路径。
-     * 与 [markPlaybackHealthy] 配对使用：真正开始出声后清空。
-     */
-    private val failedPaths = HashSet<String>()
+    /** 当前正在播的曲目（onError 时以它为准，不依赖 PlaylistManager 的时序） */
+    private var playingSong: Song? = null
 
-    /** 是否处于「全列表都放不出来」的错误态（供 UI 显示提示而非继续重试） */
+    /** >0 = 快进模式：该值即目标倍速，由 ticker 每 300ms 按它 seek 推进（>8× 或系统拒绝高倍速时） */
+    private var turboSeekSpeed = 0f
+
+    /** 是否处于「全列表都放不出来」的错误态（只影响提示，不阻止下次播放） */
     private var playbackError = false
 
     private fun setErrorState(error: Boolean) {
@@ -414,15 +421,67 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
     }
 
     /**
-     * 标记播放健康：只有「进度真的在走」时才调用。
-     *
-     * 为什么不能简单地「start() 成功就清零」：坏文件的 start() 往往也返回成功，
-     * 真正失败发生在之后的异步 onError。用「进度推进」作为健康信号才可靠。
+     * 标记播放健康：清空本次失败链。
+     * 只有「当前这一代播放器连续出声 ≥ [HEALTHY_TICKS] 个 tick」才会调用 ——
+     * 不能拿 position > 0 当判据，原因见上方说明。
      */
     private fun markPlaybackHealthy() {
-        if (failedPaths.isNotEmpty()) failedPaths.clear()
+        if (failedInChain.isNotEmpty()) failedInChain.clear()
         if (playbackError) playbackError = false
     }
+
+    /** 用户主动播放（点歌 / 上一首 / 下一首 / 通知栏 / 蓝牙）：开一条新的失败链 */
+    private fun userPlay(song: Song?) {
+        failedInChain.clear()
+        setErrorState(false)
+        playSong(song)
+    }
+
+    /**
+     * 播放器异步报错的落点（由每代播放器的 OnErrorListener 调用）。
+     * 代号不匹配 = 旧实例的迟到回调，直接丢弃。
+     */
+    private fun handlePlaybackFailure(failed: Song, gen: Int) {
+        if (gen != playerGeneration) return
+        failedInChain.add(failed.data)
+        advanceAfterFailure()
+    }
+
+    /** 在自动跳曲链里找下一首没失败过的；全列表都失败则停下提示。 */
+    private fun advanceAfterFailure() {
+        val songs = PlaylistManager.songs
+        if (songs.isEmpty()) {
+            stopAtEnd()
+            return
+        }
+        // 链内失败数覆盖全列表 → 停，不再绕圈
+        if (failedInChain.size >= songs.size) {
+            stopAfterAllFailed()
+            return
+        }
+        // 从当前索引往后找第一首「本链还没失败过」的（next() 会绕回开头）
+        repeat(songs.size) {
+            val candidate = PlaylistManager.next() ?: return
+            if (!failedInChain.contains(candidate.data)) {
+                playSong(candidate)
+                return
+            }
+        }
+        stopAfterAllFailed()
+    }
+
+    /** 全列表都放不出来：释放播放器、提示，并进入可恢复的错误态 */
+    private fun stopAfterAllFailed() {
+        failedInChain.clear()
+        releasePlayer()
+        isPlaying = false
+        setErrorState(true)
+        Toast.makeText(this, R.string.playback_all_failed, Toast.LENGTH_LONG).show()
+        updateSessionState()
+        broadcastState()
+    }
+
+    // （失败集合与健康判据的定义已上移到「播放失败与自动跳曲」区块，0.10.5 重写）
     /** 暂停播放（保留进度） */
     private fun pause() {
         stopTicker()
@@ -436,17 +495,18 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
     }
 
     /**
-     * 全局停止当前所有出声通道（0.10.3 新增）。
+     * 全局停止当前所有出声通道（0.10.3 新增，0.10.5 重写「停止方式」）。
      *
-     * 修复的真实缺陷：倒放用**独立的 AudioTrack**（ReversePlayer）播放，与 MediaPlayer 是
-     * 两条完全独立的音频通道。此前切歌/播下一首只 `mediaPlayer.reset()`，
-     * 倒放引擎的 AudioTrack 仍在写 PCM —— 结果上一首在倒放、下一首在正向播放，
-     * 两路声音叠在一起。
+     * 倒放用**独立的 AudioTrack**（ReversePlayer）播放，与 MediaPlayer 是两条完全
+     * 独立的音频通道 —— 任何「开始播放另一首」都必须先走这里，否则两路声音叠在一起。
      *
-     * 所以任何「开始播放另一首」的动作都必须先走这里：先广播通知全局停止，
-     * 再真正停掉两套引擎，最后才装载新曲。
+     * ★ 0.10.5 改动：换曲时不再对旧播放器 `reset()`，改为**解绑监听 + release**。
+     *   展锐 MediaPlayer 在 reset 时也会回调 onError，而旧实现会让这条迟到回调
+     *   去跳「当前曲目」—— 也就是刚起播的新歌，表现为「一按下一首就被跳过」。
+     *   换曲本来就要重建实例，直接释放最干净。
      *
-     * @param keepForwardPosition 是否保留正向播放器进度（切歌=false 会丢弃；暂停=true 保留）
+     * @param keepForwardPosition true = 只暂停保留进度（暂停/恢复用）；
+     *                            false = 释放播放器（换曲用，下次播放新建实例）
      */
     private fun stopAllPlayback(keepForwardPosition: Boolean = false) {
         // 1) 先广播「全局停止」：界面/通知/其他监听者立刻进入停止态，
@@ -454,6 +514,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         isPlaying = false
         isReversing = false
         reversePreparePercent = -1
+        audibleTicks = 0
         stopTicker()
         Intent(BROADCAST_GLOBAL_STOP).setPackage(packageName).also { sendBroadcast(it) }
 
@@ -463,21 +524,17 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         initReversePlayer()
         ReverseCacheManager.cancelPrefetches()   // 取消进行中的预生成，让出 CPU
 
-        // 3) 停正向播放器
-        mediaPlayer?.let { player ->
-            try {
-                if (player.isPlaying) player.pause()
-            } catch (e: Exception) {
-                // 播放器可能已被释放，忽略
-            }
-            if (!keepForwardPosition) {
+        // 3) 正向播放器：换曲一律 release（不复用 reset，见上方说明）
+        if (keepForwardPosition) {
+            mediaPlayer?.let { player ->
                 try {
-                    player.reset()   // 丢弃数据源，确保不再出声
+                    if (player.isPlaying) player.pause()
                 } catch (e: Exception) {
-                    // reset 失败时至少已 pause，不影响后续重建
+                    // 播放器可能已被释放，忽略
                 }
-                loadedPath = null
             }
+        } else {
+            releasePlayer()
         }
 
         // 4) 同步系统侧状态：通知栏与 MediaSession 也进入暂停态，
@@ -486,40 +543,76 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         PlaylistManager.current?.let { showNotification(it) }
     }
 
-    /** 切到指定曲目并从头播放 */
-    private fun playSong(song: Song?) {
-        if (song == null) return
+    /** 解绑监听并释放当前播放器（换曲专用）。 */
+    private fun releasePlayer() {
+        mediaPlayer?.let { player ->
+            try {
+                player.setOnErrorListener(null)
+                player.setOnCompletionListener(null)
+            } catch (e: Exception) {
+                // 已释放等情况，忽略
+            }
+            try {
+                player.release()
+            } catch (e: Exception) {
+                // 释放失败不影响后续新建实例
+            }
+        }
+        mediaPlayer = null
+        loadedPath = null
+        playingSong = null
+    }
+
+    /**
+     * 切到指定曲目并从头播放（唯一入口：点歌 / 上一首 / 下一首 / 自动跳曲都走这里）。
+     *
+     * @param applyResume 是否应用断点续播位置。只有「用户进入应用后点播放」才为 true；
+     *                    切歌 / 自动跳曲 / 单曲循环重播一律从头开始 —— 否则单曲循环会
+     *                    反复跳到上次落盘的位置（ResumeStore 每 5 秒更新一次）。
+     */
+    private fun playSong(song: Song?, applyResume: Boolean = false) {
+        if (song == null) {
+            stopAtEnd()
+            return
+        }
         // 关键：先把当前所有出声通道停干净（尤其是倒放的独立 AudioTrack），
         // 否则倒放中的上一首会与新曲同时发声
         stopAllPlayback(keepForwardPosition = false)
-        mediaPlayer?.apply {
-            setOnCompletionListener(this@MusicService)
-            setOnErrorListener(this@MusicService)
-            try {
-                setDataSource(song.data)
-                prepare()
-                applySpeed(this)   // prepare 后倍速回到 1.0，重新应用上次档位
-                loadLyricsForNotification(song)   // 通知栏歌词换源
-                start()
-                loadedPath = song.data
-                isReversing = false   // 切歌永远回到正向播放
-                // 注意：这里不清空失败集合 —— start() 成功 ≠ 解码成功，
-                // 坏文件的失败是异步 onError 才回报的。清空时机见 markPlaybackHealthy()
-            } catch (e: Exception) {
-                // 0.10.3：切到坏文件（被删/无权限）时跳过，不再停在错误提示上
-                Toast.makeText(this@MusicService, R.string.playback_file_missing, Toast.LENGTH_SHORT).show()
-                skipToNextAfterFailure(song)
-                return
+
+        // 每次播放都新建实例：复用旧实例（reset）在展锐 MediaPlayer 上会残留状态
+        // 并回调迟到的 onError（见「播放失败与自动跳曲」区块的说明）
+        val player = MediaPlayer()
+        mediaPlayer = player
+        playerGeneration++
+        val gen = playerGeneration
+        audibleTicks = 0
+        playingSong = song
+        player.setOnCompletionListener(this)
+        player.setOnErrorListener { _, what, extra -> onPlayerError(gen, what, extra) }
+
+        try {
+            player.setDataSource(song.data)
+            player.prepare()
+            applySpeed(player)   // prepare 后倍速回到 1.0，重新应用上次档位
+            loadLyricsForNotification(song)   // 通知栏歌词换源
+            // 断点续播：只在「用户主动进入播放」时应用；ResumeStore 只对上次曲目返回 > 0
+            if (applyResume) {
+                val resumeMs = ResumeStore.savedPositionFor(this, song.data)
+                if (resumeMs > 0) {
+                    val dur = player.duration
+                    if (dur > 0) player.seekTo(resumeMs.coerceIn(0, dur))
+                }
             }
-        } ?: run {
-            // mediaPlayer 为空时先创建再递归播放
-            mediaPlayer = MediaPlayer().apply {
-                setOnCompletionListener(this@MusicService)
-                setOnErrorListener(this@MusicService)
-            }
-            playSong(song)
+            player.start()
+            loadedPath = song.data
+            isReversing = false   // 切歌永远回到正向播放
+        } catch (e: Exception) {
+            // 同步失败（文件被删/无权限）：提示后走统一的跳曲逻辑
+            Toast.makeText(this, R.string.playback_file_missing, Toast.LENGTH_SHORT).show()
+            handlePlaybackFailure(song, gen)
             return
         }
+
         isPlaying = true
         startTicker()
         updateSessionState()
@@ -565,11 +658,24 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         broadcastState()
     }
 
-    /** 切换倍速档位并持久化；若处于倒放，先退出倒放再应用新倍速 */
+    /** 通知栏「倍速」键：在常用档位间循环（播放页的滑杆/输入走 [setSpeed]） */
     private fun cycleSpeed() {
-        // 从档位表里找当前值切到下一个；找不到（异常值）则回到 1.0x
-        val idx = SPEED_STEPS.indexOfFirst { Math.abs(it - speed) < 0.001f }
-        speed = if (idx < 0) SPEED_STEPS[0] else SPEED_STEPS[(idx + 1) % SPEED_STEPS.size]
+        val next = SPEED_STEPS.firstOrNull { it > speed + 0.001f } ?: SPEED_STEPS.first()
+        setSpeed(next)
+    }
+
+    /**
+     * 直接设置倍速并持久化（0.10.5 新增）。
+     *
+     * 上限规则：
+     * - 默认 8×：本机能真实变速的实际上限；
+     * - 设置 → 实验性 → 打开「200× 倍速」后放宽到 200×。
+     *   >8× 时 MediaPlayer 不可能真实输出，服务改用「静音 + 按 tick seek 快进」
+     *   （见 ticker 里的 turboSeekSpeed），语义上是快进，而不是把声音变调。
+     */
+    private fun setSpeed(value: Float) {
+        val maxSpeed = if (PlaybackPrefs.isTurboSpeedEnabled(this)) MAX_TURBO_SPEED else MAX_NORMAL_SPEED
+        speed = value.coerceIn(0.5f, maxSpeed)
         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .edit().putFloat(KEY_SPEED, speed).apply()
         // 倒放中切倍速：先退出倒放（停引擎，让 play/pause 自行恢复正向），再改正向倍速
@@ -705,20 +811,45 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         restoreForwardFrom(resumeMs)
     }
 
-    /** 把指定速度应用到播放器（仅在已 prepare 的实例上调用；异常静默保证播放继续） */
+    /**
+     * 把指定速度应用到播放器（仅在已 prepare 的实例上调用）。
+     *
+     * 0.10.5：>8× 或系统拒绝高倍速时退化为「快进模式」—— 静音、引擎按 1× 跑，
+     * 由 ticker 每 300ms 按倍速 seek 推进位置。这样 8×/200× 在弱硬件上也能用，
+     * 代价是没有声音（快进本来也不需要声音）。
+     */
     private fun setPlayerSpeed(target: Float) {
         val player = mediaPlayer ?: return
         if (loadedPath == null) return
+        applySpeedInternal(player, target)
+        // 官方契约：对已 prepare 的播放器应用非零速度等价于 start()，零速等价于 pause()；
+        // 必须用引擎真实状态回同步，否则会出现“有声但界面显示暂停”的失同步
+        syncEngineState(player)
+    }
+
+    /** 应用倍速的共用实现（prepare 之后恢复偏好、运行中改速都走它） */
+    private fun applySpeedInternal(player: MediaPlayer, target: Float) {
+        turboSeekSpeed = 0f
+        if (target > MAX_NORMAL_SPEED) {
+            // 超过真实变速上限：静音 + 由 ticker 推进（见 turboSeekSpeed）
+            turboSeekSpeed = target
+            try { player.setVolume(0f, 0f) } catch (e: Exception) { /* 忽略 */ }
+            try {
+                player.playbackParams = player.playbackParams.setSpeed(1f)
+            } catch (e: Exception) { /* 忽略 */ }
+            return
+        }
+        try { player.setVolume(1f, 1f) } catch (e: Exception) { /* 忽略 */ }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
         try {
             player.playbackParams = player.playbackParams.setSpeed(target)
         } catch (e: Exception) {
-            // 个别设备/数据源可能拒绝该速度：忽略，保持正常播放
-            return
+            // 2× 以上个别设备会直接抛异常：退化为快进模式，保证「选了 8× 就能用」
+            if (target > 2.0f) {
+                turboSeekSpeed = target
+                try { player.setVolume(0f, 0f) } catch (e2: Exception) { /* 忽略 */ }
+            }
         }
-        // 官方契约：对已 prepare 的播放器应用非零速度等价于 start()，零速等价于 pause()；
-        // 必须用引擎真实状态回同步，否则会出现“有声但界面显示暂停”的失同步
-        syncEngineState(player)
     }
 
     /** 用引擎真实播放状态回同步服务状态（速度变更会隐式 start/pause 引擎） */
@@ -737,12 +868,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
 
     /** prepare 之后调用：恢复用户上次选择的倍速 */
     private fun applySpeed(player: MediaPlayer) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
-        try {
-            player.playbackParams = player.playbackParams.setSpeed(speed)
-        } catch (e: Exception) {
-            // 同上：应用失败不影响播放
-        }
+        applySpeedInternal(player, speed)
     }
 
     /** 为通知栏歌词加载当前曲目解析结果（复用 LyricsLoader 缓存） */
@@ -834,8 +960,14 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         tickerHandler.removeCallbacks(tickerRunnable)
     }
 
-    override fun onError(mp: MediaPlayer?, what: Int, extra: Int): Boolean {
-        // 0.10.3：出错时不再只弹一句提示，走统一的跳过逻辑（含死循环保护）
+    /**
+     * 播放器异步错误（每代播放器的 OnErrorListener 都会带着自己的代号进来）。
+     *
+     * 0.10.5：先校验代号 —— 旧实例的迟到回调直接丢弃，绝不去跳「当前曲目」。
+     * 这是「一按下一首就被跳过」的根因修复。
+     */
+    private fun onPlayerError(gen: Int, what: Int, extra: Int): Boolean {
+        if (gen != playerGeneration) return true
         // 出错时若在倒放，先彻底停掉软件倒放引擎再切歌
         if (isReversing) {
             isReversing = false
@@ -844,8 +976,10 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
             initReversePlayer()
         }
         Toast.makeText(this, R.string.playback_file_missing, Toast.LENGTH_SHORT).show()
-        val failed = PlaylistManager.current
-        if (failed != null) skipToNextAfterFailure(failed) else {
+        val failed = playingSong ?: PlaylistManager.current
+        if (failed != null) {
+            handlePlaybackFailure(failed, gen)
+        } else {
             isPlaying = false
             updateSessionState()
             broadcastState()
@@ -877,11 +1011,14 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
     private fun broadcastState() {
         val song = PlaylistManager.current ?: return
         // 倒放中：进度取软件倒放引擎记录的原曲正向位置；否则取 MediaPlayer 真实位置
+        // 0.10.5：展锐 MediaPlayer 出错后 getDuration() 会返回巨大垃圾值
+        // （实测 882,356,000ms → 界面显示 14705:56，还会被写进断点续播）。
+        // 之前只判断「非空」就当真；现在收敛到 24 小时内，越界回落到 MediaStore 时长。
+        val duration = saneDurationMs(mediaPlayer?.duration ?: 0, song.duration.toInt())
         val position = when {
             isReversing -> reverseResumePositionMs
             else -> pendingSeekMs.takeIf { it >= 0 } ?: mediaPlayer?.currentPosition ?: 0
-        }
-        val duration = mediaPlayer?.duration ?: song.duration.toInt()
+        }.coerceIn(0, if (duration > 0) duration else MAX_SANE_DURATION_MS)
         // 倒放视为“正在播放”，让 UI 中心键显示暂停图标（下一步动作）、时间持续走动
         val playingNow = isPlaying || isReversing
         // 倒放时用负速度值向 UI 表达“倒放中”，其余取当前档位
@@ -906,6 +1043,13 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         // 断点续播：每次广播状态时顺手落盘（进度按 5 秒粒度取整，避免无意义写盘）
         ResumeStore.save(this, song, position)
     }
+
+    /** 时长上限：24 小时。超过视为 MediaPlayer 返回的垃圾值（见 broadcastState 注释）。 */
+    private val MAX_SANE_DURATION_MS = 24 * 60 * 60 * 1000
+
+    /** 把 MediaPlayer 的时长收敛到合理范围；越界时用 MediaStore 记录的时长兜底。 */
+    private fun saneDurationMs(raw: Int, fallbackMs: Int): Int =
+        (if (raw in 1..MAX_SANE_DURATION_MS) raw else fallbackMs).coerceIn(0, MAX_SANE_DURATION_MS)
 
     /** 确保 startForeground 已被调用（无论是否有正在播放的曲目） */
     private fun ensureForeground() {

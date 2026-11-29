@@ -4,12 +4,12 @@
 
 - **应用名**：方寸音乐
 - **包名**：`com.fangcun.music`
-- **当前版本**：0.10.4-beta（versionCode 20）
+- **当前版本**：0.10.5-beta（versionCode 21）
 - **技术栈**：Kotlin · Jetpack Compose + MIMUX 官方控件 · 系统 `MediaPlayer` 内核
 - **许可证**：GPL-3.0（附禁止商用条款）
 - **官网**：https://criwoma.github.io/FangcunMusic/
 
-![版本](https://img.shields.io/badge/version-0.10.4--beta-blue)
+![版本](https://img.shields.io/badge/version-0.10.5--beta-blue)
 ![平台](https://img.shields.io/badge/Android-8.0%2B%20(API%2023%2B)-green)
 ![许可](https://img.shields.io/badge/license-GPL--3.0%20non--commercial-orange)
 
@@ -32,7 +32,7 @@
 到 [Releases](https://github.com/Criwoma/FangcunMusic/releases) 下载最新的 `FangcunMusic-*.apk`，用 adb 或手表端文件管理器安装：
 
 ```bash
-adb install -r FangcunMusic-0.10.4-beta.apk
+adb install -r FangcunMusic-0.10.5-beta.apk
 ```
 
 首次启动会请求「读取音频」权限（Android 13+ 为 `READ_MEDIA_AUDIO`，更低版本为 `READ_EXTERNAL_STORAGE`）；
@@ -41,7 +41,7 @@ adb install -r FangcunMusic-0.10.4-beta.apk
 ## 功能特性
 
 - **本地播放**：MediaStore 扫描本机音乐，前台服务持续播放 + 通知栏控制（上一首 / 播放暂停 / 下一首 / 播放模式 / 倒放 / 睡眠定时），蓝牙 AVRCP 控制、拔耳机自动暂停。
-- **两种播放页**：WMD3 弧形页（波浪进度环，沿环拖动 seek）与经典 iPod 点击转盘（中心播放暂停、环带扫动快进快退），设置页二选一。
+- **两种播放页**：MIMUX 播放页（模糊封面、呼吸封面、可拖拽进度、药丸快捷区，默认）与经典 iPod 点击转盘（轮盘拖动调音量、MENU 呼出经典菜单）；WMD3 弧形页已整页下线，设置页用下拉切换。
 - **倒放**：`ReversePlayer` 软件倒放引擎——MediaExtractor + MediaCodec 解码为 PCM 缓存后用 AudioTrack 反向播放，**不依赖系统负倍速能力**（展锐 8541E / Android 8.1 硬件解码器不支持负倍速）。支持解码进度显示、中途取消、退出恢复正向。
 - **模糊封面背景**：用当前歌曲封面**程序化模糊**后作为播放页背景，模糊程度可调三档。因设备为 API 27，`RenderEffect` / RenderScript 均不可用，故自研 CPU 版 Stack Blur（滑动窗口，复杂度与半径无关）。
 - **睡眠定时**：5–90 分钟多档，到点自动**暂停**（保留进度）；倒计时在 Service 内，锁屏继续计时。
@@ -53,7 +53,7 @@ adb install -r FangcunMusic-0.10.4-beta.apk
 - **歌曲详情**：独立整页，专辑 / 年份 / 艺人 / 封面，数据来自 [MusicBrainz](https://musicbrainz.org) 与 [Cover Art Archive](https://coverartarchive.org) 开放 API（带缓存）。
 - **回收站**：删除的歌移入应用私有目录（`files/trash/` + `trash_index.json` 索引），可恢复或永久删除。
 - **检查更新**：通过 GitHub Releases 公开 API 比对版本（只读，不上报任何设备信息）。
-- **其他**：倍速 0.5x–2x 六档、四种播放模式（顺序 / 列表循环 / 单曲循环 / 随机）、丢失文件自动跳过。
+- **其他**：倍速 0.5×–8× 滑杆连续可调（设置 → 实验性 可解锁最高 60×，>8× 为静音快进）、四种播放模式（顺序 / 列表循环 / 单曲循环 / 随机）、丢失文件自动跳过。
 
 ## UI 说明
 
@@ -187,18 +187,20 @@ fangcun.release.keyPassword=<key 口令>
 | `compose/MimuTheme.kt` | MIMUX 主题封装。以 miuix `lightColorScheme()` 为基底，覆盖主色 `#3482FF`、页底 `#F2F3F5`、卡片纯白。**所有 Compose 页面都要包在 `MimuTheme.Wrap { }` 里**，否则配色不对。 |
 | `compose/LibraryScreen.kt` | 「我的音乐」主列表。官方 `SmallTopAppBar` + 播放全部/随机两个快捷行 + 搜索框 + 一个 `Card` 装全部 `SuperArrow` 行；行内可收藏/删除。 |
 | `compose/SearchField.kt` | 搜索框（官方 `InputField`）。过滤逻辑在 MainActivity 的 `matches()`：歌名/艺术家/专辑子串匹配，空查询显示全部。 |
-| `compose/SettingsScreen.kt` | 设置页。`SuperSwitch`（MIMUX 风格 / 模糊背景 / 断点续播）、`SuperCheckbox`（深浅色 / 播放器样式）、`SuperArrow`（睡眠定时 / 模糊程度 / 回收站 / 检查更新 / 许可 / 指南）。 |
+| `compose/SettingsScreen.kt` | 设置页。`SuperSwitch`（模糊背景 / 断点续播 / 实验性 60× 倍速）、`SuperCheckbox`（深浅色）、下拉控件（播放器样式 / 模糊程度 / 睡眠定时）、`SuperArrow`（回收站 / 检查更新 / 许可 / 指南）。 |
 | `compose/TrashScreen.kt` | 回收站列表。每行 `SuperArrow`，尾部「恢复 / 永久删除」。 |
 | `MainActivity.kt` | 主界面宿主。职责：权限申请、MediaStore 扫描、收藏读写、删除确认、断点续播定位；UI 全部委托 `LibraryScreen`。 |
 | `SettingsActivity.kt` | 设置页宿主。读写偏好、下发睡眠定时指令、检查更新与版本弹窗、许可说明。 |
 | `TrashActivity.kt` | 回收站宿主。读写 `TrashManager`、恢复的写权限补求、确认框。 |
-| `PlayerActivity.kt` | **WMD3 弧形播放页**。波浪进度环（`WavyCircularProgressView`）拖动 seek、中心时间大字、倒放/倍速/模式/更多菜单、点击歌名开歌词、模糊封面背景。 |
-| `IpodPlayerActivity.kt` | **iPod 转盘播放页**。封面 + 歌名/艺人 + 线性进度条 + `ClickWheelView`（中心播放暂停、环带扫动快进快退）。点歌名开歌词。 |
+| `IpodPlayerActivity.kt` | **iPod 播放页**（0.10.5 重写，Compose）。经典白底 + 左图右文 + 细进度条 + 手绘点击转盘（MENU / 上一首 / 下一首 / 播放暂停），沿轮盘拖动调音量；MENU 呼出经典菜单。 |
+| `MimuxPlayerActivity.kt` | **MIMUX 播放页**（0.10.5 新增，Compose）。模糊封面背景、呼吸封面、自绘可拖拽进度条、药丸快捷区（模式 / 倍速 / 倒放 / 歌词）、三行歌词面板。 |
+| `SpeedPickerDialog.kt` | 倍速弹层（0.10.5）。普通模式滑杆 0.5×–8×；实验性打开后改为数字输入（最高 200×）。 |
+| `compose/MimuxDropdown.kt` | MIMUX 下拉选择行（0.10.5）。`SuperArrow` 触发行 + 弹层选项列表，带缩放淡入动画。 |
 | `IpodHomeActivity.kt` | iPod 主菜单（音乐 / 正在播放 / 随机 / 设置 / 退出），照经典 iPod 交互。 |
 | `SongDetailsActivity.kt` | 歌曲详情整页。大封面 + 曲库信息卡片 + 文件信息卡片，可滚动。 |
 | `GuideActivity.kt` | 首次启动的五步激活向导（欢迎 → 选风格 → 选深浅色 → 选播放器样式 → 手势教学）。 |
 | `ThemeManager.kt` | 主题管理器。管理深浅色、全局风格（MD3 / MIMUX）、播放器样式；`applyTheme()` 在 `setContentView` 前整树换肤。 |
-| `WavyCircularProgressView.kt` | 自绘波浪环形进度（官方 WavyCircularProgressIndicator 形态）。进度端点随播放位置推进，波形相位随倍速行进、暂停即静止；沿环拖动可 seek。 |
+| `SpeedPickerDialog.kt` | 倍速弹层（0.10.5）。普通模式滑杆 0.5×–8×；实验性打开后改为数字输入（最高 60×）。 |
 | `WavyProgressBarView.kt` | 自绘波浪线性进度条（早期版本使用，保留）。 |
 | `ClickWheelView.kt` | 自绘 iPod 点击转盘。区分「轻点分区」与「环带拖动」，支持 `DRAG_SCRUB`（扫动快进快退）与 `DRAG_VOLUME`（音量）两种模式。 |
 | `CircularCoverView.kt` | 自绘圆形封面 + 环形进度（早期版本使用，现由 Wavy 版替代）。 |
@@ -209,7 +211,7 @@ fangcun.release.keyPassword=<key 口令>
 | `SwipeObserverLayout.kt` | 手势旁听容器：不消费触摸，只识别整页左右快扫（播放页左右滑切换歌词层）。 |
 | `TrashAdapter.kt` / `IpodSongAdapter.kt` | 传统 View 列表适配器（回收站、iPod 歌曲列表）。 |
 
-> `Wmd3PlayerActivity.kt` 是已下线的「完全遵循 WMD3」独立播放页，**不在清单中、不被任何代码引用**，仅作历史保留。
+> 「完全遵循 WMD3」独立播放页（`Wmd3PlayerActivity`）已在 0.10.5 删除；三个播放页各自独立成文件（`PlayerActivity` / `IpodPlayerActivity` / `MimuxPlayerActivity`）。
 
 ### 资源 `app/src/main/res/`
 
@@ -238,7 +240,7 @@ fangcun.release.keyPassword=<key 口令>
 
 | 路径 | 说明 |
 | --- | --- |
-| `app/build/outputs/apk/release/方寸音乐-release.apk` | 交付产物（R8 混淆 + 正式签名）。**不入库**，通过 Releases 分发。 |
+| `app/build/outputs/apk/release/方寸音乐-release.apk` | 交付产物（R8 混淆）。**不入库**，通过 Releases 分发；本机未配置 `signing.properties` 时实为 debug 签名（见上方「签名配置」）。 |
 | `app/build/outputs/apk/debug/` | 调试产物，仅供本地验证。 |
 
 ## 注意事项

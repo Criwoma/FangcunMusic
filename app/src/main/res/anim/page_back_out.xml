@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 返回：当前页向下滑出 + 淡出（0.10.5） -->
+<set xmlns:android="http://schemas.android.com/apk/res/android"
+    android:interpolator="@android:interpolator/accelerate_quint">
+    <translate
+        android:fromYDelta="0"
+        android:toYDelta="7%p"
+        android:duration="220" />
+    <alpha
+        android:fromAlpha="1"
+        android:toAlpha="0"
+        android:duration="200" />
+</set>

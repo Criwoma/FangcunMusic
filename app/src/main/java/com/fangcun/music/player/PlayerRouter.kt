@@ -3,7 +3,7 @@ package com.fangcun.music.player
 import android.content.Context
 import android.content.Intent
 import com.fangcun.music.ui.IpodPlayerActivity
-import com.fangcun.music.ui.PlayerActivity
+import com.fangcun.music.ui.MimuxPlayerActivity
 import com.fangcun.music.ui.ThemeManager
 
 /**
@@ -18,13 +18,12 @@ object PlayerRouter {
 
     /**
      * 目标播放页 Class。
-     * 「完全遵循 WMD3」播放页已下线，历史偏好值 1 与弧形版一样回到 PlayerActivity。
+     * 0.10.5：WMD3 弧形页整页下线（连同专属视图一起删除），历史偏好值 0/1 一律回到 MIMUX 播放页。
      */
     fun targetClass(context: Context): Class<*> =
-        if (ThemeManager.getPlayerStyle(context) == ThemeManager.STYLE_IPOD) {
-            IpodPlayerActivity::class.java
-        } else {
-            PlayerActivity::class.java
+        when (ThemeManager.getPlayerStyle(context)) {
+            ThemeManager.STYLE_IPOD -> IpodPlayerActivity::class.java
+            else -> MimuxPlayerActivity::class.java
         }
 
     /** 构造打开播放页的 Intent（不含 FLAG，由调用方按场景决定） */
