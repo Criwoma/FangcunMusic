@@ -14,9 +14,11 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -72,12 +74,14 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import com.fangcun.music.R
 import com.fangcun.music.data.LyricLine
+import com.fangcun.music.data.LyricOffsetStore
 import com.fangcun.music.data.LyricsLoader
 import com.fangcun.music.model.Song
 import com.fangcun.music.player.MusicService
 import com.fangcun.music.player.PlayMode
 import com.fangcun.music.player.PlaylistManager
 import com.fangcun.music.ui.compose.MimuTheme
+import com.fangcun.music.ui.compose.SpeedSheet
 import java.util.Locale
 import kotlin.math.atan2
 import kotlin.math.min
@@ -96,6 +100,8 @@ import kotlin.math.roundToInt
  *
  * ★ 功能与另外两个播放页对齐：切歌、暂停、seek、模式、倍速（滑杆 / 实验性输入）、
  *   倒放、歌词都通过 MusicService 的广播协议走，不在页面里私存状态。
+ *
+ * ★ 封面手势（0.10.6，借鉴 Spotify 手表版）：单击播放暂停、双击下一首、长按进歌曲详情。
  */
 class IpodPlayerActivity : AppCompatActivity() {
 
@@ -134,6 +140,8 @@ private val IpodBlue = Color(0xFF3B82F6)
 private val IpodWheel = Color(0xFFF5F5F7)
 private val IpodWheelLine = Color(0xFFD9D9DE)
 
+// combinedClickable 在离线缓存里较旧的 foundation 上仍标实验性，显式 OptIn，新旧版本都能编过
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun IpodPlayerScreen(onExit: () -> Unit) {
     val context = LocalContext.current
@@ -142,7 +150,10 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
     var lyrics by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
     var showMenu by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
+    var showSpeed by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableStateOf<Float?>(null) }
+    // 歌词校正偏移（毫秒，正 = 提前）：按歌曲路径持久化，换歌重新读取（与 MIMUX 页同一套）
+    var lyricOffset by remember { mutableIntStateOf(0) }
 
     // 音量：轮盘拖动调系统媒体音量
     val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -199,9 +210,14 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
         lyrics = emptyList()
         showLyrics = false
         val song = ui.song ?: return@LaunchedEffect
+        lyricOffset = LyricOffsetStore.offset(context, song.data)
         AlbumArtLoader.load(song) { bmp -> cover = bmp }
         LyricsLoader.load(song) { data -> lyrics = data.lines }
     }
+
+    // 歌词「当前行」配色跟随封面（借鉴云腕音乐）：从封面提取主色，太暗 / 太浅时回退 iPod 墨色。
+    // 封面最长边只有约 256px，抽 16×16 个像素算主色，主线程上开销可以忽略
+    val lyricAccent = remember(cover) { cover?.let { dominantCoverColor(it) } } ?: IpodInk
 
     // 音量条 900ms 后自动消失：用 Compose 的帧时钟等待，不依赖 kotlinx-coroutines 的编译期可见性
     LaunchedEffect(volumeTick) {
@@ -220,6 +236,13 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
     val duration = ui.duration.coerceAtLeast(0)
     val progress = dragProgress
         ?: if (duration > 0) (ui.position.toFloat() / duration).coerceIn(0f, 1f) else 0f
+
+    fun adjustLyricOffset(delta: Int) {
+        val path = ui.song?.data ?: return
+        lyricOffset = (lyricOffset + delta)
+            .coerceIn(-LyricOffsetStore.MAX_OFFSET_MS, LyricOffsetStore.MAX_OFFSET_MS)
+        LyricOffsetStore.setOffset(context, path, lyricOffset)
+    }
 
     val song = ui.song
     if (song == null) {
@@ -263,13 +286,21 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                         .shadow(1.dp, RoundedCornerShape(4.dp))
                         .clip(RoundedCornerShape(4.dp))
                         .background(Color(0xFFEDEDF0))
-                        .clickable {
-                            context.startActivity(
-                                android.content.Intent(context, SongDetailsActivity::class.java).apply {
-                                    putExtra(SongDetailsActivity.EXTRA_SONG_PATH, song.data)
-                                }
-                            )
-                        },
+                        // 0.10.6：封面手势（借鉴 Spotify 手表版）—— 单击播放暂停、双击下一首、
+                        // 长按进歌曲详情（原来点封面进详情的行为移到长按）。
+                        // 这里只用一个 combinedClickable，不再叠 clickable，避免两套点击手势打架。
+                        // 注意：为了区分单击 / 双击，单击会在系统双击判定时间（约 300ms）之后才触发
+                        .combinedClickable(
+                            onClick = { MusicService.send(context, MusicService.ACTION_TOGGLE) },
+                            onDoubleClick = { MusicService.send(context, MusicService.ACTION_NEXT) },
+                            onLongClick = {
+                                context.startActivity(
+                                    android.content.Intent(context, SongDetailsActivity::class.java).apply {
+                                        putExtra(SongDetailsActivity.EXTRA_SONG_PATH, song.data)
+                                    }
+                                )
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     val bmp = cover
@@ -419,14 +450,9 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                     showMenu = false
                 },
                 onSpeed = {
+                    // 0.10.6：关菜单，弹 Compose 版倍速弹层（miuix 风格：滑杆 + 数字输入框）
                     showMenu = false
-                    (context as? android.app.Activity)?.let { act ->
-                        SpeedPickerDialog.show(act, kotlin.math.abs(ui.speed)) { target ->
-                            MusicService.send(context, MusicService.ACTION_SET_SPEED) {
-                                putExtra(MusicService.EXTRA_SPEED_VALUE, target)
-                            }
-                        }
-                    }
+                    showSpeed = true
                 },
                 onReverse = {
                     MusicService.send(context, MusicService.ACTION_REVERSE)
@@ -451,8 +477,10 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
         // ── 歌词层：三行（上一行 / 当前行 / 下一行） ──
         if (showLyrics) {
             val listState = rememberLazyListState()
-            val cur = remember(lyrics, ui.position) {
-                lyrics.indexOfLast { it.timeMs != null && it.timeMs <= ui.position }
+            // 高亮位置 = 播放位置 + 校正偏移（正 = 提前），偏移按歌曲记忆
+            val cur = remember(lyrics, ui.position, lyricOffset) {
+                val pos = ui.position.toLong() + lyricOffset
+                lyrics.indexOfLast { it.timeMs != null && it.timeMs <= pos }
             }
             LaunchedEffect(showLyrics, cur) {
                 if (cur >= 0) listState.animateScrollToItem((cur - 2).coerceAtLeast(0))
@@ -519,7 +547,8 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                                     .padding(horizontal = 8.dp, vertical = 6.dp),
                                 style = MimuTheme.body(
                                     if (isCurrent) 16.sp else 12.sp,
-                                    if (isCurrent) IpodInk else IpodTertiary
+                                    // 当前行用封面主色（没有封面 / 太暗太浅时是 iPod 墨色）
+                                    if (isCurrent) lyricAccent else IpodTertiary
                                 ),
                                 textAlign = TextAlign.Center,
                                 maxLines = if (isCurrent) 3 else 2,
@@ -528,11 +557,54 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                         }
                     }
                 }
+                // 底部：歌词校正（按歌曲记忆，与 MIMUX 页相同）
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    CalibChip("提前 0.5s") { adjustLyricOffset(500) }
+                    Text(
+                        text = offsetLabel(lyricOffset),
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        style = MimuTheme.body(11.sp, IpodInk)
+                    )
+                    CalibChip("延后 0.5s") { adjustLyricOffset(-500) }
+                }
+                if (lyricOffset != 0) {
+                    Text(
+                        text = "点此复位",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { adjustLyricOffset(-lyricOffset) },
+                        style = MimuTheme.body(9.sp, IpodSecondary),
+                        textAlign = TextAlign.Center
+                    )
+                }
                 Text(
-                    text = "点歌词可跳转 · 轻点收起",
+                    text = "点歌词可跳转 · 校正按歌曲记忆",
                     modifier = Modifier.fillMaxWidth(),
                     style = MimuTheme.body(9.sp, IpodTertiary),
                     textAlign = TextAlign.Center
+                )
+            }
+        }
+
+        // ── 倍速弹层（0.10.6：Compose 版，替代 View 版 SpeedPickerDialog）──
+        // 本页没有套 MimuTheme，弹层里的 miuix 控件需要 MiuixTheme 取色，所以只在弹层外包一层 Wrap
+        if (showSpeed) {
+            MimuTheme.Wrap {
+                SpeedSheet(
+                    current = kotlin.math.abs(ui.speed),
+                    onDismiss = { showSpeed = false },
+                    onApply = { target ->
+                        showSpeed = false
+                        MusicService.send(context, MusicService.ACTION_SET_SPEED) {
+                            putExtra(MusicService.EXTRA_SPEED_VALUE, target)
+                        }
+                    }
                 )
             }
         }
@@ -644,6 +716,94 @@ private fun angleOf(offset: Offset, side: Float): Float {
     val dx = offset.x - side / 2f
     val dy = offset.y - side / 2f
     return Math.toDegrees(atan2(dy, dx).toDouble()).toFloat()
+}
+
+/** 歌词校正小药丸（与 MIMUX 页同款） */
+@Composable
+private fun CalibChip(text: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0x14000000))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 9.dp, vertical = 5.dp)
+    ) {
+        Text(text = text, style = MimuTheme.body(10.sp, IpodInk))
+    }
+}
+
+private fun offsetLabel(ms: Int): String =
+    if (ms == 0) "未校正" else String.format(Locale.US, "%+.1fs", ms / 1000f)
+
+// ── 封面取主色（歌词配色跟随封面）────────────────────────────────────────────
+
+/** 封面横向 / 纵向各抽约 16 个点 */
+private const val SAMPLE_GRID = 16
+
+/** 色相分桶数：12 个桶，每个桶占 30° */
+private const val HUE_BUCKETS = 12
+
+/** 主色 HSV 明度低于它算「太暗」（纯黑封面的高亮会失去强调感） */
+private const val MIN_VALUE = 0.30f
+
+/** 主色相对亮度高于它算「太浅」（在白色歌词面板上看不清） */
+private const val MAX_LUMA = 0.80f
+
+/**
+ * 从封面位图提取主色，给歌词「当前行」上色；拿不到合适颜色时返回 null。
+ *
+ * 做法：按约 16×16 网格抽样，每个像素按色相分到 12 个桶里，按「饱和度 × 明度」加权累加，
+ * 取总分最高的桶做加权平均 —— 比单纯取像素平均更不容易被大面积背景带偏，
+ * 也只用 Bitmap.getPixel 和 android.graphics.Color，不需要新依赖。
+ *
+ * 返回 null 的情况：没有有效像素（整张透明 / 全灰），或颜色太暗 / 太浅。
+ * 调用方回退到原有主色。
+ */
+private fun dominantCoverColor(bitmap: Bitmap): Color? {
+    val width = bitmap.width
+    val height = bitmap.height
+    if (width <= 0 || height <= 0) return null
+    val stepX = maxOf(1, width / SAMPLE_GRID)
+    val stepY = maxOf(1, height / SAMPLE_GRID)
+    val hsv = FloatArray(3)
+    val weights = FloatArray(HUE_BUCKETS)
+    val reds = FloatArray(HUE_BUCKETS)
+    val greens = FloatArray(HUE_BUCKETS)
+    val blues = FloatArray(HUE_BUCKETS)
+    var y = 0
+    while (y < height) {
+        var x = 0
+        while (x < width) {
+            val pixel = bitmap.getPixel(x, y)
+            // 半透明以下的像素不参与
+            if ((pixel ushr 24) >= 0x40) {
+                android.graphics.Color.colorToHSV(pixel, hsv)
+                val weight = hsv[1] * hsv[2]
+                if (weight > 0f) {
+                    val bucket = (hsv[0] / 360f * HUE_BUCKETS).toInt().coerceIn(0, HUE_BUCKETS - 1)
+                    weights[bucket] += weight
+                    reds[bucket] += ((pixel shr 16) and 0xFF) * weight
+                    greens[bucket] += ((pixel shr 8) and 0xFF) * weight
+                    blues[bucket] += (pixel and 0xFF) * weight
+                }
+            }
+            x += stepX
+        }
+        y += stepY
+    }
+    var best = -1
+    for (i in 0 until HUE_BUCKETS) {
+        if (best < 0 || weights[i] > weights[best]) best = i
+    }
+    if (best < 0 || weights[best] <= 0f) return null
+    val total = weights[best]
+    val r = reds[best] / total
+    val g = greens[best] / total
+    val b = blues[best] / total
+    val maxChannel = maxOf(r, g, b)
+    val luma = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
+    if (maxChannel / 255f < MIN_VALUE || luma > MAX_LUMA) return null
+    return Color(r / 255f, g / 255f, b / 255f)
 }
 
 /** 经典 iPod 菜单（MENU 键呼出） */

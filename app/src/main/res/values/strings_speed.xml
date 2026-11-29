@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 倍速弹层文案（Compose 版 SpeedSheet）。
+     单独成文件是为了不动 strings.xml：弹层下线时整份删掉即可，
+     不会影响其它页面的键。 -->
+<resources>
+
+    <string name="speed_title">倍速</string>
+    <string name="speed_reset">还原 1.0×</string>
+    <string name="speed_cancel">取消</string>
+    <string name="speed_apply">应用</string>
+
+    <string name="speed_input_label">速度值</string>
+    <string name="speed_range_hint">拖动滑杆或直接输入 0.5 – 4×</string>
+
+</resources>

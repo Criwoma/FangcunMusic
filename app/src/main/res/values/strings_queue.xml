@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 播放队列 / 队列页 / 软件音量浮窗：本功能专属文案，不改动 strings.xml -->
+
+    <!-- 队列页 -->
+    <string name="queue_title">播放队列</string>
+    <string name="queue_back">返回</string>
+    <string name="queue_clear">清空队列</string>
+    <string name="queue_clear_confirm">要清空播放队列吗？正在播放的曲目不受影响。</string>
+    <string name="queue_now_playing">正在播放</string>
+    <string name="queue_up_next_fmt">即将播放（%1$d）</string>
+    <string name="queue_nothing_playing">还没有在播放的歌曲</string>
+    <string name="queue_empty">队列是空的</string>
+    <string name="queue_empty_hint">在曲库里长按歌曲，选择「下一首播放」或「加入队列」</string>
+    <string name="queue_play_now">立即播放</string>
+    <string name="queue_remove">从队列移除</string>
+    <string name="queue_unknown_title">未知曲目</string>
+    <string name="queue_unknown_artist">未知艺术家</string>
+
+    <!-- 加入队列时的提示（Toast） -->
+    <string name="queue_toast_play_next">已设为下一首播放</string>
+    <string name="queue_toast_added">已加入队列</string>
+
+    <!-- 音量浮窗（软件增益） -->
+    <string name="volume_dialog_title">音量</string>
+    <string name="volume_done">完成</string>
+    <string name="volume_percent_fmt">%1$d%%</string>
+    <string name="volume_step_fmt">步进 %1$d%%</string>
+    <string name="volume_guard_off">扬声器保护已关闭</string>
+    <string name="volume_guard_hint_fmt">外放建议不超过 %1$d%%</string>
+</resources>

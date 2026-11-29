@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 曲库 0.10.7：拼音索引 / 最近分区 / 行菜单 / 本地歌单 / 队列入口。
+         本功能专属文案集中放在这里，不改动 strings.xml。 -->
+
+    <!-- 顶栏入口 -->
+    <string name="lib_queue">队列</string>
+    <string name="lib_playlists">歌单</string>
+    <string name="lib_now_playing">正在播放</string>
+    <string name="lib_search">搜索</string>
+    <string name="lib_settings">设置</string>
+    <string name="lib_favorite_only">只看收藏</string>
+
+    <!-- 最近播放 / 最近添加（左侧两行小标签） -->
+    <string name="lib_recent_played_line1">最近</string>
+    <string name="lib_recent_played_line2">播放</string>
+    <string name="lib_recent_added_line1">最近</string>
+    <string name="lib_recent_added_line2">添加</string>
+    <string name="lib_recent_played">最近播放</string>
+    <string name="lib_recent_added">最近添加</string>
+
+    <!-- 行菜单 -->
+    <string name="lib_menu_play_next">下一首播放</string>
+    <string name="lib_menu_add_queue">加入队列</string>
+    <string name="lib_menu_add_playlist">加入歌单</string>
+    <string name="lib_menu_new_playlist">新建歌单…</string>
+    <string name="lib_menu_rename">改名</string>
+    <string name="lib_menu_delete_playlist">删除歌单</string>
+    <string name="lib_menu_remove_from_playlist">移出歌单</string>
+    <string name="lib_menu_pick_playlist">选择歌单</string>
+
+    <!-- 行菜单结果提示 -->
+    <string name="lib_play_next_toast">下一首播放：%1$s</string>
+    <string name="lib_add_queue_toast">已加入队列：%1$s</string>
+    <string name="lib_added_to_playlist_toast">已加入歌单「%1$s」</string>
+    <string name="lib_already_in_playlist_toast">这首歌已经在歌单「%1$s」里</string>
+
+    <!-- 歌单名称输入 -->
+    <string name="lib_playlist_create_title">新建歌单</string>
+    <string name="lib_playlist_rename_title">歌单改名</string>
+    <string name="lib_playlist_name_hint">歌单名称</string>
+    <string name="lib_playlist_name_ok">确定</string>
+    <string name="lib_playlist_name_invalid">歌单名称不能为空</string>
+    <string name="lib_playlist_name_exists">已经有同名歌单</string>
+
+    <!-- 歌单页 -->
+    <string name="lib_playlist_page_title">歌单</string>
+    <string name="lib_playlist_create_entry">新建歌单</string>
+    <string name="lib_playlist_create_summary">建一个空歌单</string>
+    <string name="lib_playlist_more">歌单操作</string>
+    <string name="lib_playlist_count_fmt">%1$d 首</string>
+    <string name="lib_playlist_empty_list">还没有歌单。在曲库里长按歌曲就能新建并加入。</string>
+    <string name="lib_playlist_empty">歌单是空的。回到曲库长按歌曲，选「加入歌单」。</string>
+    <string name="lib_playlist_file_missing">文件已不存在</string>
+    <string name="lib_playlist_created_toast">已创建歌单「%1$s」</string>
+    <string name="lib_playlist_renamed_toast">已改名为「%1$s」</string>
+    <string name="lib_playlist_deleted_toast">已删除歌单「%1$s」</string>
+    <string name="lib_playlist_removed_toast">已从歌单移除</string>
+    <string name="lib_playlist_delete_confirm">确定删除歌单「%1$s」？只会删除歌单记录，不会删除歌曲文件。</string>
+    <string name="lib_playlist_delete_failed">歌单不存在，可能已被删除</string>
+</resources>

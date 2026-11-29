@@ -78,6 +78,7 @@ fun LibraryScreen(
             .background(c.background)
     ) {
         // 0.10.6：搜索收进标题左侧的放大镜，点一下才展开输入框
+        val ctx = androidx.compose.ui.platform.LocalContext.current
         var searchOpen by remember { mutableStateOf(false) }
         Row(
             Modifier
@@ -110,6 +111,18 @@ fun LibraryScreen(
                 fontWeight = FontWeight.Medium
             )
             Spacer(Modifier.weight(1f))
+            IconButton(onClick = {
+                ctx.startActivity(
+                    android.content.Intent(ctx, com.fangcun.music.ui.QueueActivity::class.java)
+                )
+            }) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_queue),
+                    contentDescription = "播放队列",
+                    modifier = Modifier.size(18.dp),
+                    tint = c.onBackgroundVariant
+                )
+            }
             IconButton(onClick = onToggleFavoriteOnly) {
                 Icon(
                     painter = painterResource(R.drawable.ic_star),

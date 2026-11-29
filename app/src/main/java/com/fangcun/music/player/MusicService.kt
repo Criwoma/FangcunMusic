@@ -43,6 +43,9 @@ data class PlaybackSnapshot(
  *
  * 通信方式（框架阶段，简单可靠）：
  * - 外部通过 startService 携带 action 发送控制指令（播放/暂停/切歌/跳转/模式/倍速/倒放等）；
+ * - 播放队列：ACTION_PLAY_NEXT / ACTION_ADD_TO_QUEUE 把 Serializable 的 Song（EXTRA_SONG）
+ *   交给 [PlayQueue] 排队，切歌时队列优先、放完回到播放列表（见 nextSong / onCompletion）；
+ * - 软件增益：ACTION_SET_VOLUME 把 0–100 的等级套到 MediaPlayer.setVolume(g, g)（见 applyGain）；
  * - 服务通过 sendBroadcast 回传状态，Activity 注册接收器刷新 UI；
  * - 播放期间服务每 1 秒广播一次进度，保证播放页时间与进度条持续走动。
  */
@@ -133,6 +136,31 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         const val ACTION_SET_SPEED = "com.fangcun.music.action.SET_SPEED"
         const val EXTRA_SPEED_VALUE = "extra_speed_value"
 
+        // ===== 播放队列（借鉴 WearJelly / Apple Watch 的「接下来播放」） =====
+        /**
+         * 下一首播放：曲目插到播放队列头部，当前曲目播完（或用户按下一首）后紧接着播。
+         * 队列逻辑由 [PlayQueue] 承载；服务每次切歌先消费队列，队列空了才回到播放列表。
+         */
+        const val ACTION_PLAY_NEXT = "com.fangcun.music.action.PLAY_NEXT"
+        /** 加入队列末尾：排在队列里已有曲目之后、播放列表下一首之前 */
+        const val ACTION_ADD_TO_QUEUE = "com.fangcun.music.action.ADD_TO_QUEUE"
+        /** 从队列移除一条（[EXTRA_QUEUE_INDEX] 为下标，越界忽略） */
+        const val ACTION_QUEUE_REMOVE = "com.fangcun.music.action.QUEUE_REMOVE"
+        /** 清空播放队列（不影响正在播放的曲目） */
+        const val ACTION_QUEUE_CLEAR = "com.fangcun.music.action.QUEUE_CLEAR"
+        /** 立即播放队列里的第 [EXTRA_QUEUE_INDEX] 条：把它从队列取出并马上起播 */
+        const val ACTION_QUEUE_SKIP = "com.fangcun.music.action.QUEUE_SKIP"
+        const val EXTRA_QUEUE_INDEX = "extra_queue_index"
+
+        // ===== 软件增益（应用内 0–100% 音量，真正的 1% 细度） =====
+        /**
+         * 设置应用音量等级（0–100，见 [AppVolume.level]）。
+         * 服务把它换算成增益 g，对 MediaPlayer.setVolume(g, g) 生效；
+         * 不动系统媒体流，所以不受手表那十几档硬件音量的量化限制。
+         */
+        const val ACTION_SET_VOLUME = "com.fangcun.music.action.SET_VOLUME"
+        const val EXTRA_VOLUME_LEVEL = "extra_volume_level"
+
         /** 最近一次状态快照，供播放页启动时立即渲染 */
         @Volatile
         var lastSnapshot: PlaybackSnapshot? = null
@@ -186,6 +214,10 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
 
     /** 倒放时被暂停的正向播放进度（毫秒），退出倒放时从此处恢复 MediaPlayer */
     private var reverseResumePositionMs = 0
+
+    /** 本轮倒放是否已把软件增益套到倒放 AudioTrack 上（引擎线程首次回报进度时补套一次） */
+    @Volatile
+    private var reverseGainApplied = false
 
     /** 倒放解码准备进度 0-100；-1 = 不在准备中 */
     @Volatile
@@ -293,7 +325,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
                 }
 
                 override fun onSkipToNext() {
-                    userPlay(PlaylistManager.next())
+                    userPlay(nextSong())
                 }
 
                 override fun onSkipToPrevious() {
@@ -319,7 +351,8 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             ACTION_TOGGLE -> if (isPlaying) pause() else play()
             // 用户主动切歌：先清空失败链 —— 每次按键都按「再试一次」处理，
             // 不能因为上一首失败过就把后面的歌也直接拒绝（0.10.5 重写）
-            ACTION_NEXT -> userPlay(PlaylistManager.next())
+            // 播放队列非空时，下一首先播队列里的（见 nextSong）
+            ACTION_NEXT -> userPlay(nextSong())
             ACTION_PREV -> userPlay(PlaylistManager.previous())
             ACTION_STOP -> stopSelf()
             ACTION_SEEK -> seekTo(intent.getLongExtra(EXTRA_SEEK_MS, 0L).toInt())
@@ -328,6 +361,23 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             // 0.10.5：播放页滑杆 / 输入框直接下发目标倍速（不再只能按档位轮换）
             ACTION_SET_SPEED -> setSpeed(intent.getFloatExtra(EXTRA_SPEED_VALUE, speed))
             ACTION_REVERSE -> toggleReverse()
+            // 软件增益：音量浮窗拖动时下发 0–100 的等级
+            ACTION_SET_VOLUME ->
+                setVolumeLevel(intent.getIntExtra(EXTRA_VOLUME_LEVEL, -1))
+            // 播放队列：下一首播放 / 加入末尾共用一个入口，只是插入位置不同
+            ACTION_PLAY_NEXT, ACTION_ADD_TO_QUEUE -> {
+                val queued = intent.getSerializableExtra(EXTRA_SONG) as? Song
+                if (queued != null) {
+                    enqueue(queued, atFront = intent.action == ACTION_PLAY_NEXT)
+                }
+            }
+            ACTION_QUEUE_REMOVE ->
+                PlayQueue.removeAt(intent.getIntExtra(EXTRA_QUEUE_INDEX, -1))
+            ACTION_QUEUE_CLEAR -> PlayQueue.clear()
+            ACTION_QUEUE_SKIP -> {
+                val song = PlayQueue.removeAt(intent.getIntExtra(EXTRA_QUEUE_INDEX, -1))
+                if (song != null) playQueued(song)
+            }
             // 0.10.6：在线电台。先把播放列表替换成单曲（否则上一首/下一首会落回本地列表），
             // 再走 userPlay —— 清空失败链，语义上等同用户主动点播一首。
             ACTION_PLAY_STREAM -> {
@@ -386,6 +436,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             exitReverse()
             applySpeed(player)   // 暂停态下改过档位的场景
             player.start()
+            applyGain(player)    // 起播后重新套一次软件增益
             isPlaying = true
             startTicker()
             updateSessionState()
@@ -454,6 +505,43 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         playSong(song)
     }
 
+    // ===================== 播放队列 =====================
+
+    /**
+     * 取「下一首」的统一入口（手动下一首 / 蓝牙下一首 / 失败跳曲都走它；
+     * 自然播完走 onCompletion，那里同样队列优先）：
+     * 播放队列优先 —— 队列里有歌就取走队列头，并把它登记为插播曲目
+     * （PlaylistManager.current 指向它，但列表索引不动）；队列空了才回到播放列表。
+     */
+    private fun nextSong(): Song? =
+        PlayQueue.poll()?.also { PlaylistManager.setInserted(it) }
+            ?: PlaylistManager.next()
+
+    /** 播放一条来自队列的曲目（队列页「立即播放」）：登记为插播并立即起播 */
+    private fun playQueued(song: Song) {
+        PlaylistManager.setInserted(song)
+        userPlay(song)
+    }
+
+    /**
+     * 把外部传来的曲目放进播放队列。
+     * 还没有任何当前曲目时（服务刚被拉起、列表未装载），「加入队列」没有可衔接的位置，
+     * 此时直接把它当作单曲列表立即播放，而不是让指令悄无声息地没有反应。
+     */
+    private fun enqueue(song: Song, atFront: Boolean) {
+        if (PlaylistManager.current == null) {
+            PlaylistManager.set(listOf(song), 0)
+            userPlay(song)
+            return
+        }
+        if (atFront) PlayQueue.playNext(song) else PlayQueue.addToEnd(song)
+        Toast.makeText(
+            this,
+            if (atFront) R.string.queue_toast_play_next else R.string.queue_toast_added,
+            Toast.LENGTH_SHORT
+        ).show()
+    }
+
     /**
      * 播放器异步报错的落点（由每代播放器的 OnErrorListener 调用）。
      * 代号不匹配 = 旧实例的迟到回调，直接丢弃。
@@ -467,18 +555,20 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
     /** 在自动跳曲链里找下一首没失败过的；全列表都失败则停下提示。 */
     private fun advanceAfterFailure() {
         val songs = PlaylistManager.songs
-        if (songs.isEmpty()) {
+        // 候选 = 播放列表 + 播放队列（nextSong 队列优先，列表部分会绕回开头）
+        val total = songs.size + PlayQueue.size
+        if (total == 0) {
             stopAtEnd()
             return
         }
-        // 链内失败数覆盖全列表 → 停，不再绕圈
-        if (failedInChain.size >= songs.size) {
+        // 链内失败数覆盖全部候选 → 停，不再绕圈
+        if (failedInChain.size >= total) {
             stopAfterAllFailed()
             return
         }
-        // 从当前索引往后找第一首「本链还没失败过」的（next() 会绕回开头）
-        repeat(songs.size) {
-            val candidate = PlaylistManager.next() ?: return
+        // 依次取候选，找第一首「本链还没失败过」的
+        repeat(total) {
+            val candidate = nextSong() ?: return
             if (!failedInChain.contains(candidate.data)) {
                 playSong(candidate)
                 return
@@ -625,6 +715,8 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             player.start()
             loadedPath = song.data
             isReversing = false   // 切歌永远回到正向播放
+            // 软件增益：每次起播后套用应用音量（MediaPlayer.setVolume(g, g)）
+            applyGain(player)
         } catch (e: Exception) {
             // 同步失败（文件被删/无权限）：提示后走统一的跳曲逻辑
             Toast.makeText(this, R.string.playback_file_missing, Toast.LENGTH_SHORT).show()
@@ -632,6 +724,9 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             return
         }
 
+        // 播放历史：只有成功起播的曲目才记（坏文件不会进「最近播放」）；
+        // 放在 try 之外，历史落盘的任何异常都不能被误判成播放失败
+        PlayHistory.record(this, song)
         isPlaying = true
         startTicker()
         updateSessionState()
@@ -640,8 +735,16 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         prefetchReverseCache()   // 切歌完成后空闲时机预生成新曲倒放缓存（网络流内部会跳过）
     }
 
-    /** 一首播放结束：按当前播放模式决定下一步 */
+    /** 一首播放结束：播放队列优先，队列为空再按当前播放模式决定下一步 */
     override fun onCompletion(mp: MediaPlayer?) {
+        // 队列里排了歌就先播队列头，不受播放模式影响（单曲循环也一样：
+        // 用户特意排了队，就该先把排队的放完，再回到列表的原位置）
+        val queued = PlayQueue.poll()
+        if (queued != null) {
+            PlaylistManager.setInserted(queued)
+            playSong(queued)
+            return
+        }
         when (PlaylistManager.mode) {
             PlayMode.ONE ->
                 // 单曲循环：重播当前曲目
@@ -745,11 +848,18 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
 
     /** 初始化倒放引擎：准备进度/反向进度驱动 UI，播到段首自动恢复正向，失败按原因 Toast */
     private fun initReversePlayer() {
+        reverseGainApplied = false
         reversePlayer = ReversePlayer(
             cacheDir = cacheDir,
             onProgress = { pos, _ ->
                 // 引擎直接回报原曲正向位置（真实反向进度），直接采用
                 reverseResumePositionMs = pos
+                // 软件增益：倒放 AudioTrack 是引擎线程里懒创建的，服务拿不到「创建完成」的时机；
+                // 首次回报进度时它必然已存在，在这里补套一次用户音量（之后由 ACTION_SET_VOLUME 直接设置）
+                if (!reverseGainApplied) {
+                    reverseGainApplied = true
+                    reversePlayer?.setVolume(currentGain())
+                }
                 // 工作线程回调，切回主线程广播，让 UI 持续刷新
                 if (isReversing) mainHandler.post { if (isReversing) broadcastState() }
             },
@@ -809,6 +919,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             // 恢复时重新应用当前倍速：倒放期间倍速可能被改过，且 seek 后引擎会回到 1.0x
             applySpeed(player)
             player.start()
+            applyGain(player)   // 起播后重新套一次软件增益
             isPlaying = true
             startTicker()
         } catch (e: Exception) {
@@ -859,7 +970,8 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             } catch (e: Exception) { /* 忽略 */ }
             return
         }
-        try { player.setVolume(1f, 1f) } catch (e: Exception) { /* 忽略 */ }
+        // 静音 = 0，恢复 = 软件增益 g（不再是写死的 1.0，否则会把用户设的音量顶回 100%）
+        applyGain(player)
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return
         try {
             player.playbackParams = player.playbackParams.setSpeed(target)
@@ -870,6 +982,31 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
                 try { player.setVolume(0f, 0f) } catch (e2: Exception) { /* 忽略 */ }
             }
         }
+    }
+
+    /**
+     * 当前应当输出到的增益（0.0–1.0）：
+     * 快进模式（turboSeekSpeed > 0）必须静音 → 0；否则取应用音量 AppVolume.level / 100。
+     */
+    private fun currentGain(): Float =
+        if (turboSeekSpeed > 0f) 0f else AppVolume.gain(this)
+
+    /** 把软件增益套到正向播放器上（MediaPlayer.setVolume(g, g)，左右声道同值） */
+    private fun applyGain(player: MediaPlayer) {
+        val g = currentGain()
+        try { player.setVolume(g, g) } catch (e: Exception) { /* 播放器已释放等情况，忽略 */ }
+    }
+
+    /** 应用音量等级（0–100，越界则只重新套用现有值）：落盘后同时套到正向播放器与倒放 AudioTrack */
+    private fun setVolumeLevel(level: Int) {
+        if (level in 0..100) AppVolume.setLevel(this, level)
+        applyGainToAll()
+    }
+
+    /** 把当前增益套到所有出声通道；倒放引擎的 AudioTrack 若已创建也一并设置 */
+    private fun applyGainToAll() {
+        mediaPlayer?.let { applyGain(it) }
+        if (isReversing) reversePlayer?.setVolume(currentGain())
     }
 
     /** 用引擎真实播放状态回同步服务状态（速度变更会隐式 start/pause 引擎） */

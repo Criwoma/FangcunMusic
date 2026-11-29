@@ -17,9 +17,11 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -77,6 +79,7 @@ import com.fangcun.music.player.MusicService
 import com.fangcun.music.player.PlayMode
 import com.fangcun.music.player.PlaylistManager
 import com.fangcun.music.ui.compose.MimuTheme
+import com.fangcun.music.ui.compose.SpeedSheet
 import java.util.Locale
 
 /**
@@ -91,6 +94,8 @@ import java.util.Locale
  *
  * ★ 动画全部用 animation-core 原语（animateFloatAsState / Animatable / InfiniteTransition），
  *   不额外引入 compose-animation 依赖 —— 这台机器的离线构建只认缓存里已有的 artifact。
+ *
+ * ★ 封面手势（0.10.6，借鉴 Spotify 手表版）：单击播放暂停、双击下一首、长按进歌曲详情。
  */
 class MimuxPlayerActivity : AppCompatActivity() {
 
@@ -115,6 +120,8 @@ private data class PlayerUiState(
     val preparePercent: Int = -1
 )
 
+// combinedClickable 在离线缓存里较旧的 foundation 上仍标实验性，显式 OptIn，新旧版本都能编过
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MimuxPlayerScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -123,6 +130,7 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
     var backdrop by remember { mutableStateOf<Bitmap?>(null) }
     var lyrics by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
     var showLyrics by remember { mutableStateOf(false) }
+    var showSpeed by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableStateOf<Float?>(null) }
     // 歌词校正偏移（毫秒，正 = 提前）：按歌曲路径持久化，换歌重新读取
     var lyricOffset by remember { mutableIntStateOf(0) }
@@ -190,6 +198,10 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
         BlurBackdropLoader.load(song, 12) { bmp -> backdrop = bmp }
         LyricsLoader.load(song) { data -> lyrics = data.lines }
     }
+
+    // 歌词「当前行」配色跟随封面（借鉴云腕音乐）：从封面提取主色，太暗 / 太浅时回退 MIMUX 主色。
+    // 封面最长边只有约 256px，抽 16×16 个像素算主色，主线程上开销可以忽略
+    val lyricAccent = remember(cover) { cover?.let { dominantCoverColor(it) } } ?: MimuTheme.Primary
 
     // 整页入场：淡入 + 轻微上移（比 Activity 默认转场更「一体化」）
     val enter = remember { Animatable(0f) }
@@ -326,16 +338,23 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                         .shadow(16.dp, RoundedCornerShape(22.dp))
                         .clip(RoundedCornerShape(22.dp))
                         .background(Color(0xFFE7EBF1))
-                        // 0.10.5：点封面进歌曲详情（与弧形页「更多 → 歌曲详情」等价）
-                        .clickable {
-                            ui.song?.let { s ->
-                                context.startActivity(
-                                    Intent(context, SongDetailsActivity::class.java).apply {
-                                        putExtra(SongDetailsActivity.EXTRA_SONG_PATH, s.data)
-                                    }
-                                )
+                        // 0.10.6：封面手势（借鉴 Spotify 手表版）—— 单击播放暂停、双击下一首、
+                        // 长按进歌曲详情（原来点封面进详情的行为移到长按）。
+                        // 这里只用一个 combinedClickable，不再叠 clickable，避免两套点击手势打架。
+                        // 注意：为了区分单击 / 双击，单击会在系统双击判定时间（约 300ms）之后才触发
+                        .combinedClickable(
+                            onClick = { MusicService.send(context, MusicService.ACTION_TOGGLE) },
+                            onDoubleClick = { MusicService.send(context, MusicService.ACTION_NEXT) },
+                            onLongClick = {
+                                ui.song?.let { s ->
+                                    context.startActivity(
+                                        Intent(context, SongDetailsActivity::class.java).apply {
+                                            putExtra(SongDetailsActivity.EXTRA_SONG_PATH, s.data)
+                                        }
+                                    )
+                                }
                             }
-                        },
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     val bmp = cover
@@ -470,14 +489,8 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                     MusicService.send(context, MusicService.ACTION_MODE)
                 }
                 QuickPill(text = speedLabel(ui.speed), active = ui.speed < 0f, modifier = Modifier.weight(1f)) {
-                    // 0.10.5：点一下打开倍速弹层（滑杆；实验性打开后是数字输入框）
-                    (context as? android.app.Activity)?.let { act ->
-                        SpeedPickerDialog.show(act, kotlin.math.abs(ui.speed)) { target ->
-                            MusicService.send(context, MusicService.ACTION_SET_SPEED) {
-                                putExtra(MusicService.EXTRA_SPEED_VALUE, target)
-                            }
-                        }
-                    }
+                    // 0.10.6：点一下打开 Compose 版倍速弹层（miuix 风格：滑杆 + 数字输入框）
+                    showSpeed = true
                 }
                 QuickPill(text = "倒放", active = ui.speed < 0f, modifier = Modifier.weight(1f)) {
                     MusicService.send(context, MusicService.ACTION_REVERSE)
@@ -570,7 +583,8 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                                         .padding(horizontal = 8.dp, vertical = 6.dp),
                                     style = MimuTheme.body(
                                         if (isCurrent) 16.sp else 12.sp,
-                                        if (isCurrent) MimuTheme.Primary else Color(0xFF9AA0AA)
+                                        // 当前行用封面主色（没有封面 / 太暗太浅时是 MIMUX 主色）
+                                        if (isCurrent) lyricAccent else Color(0xFF9AA0AA)
                                     ),
                                     textAlign = TextAlign.Center,
                                     maxLines = if (isCurrent) 3 else 2,
@@ -615,7 +629,92 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                 }
             }
         }
+
+        // ── 倍速弹层（0.10.6：Compose 版，替代 View 版 SpeedPickerDialog）──
+        if (showSpeed) {
+            SpeedSheet(
+                current = kotlin.math.abs(ui.speed),
+                onDismiss = { showSpeed = false },
+                onApply = { target ->
+                    showSpeed = false
+                    MusicService.send(context, MusicService.ACTION_SET_SPEED) {
+                        putExtra(MusicService.EXTRA_SPEED_VALUE, target)
+                    }
+                }
+            )
+        }
     }
+}
+
+// ── 封面取主色（歌词配色跟随封面）────────────────────────────────────────────
+
+/** 封面横向 / 纵向各抽约 16 个点 */
+private const val SAMPLE_GRID = 16
+
+/** 色相分桶数：12 个桶，每个桶占 30° */
+private const val HUE_BUCKETS = 12
+
+/** 主色 HSV 明度低于它算「太暗」（纯黑封面的高亮会失去强调感） */
+private const val MIN_VALUE = 0.30f
+
+/** 主色相对亮度高于它算「太浅」（在白色歌词面板上看不清） */
+private const val MAX_LUMA = 0.80f
+
+/**
+ * 从封面位图提取主色，给歌词「当前行」上色；拿不到合适颜色时返回 null。
+ *
+ * 做法：按约 16×16 网格抽样，每个像素按色相分到 12 个桶里，按「饱和度 × 明度」加权累加，
+ * 取总分最高的桶做加权平均 —— 比单纯取像素平均更不容易被大面积背景带偏，
+ * 也只用 Bitmap.getPixel 和 android.graphics.Color，不需要新依赖。
+ *
+ * 返回 null 的情况：没有有效像素（整张透明 / 全灰），或颜色太暗 / 太浅。
+ * 调用方回退到原有主色。
+ */
+private fun dominantCoverColor(bitmap: Bitmap): Color? {
+    val width = bitmap.width
+    val height = bitmap.height
+    if (width <= 0 || height <= 0) return null
+    val stepX = maxOf(1, width / SAMPLE_GRID)
+    val stepY = maxOf(1, height / SAMPLE_GRID)
+    val hsv = FloatArray(3)
+    val weights = FloatArray(HUE_BUCKETS)
+    val reds = FloatArray(HUE_BUCKETS)
+    val greens = FloatArray(HUE_BUCKETS)
+    val blues = FloatArray(HUE_BUCKETS)
+    var y = 0
+    while (y < height) {
+        var x = 0
+        while (x < width) {
+            val pixel = bitmap.getPixel(x, y)
+            // 半透明以下的像素不参与
+            if ((pixel ushr 24) >= 0x40) {
+                android.graphics.Color.colorToHSV(pixel, hsv)
+                val weight = hsv[1] * hsv[2]
+                if (weight > 0f) {
+                    val bucket = (hsv[0] / 360f * HUE_BUCKETS).toInt().coerceIn(0, HUE_BUCKETS - 1)
+                    weights[bucket] += weight
+                    reds[bucket] += ((pixel shr 16) and 0xFF) * weight
+                    greens[bucket] += ((pixel shr 8) and 0xFF) * weight
+                    blues[bucket] += (pixel and 0xFF) * weight
+                }
+            }
+            x += stepX
+        }
+        y += stepY
+    }
+    var best = -1
+    for (i in 0 until HUE_BUCKETS) {
+        if (best < 0 || weights[i] > weights[best]) best = i
+    }
+    if (best < 0 || weights[best] <= 0f) return null
+    val total = weights[best]
+    val r = reds[best] / total
+    val g = greens[best] / total
+    val b = blues[best] / total
+    val maxChannel = maxOf(r, g, b)
+    val luma = (0.299f * r + 0.587f * g + 0.114f * b) / 255f
+    if (maxChannel / 255f < MIN_VALUE || luma > MAX_LUMA) return null
+    return Color(r / 255f, g / 255f, b / 255f)
 }
 
 /** 圆形次级控制键（上一首 / 下一首） */
