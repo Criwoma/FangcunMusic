@@ -58,6 +58,8 @@ fun SettingsScreen(
     onResumeChange: (Boolean) -> Unit,
     trashCount: Int,
     onOpenTrash: () -> Unit,
+    onOpenOnline: () -> Unit,
+    onOpenFonts: () -> Unit,
     versionName: String,
     updateSummary: String,
     onCheckUpdate: () -> Unit,
@@ -183,6 +185,16 @@ fun SettingsScreen(
             item { SmallTitle(text = "音乐管理") }
             item {
                 Card(Modifier.fillMaxWidth()) {
+                    SuperArrow(
+                        title = "在线电台",
+                        summary = "网络电台 · Radio Browser（扩展）",
+                        onClick = onOpenOnline
+                    )
+                    SuperArrow(
+                        title = "字体",
+                        summary = "导入 TTF / 下载中文字体",
+                        onClick = onOpenFonts
+                    )
                     SuperArrow(
                         title = "回收站",
                         summary = "$trashCount 首",

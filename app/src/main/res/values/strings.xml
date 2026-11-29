@@ -4,7 +4,7 @@
     <string name="library_title">我的音乐</string>
     <string name="no_songs">没有找到音乐文件</string>
     <string name="no_songs_hint">请将音乐文件放入手机存储的 Music 目录后重试</string>
-    <string name="permission_required">需要存储权限才能读取本地音乐</string>
+    <string name="permission_required">需要存储权限才能读取音乐</string>
     <string name="trash_needs_write">需要存储写入权限才能使用回收站（删除/恢复）</string>
     <string name="grant_permission">授予权限</string>
     <string name="retry">重新扫描</string>
@@ -40,15 +40,15 @@
     <string name="credit_gradle_title">Gradle · AGP</string>
     <string name="credit_gradle_desc">构建系统与安卓插件 · Apache 2.0</string>
     <string name="credit_media_title">MediaPlayer · MediaStore</string>
-    <string name="credit_media_desc">系统播放内核与本地音乐扫描 · Android 开源项目</string>
+    <string name="credit_media_desc">系统播放内核与音乐扫描 · Android 开源项目</string>
     <string name="credit_md3_title">Wear Material Design 3</string>
     <string name="credit_md3_desc">形状 / 字阶 / 色彩规范来源 · Google</string>
     <string name="credit_players_title">优秀播放器案例</string>
     <string name="credit_players_desc">参考 Wear OS 音乐应用的大封面与圆形控制布局（仅设计参考）</string>
     <string name="credit_design_title">开源设计指南</string>
     <string name="credit_design_desc">frontend-design · taste-skill 方法论参考</string>
-    <string name="credit_ai_title">AutoClaw 智能体（GLM · 智谱）</string>
-    <string name="credit_ai_desc">代码实现 / 视觉设计稿 / 迭代协作</string>
+    <string name="credit_ai_title">AI 开发（WorkBuddy 智能体）</string>
+    <string name="credit_ai_desc">代码实现 / 视觉设计 / 文档与官网 · 全部由 AI 完成</string>
     <string name="credit_watch_title">展锐 8541E · 方屏智能手表</string>
     <string name="credit_watch_desc">真机运行平台 · MIMU UI 2.1.1</string>
     <string name="credit_font_title">系统字体</string>

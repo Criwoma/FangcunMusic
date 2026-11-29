@@ -71,6 +71,18 @@
             android:exported="false"
             android:theme="@style/Theme.IpodLight" />
 
+        <!-- 在线电台（扩展）：应用不自带在线源，用户在页内下载扩展后启用 -->
+        <activity
+            android:name=".ui.OnlineActivity"
+            android:exported="false"
+            android:theme="@style/Theme.WatchMusic.Mimux.Window" />
+
+        <!-- 自定义字体：导入 TTF / 从 GitHub 下载 -->
+        <activity
+            android:name=".ui.FontActivity"
+            android:exported="false"
+            android:theme="@style/Theme.WatchMusic.Mimux.Window" />
+
         <!-- 设置页：外观/样式/音乐管理/关于/致谢（按样式换肤） -->
         <activity
             android:name=".ui.SettingsActivity"
@@ -79,7 +91,8 @@
         <!-- 激活向导 / 使用指南：首启自动出现，也可在设置里手动重看 -->
         <activity
             android:name=".ui.GuideActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:theme="@style/Theme.WatchMusic.Mimux.Window" />
 
         <!-- 回收站：已删除音乐可恢复或永久删除（0.10.3 改为 MIMUX，显式指定窗口主题消除进页黑屏） -->
         <activity

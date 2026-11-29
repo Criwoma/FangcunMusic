@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 字体页文案（0.10.6）。
+     单独成文件是为了不动 strings.xml：字体功能是可选增强，
+     文案集中在这里，移除功能时整份删掉即可，不会影响其它页面的键。 -->
+<resources>
+
+    <string name="font_page_title">字体</string>
+
+    <string name="font_section_current">当前字体</string>
+    <string name="font_section_installed">已下载 / 已导入</string>
+    <string name="font_section_available">可下载</string>
+
+    <string name="font_default_name">系统默认字体</string>
+    <string name="font_current_hint">点任意字体即应用，重启页面后全部生效</string>
+    <string name="font_reset">恢复系统默认字体</string>
+    <string name="font_reset_done">已恢复系统默认字体</string>
+
+    <string name="font_import">导入 TTF</string>
+    <string name="font_import_summary">从文件管理器选择 .ttf / .otf 文件</string>
+    <string name="font_importing">正在导入…</string>
+    <string name="font_import_ok">已导入「%1$s」</string>
+    <string name="font_import_fail">导入失败：%1$s</string>
+    <string name="font_installed_empty">还没有导入或下载的字体</string>
+
+    <string name="font_download">点此下载</string>
+    <string name="font_downloading">下载中 %1$d%%</string>
+    <string name="font_downloading_unknown">下载中…</string>
+    <string name="font_downloaded">已下载</string>
+    <string name="font_in_use">使用中</string>
+    <string name="font_download_ok">已下载「%1$s」</string>
+    <string name="font_download_fail">下载失败：%1$s</string>
+    <string name="font_download_cancelled">已取消下载</string>
+    <string name="font_cancel">取消</string>
+    <string name="font_retry">重试</string>
+
+    <string name="font_delete">删除</string>
+    <string name="font_delete_confirm">确定删除「%1$s」？</string>
+    <string name="font_delete_confirm_msg">删除后需要重新导入或下载才能使用。</string>
+    <string name="font_deleted">已删除「%1$s」</string>
+    <string name="font_delete_failed">删除失败</string>
+
+    <string name="font_applied">已应用「%1$s」，重启页面后全部生效</string>
+
+    <!-- 作者 / 许可证 / 体积：三项都必须展示（OFL 要求保留作者与许可信息） -->
+    <string name="font_meta">作者：%1$s · %2$s</string>
+    <string name="font_license_line">许可证：%1$s</string>
+    <string name="font_imported_source">本机导入</string>
+    <string name="font_unknown">未知</string>
+
+</resources>

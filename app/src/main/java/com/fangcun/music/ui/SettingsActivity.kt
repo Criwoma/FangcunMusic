@@ -117,6 +117,8 @@ class SettingsActivity : AppCompatActivity() {
                     },
                     trashCount = TrashManager.count(this),
                     onOpenTrash = { startActivity(android.content.Intent(this, TrashActivity::class.java)) },
+                    onOpenOnline = { startActivity(android.content.Intent(this, OnlineActivity::class.java)) },
+                    onOpenFonts = { startActivity(android.content.Intent(this, FontActivity::class.java)) },
                     versionName = BuildConfig.VERSION_NAME,
                     updateSummary = updateSummary,
                     onCheckUpdate = {
@@ -200,7 +202,7 @@ class SettingsActivity : AppCompatActivity() {
         androidx.appcompat.app.AlertDialog.Builder(
             this, R.style.Theme_WatchMusic_Mimux_AlertDialog
         )
-            .setTitle("开源许可")
+            .setTitle("开源许可与致谢")
             .setMessage(
                 "本软件以 GNU GPL v3 开源，并依 GPLv3 第 7 条附加「禁止盈利」条款：\n\n" +
                     "· 可自由使用、修改、分发；\n" +
@@ -208,7 +210,14 @@ class SettingsActivity : AppCompatActivity() {
                     "· 禁止付费销售、广告/内购变现、付费服务捆绑等营利行为；\n" +
                     "· 软件按现状提供，不附带担保。\n\n" +
                     "完整条款见仓库根目录 LICENSE 文件。\n" +
-                    "商业授权需另行联系作者。"
+                    "商业授权需另行联系作者。\n\n" +
+                    "—— 致谢 ——\n" +
+                    "Kotlin · Jetpack Compose · AndroidX · Miuix 官方控件\n" +
+                    "Gradle / AGP · Android 开源项目（MediaPlayer / MediaStore）\n" +
+                    "LRCLIB 歌词 · MusicBrainz 曲库 · Cover Art Archive 封面\n" +
+                    "Radio Browser 网络电台\n" +
+                    "得意黑 Smiley Sans · 霞鹜新晰黑 LXGW Neo XiHei · Space Grotesk（均为 OFL）\n\n" +
+                    "本项目全部使用 AI 开发，无法保证代码质量，请评估后果后使用。"
             )
             .setPositiveButton(android.R.string.ok, null)
             .show()

@@ -63,6 +63,14 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         const val ACTION_SPEED = "com.fangcun.music.action.SPEED"   // 切换倍速档位
         const val ACTION_REVERSE = "com.fangcun.music.action.REVERSE" // 倒放开/关
 
+        /**
+         * 在线电台播放（0.10.6 新增）：外部把待播的网络流曲目经 [EXTRA_STREAM_SONG] 传入，
+         * 服务把它设为单曲播放列表后直接走现有播放流程。
+         * 单独一条 action 的原因：ACTION_PLAY 只播放「当前列表」，而电台并不在本地扫描结果里。
+         */
+        const val ACTION_PLAY_STREAM = "com.fangcun.music.action.PLAY_STREAM"
+        const val EXTRA_STREAM_SONG = "extra_stream_song"
+
         // 状态广播 action 与附加字段
         const val BROADCAST_STATE = "com.fangcun.music.STATE"
 
@@ -320,6 +328,15 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             // 0.10.5：播放页滑杆 / 输入框直接下发目标倍速（不再只能按档位轮换）
             ACTION_SET_SPEED -> setSpeed(intent.getFloatExtra(EXTRA_SPEED_VALUE, speed))
             ACTION_REVERSE -> toggleReverse()
+            // 0.10.6：在线电台。先把播放列表替换成单曲（否则上一首/下一首会落回本地列表），
+            // 再走 userPlay —— 清空失败链，语义上等同用户主动点播一首。
+            ACTION_PLAY_STREAM -> {
+                val streamSong = intent.getSerializableExtra(EXTRA_STREAM_SONG) as? Song
+                if (streamSong != null) {
+                    PlaylistManager.set(listOf(streamSong), 0)
+                    userPlay(streamSong)
+                }
+            }
             ACTION_SLEEP_TIMER -> {
                 // 通知栏 action 不带 extra（PendingIntent 只带 action），此时语义是「切换」：
                 // 未计时 → 设 15 分钟；已在计时 → 取消。设置页则显式传分钟数（0=取消）。
@@ -594,9 +611,11 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             player.setDataSource(song.data)
             player.prepare()
             applySpeed(player)   // prepare 后倍速回到 1.0，重新应用上次档位
-            loadLyricsForNotification(song)   // 通知栏歌词换源
+            // 0.10.6：网络电台（http/https）没有本地文件，不解析歌词文件/不查在线歌词
+            if (!isStreamUrl(song.data)) loadLyricsForNotification(song)   // 通知栏歌词换源
             // 断点续播：只在「用户主动进入播放」时应用；ResumeStore 只对上次曲目返回 > 0
-            if (applyResume) {
+            // 0.10.6：网络流不参与续播 —— URL 是直播流，进度无意义，也不该写进本地续播记忆
+            if (applyResume && !isStreamUrl(song.data)) {
                 val resumeMs = ResumeStore.savedPositionFor(this, song.data)
                 if (resumeMs > 0) {
                     val dur = player.duration
@@ -618,7 +637,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         updateSessionState()
         showNotification(song)
         broadcastState()
-        prefetchReverseCache()   // 切歌完成后空闲时机预生成新曲倒放缓存
+        prefetchReverseCache()   // 切歌完成后空闲时机预生成新曲倒放缓存（网络流内部会跳过）
     }
 
     /** 一首播放结束：按当前播放模式决定下一步 */
@@ -929,6 +948,8 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
     private fun prefetchReverseCache() {
         if (isReversing) return
         val song = PlaylistManager.current ?: return
+        // 0.10.6：在线电台不预生成倒放缓存 —— 缓存器只认本地文件路径，网络流无处落盘
+        if (isStreamUrl(song.data)) return
         ReverseCacheManager.enqueuePrefetch(cacheDir, song.data, song.duration.toInt())
     }
 
@@ -1042,8 +1063,17 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             setPackage(packageName)
         }.also { sendBroadcast(it) }
         // 断点续播：每次广播状态时顺手落盘（进度按 5 秒粒度取整，避免无意义写盘）
-        ResumeStore.save(this, song, position)
+        // 0.10.6：网络电台不写续播 —— URL 不是文件，下次也无法按路径反查
+        if (!isStreamUrl(song.data)) ResumeStore.save(this, song, position)
     }
+
+    /**
+     * 是否为网络流地址（0.10.6）：data 以 http:// 或 https:// 开头即视为在线电台。
+     * 这类曲目没有本地文件，因此跳过断点续播、倒放预取与歌词文件解析。
+     */
+    private fun isStreamUrl(path: String): Boolean =
+        path.startsWith("http://", ignoreCase = true) ||
+            path.startsWith("https://", ignoreCase = true)
 
     /** 时长上限：24 小时。超过视为 MediaPlayer 返回的垃圾值（见 broadcastState 注释）。 */
     private val MAX_SANE_DURATION_MS = 24 * 60 * 60 * 1000

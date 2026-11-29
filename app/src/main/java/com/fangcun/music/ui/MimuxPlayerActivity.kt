@@ -377,8 +377,16 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                 )
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = ui.song?.artist?.ifBlank { "未知艺术家" } ?: "",
-                    style = MimuTheme.body(12.sp, MimuTheme.TextSecondary),
+                    // 0.10.5：倒放准备期间在艺术家位置显示进度（preparePercent = -1 表示未在准备）
+                    text = if (ui.preparePercent >= 0) {
+                        "倒放准备 ${ui.preparePercent}%"
+                    } else {
+                        ui.song?.artist?.ifBlank { "未知艺术家" } ?: ""
+                    },
+                    style = MimuTheme.body(
+                        12.sp,
+                        if (ui.preparePercent >= 0) MimuTheme.Primary else MimuTheme.TextSecondary
+                    ),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -550,8 +558,9 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                                         .then(
                                             if (line.timeMs != null) {
                                                 Modifier.clickable {
-                                                    // 点某行 = 跳到该行（带校正偏移，且不关闭面板）
-                                                    val target = ((line.timeMs ?: 0L) + lyricOffset).coerceAtLeast(0L)
+                                                    // 0.10.5 修复：跳转用**原始时间戳**。
+                                                    // 高亮时会再加 lyricOffset，这里再加会算两次，表现为点一句跳到上上一句。
+                                                    val target = (line.timeMs ?: 0L).coerceAtLeast(0L)
                                                     MusicService.send(context, MusicService.ACTION_SEEK) {
                                                         putExtra(MusicService.EXTRA_SEEK_MS, target)
                                                     }

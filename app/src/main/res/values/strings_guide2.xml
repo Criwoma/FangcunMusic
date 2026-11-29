@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 激活向导（Compose 重写）专用文案。
+     独立成文件，避免与 strings.xml 里 WMD3 时代的旧向导文案混在一起；
+     旧 key（guide_skin_* / guide_theme_* 等）已不再被向导引用，保留仅为资源兼容。
+     ★ 命名统一 g2_ 前缀，防止与 strings.xml 重名导致资源合并失败。 -->
+<resources>
+
+    <!-- 通用 chrome -->
+    <string name="g2_skip">跳过</string>
+    <string name="g2_prev">上一步</string>
+    <string name="g2_next">下一步</string>
+    <string name="g2_start">开始使用</string>
+    <string name="g2_step_counter">第 %1$d / %2$d 步</string>
+
+    <!-- 第 1 步：欢迎 -->
+    <string name="g2_welcome_title">方寸音乐</string>
+    <string name="g2_welcome_body">为方屏手表做的音乐播放器。</string>
+    <string name="g2_welcome_hint">本地音乐 · 离线可听 · 无广告</string>
+
+    <!-- 第 2 步：权限与音量 -->
+    <string name="g2_perms_title">权限与音量</string>
+    <string name="g2_perms_body">两件事，先说清楚。</string>
+    <string name="g2_perm_audio_title">读取音频权限</string>
+    <string name="g2_perm_audio_desc">允许后自动扫描手表里的音乐文件；不联网、不上传。</string>
+    <string name="g2_volume_guard_title">扬声器保护</string>
+    <string name="g2_volume_guard_desc">外放默认 50% 音量，避免长时间高音量伤喇叭；可在设置里关闭。</string>
+
+    <!-- 第 3 步：播放器样式 -->
+    <string name="g2_style_title">播放器样式</string>
+    <string name="g2_style_body">二选一，之后也能在设置里换。</string>
+    <string name="g2_style_mimux">MIMUX 播放器</string>
+    <string name="g2_style_mimux_desc">模糊封面背景 · 药丸快捷区</string>
+    <string name="g2_style_ipod">iPod 转盘</string>
+    <string name="g2_style_ipod_desc">独立页面 · 经典点击轮</string>
+
+    <!-- 第 4 步：手势与入口 -->
+    <string name="g2_gesture_title">手势与入口</string>
+    <string name="g2_gesture_body">四个最常用的动作。</string>
+    <string name="g2_tip_lyrics_title">点封面看歌词</string>
+    <string name="g2_tip_lyrics_desc">歌词面板里「提前 / 延后 0.5s」可校正偏移</string>
+    <string name="g2_tip_volume_title">MIMUX：右上角 ⋮</string>
+    <string name="g2_tip_volume_desc">点开调音量</string>
+    <string name="g2_tip_ipod_title">iPod：沿轮盘拖动</string>
+    <string name="g2_tip_ipod_desc">拖动调音量，MENU 出菜单</string>
+    <string name="g2_tip_settings_title">设置齿轮</string>
+    <string name="g2_tip_settings_desc">进设置改样式、音量与外观</string>
+
+</resources>

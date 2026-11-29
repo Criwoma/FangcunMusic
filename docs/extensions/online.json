@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "updated": "2026-11-29",
+  "providers": [
+    {
+      "id": "radio-browser",
+      "name": "Radio Browser",
+      "desc": "全球公开网络电台目录，按点击量排序，无需账号与密钥。",
+      "license": "公开目录 · 电台流版权归各电台",
+      "needKey": false,
+      "available": true
+    },
+    {
+      "id": "itunes-podcast",
+      "name": "iTunes 播客",
+      "desc": "Apple 播客公开目录，按节目搜索（即将支持）。",
+      "license": "Apple 公开目录条款",
+      "needKey": false,
+      "available": false
+    },
+    {
+      "id": "ccmixter",
+      "name": "ccMixter",
+      "desc": "知识共享授权的音乐与混音作品（即将支持）。",
+      "license": "CC 系列许可",
+      "needKey": false,
+      "available": false
+    },
+    {
+      "id": "jamendo",
+      "name": "Jamendo",
+      "desc": "独立音乐人作品库，需申请应用密钥（即将支持）。",
+      "license": "CC 授权 · 需应用密钥",
+      "needKey": true,
+      "available": false
+    }
+  ]
+}
