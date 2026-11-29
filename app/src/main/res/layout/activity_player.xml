@@ -83,12 +83,14 @@
                 android:id="@+id/text_center_time"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
+                android:layout_marginTop="10dp"
                 android:text="00:00"
                 android:textColor="?attr/skin_on_surface"
-                android:textSize="30sp"
+                android:textSize="34sp"
                 android:fontFamily="sans-serif-medium"
-                android:gravity="center" />
+                android:gravity="center"
+                android:letterSpacing="-0.03"
+                android:fontFeatureSettings="tnum" />
         </LinearLayout>
 
         <!-- 控制区（共享）：tonal 圆钮上一首 / 弧形进度环围着渐变 FAB 播放键 / tonal 圆钮下一首
@@ -138,10 +140,10 @@
                 <!-- 播放/暂停 FAB：居中，被波浪环围着 -->
                 <ImageButton
                     android:id="@+id/btn_play_pause"
-                    android:layout_width="72dp"
-                    android:layout_height="72dp"
+                    android:layout_width="76dp"
+                    android:layout_height="76dp"
                     android:layout_gravity="center"
-                    android:elevation="6dp"
+                    android:elevation="10dp"
                     android:background="?attr/skin_fab"
                     android:src="@drawable/ic_play"
                     android:contentDescription="@string/action_play" />
@@ -177,7 +179,8 @@
                 android:layout_height="wrap_content"
                 android:text="00:00"
                 android:textColor="?attr/skin_on_surface"
-                android:textSize="12sp" />
+                android:textSize="12sp"
+                android:fontFeatureSettings="tnum" />
 
             <TextView
                 android:id="@+id/text_time_total"
@@ -185,7 +188,8 @@
                 android:layout_height="wrap_content"
                 android:text="00:00"
                 android:textColor="?attr/skin_on_surface_variant"
-                android:textSize="12sp" />
+                android:textSize="12sp"
+                android:fontFeatureSettings="tnum" />
         </LinearLayout>
 
         <!-- 底部操作区（共享）：播放模式 / 倍速 / 倒放 / 更多 / 返回曲库 -->
