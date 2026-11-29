@@ -79,6 +79,8 @@ class MainActivity : AppCompatActivity() {
                 var songs by remember { mutableStateOf(allSongs) }
                 var favorites by remember { mutableStateOf(FavoriteStore.all(this@MainActivity)) }
                 var favoriteOnly by remember { mutableStateOf(false) }
+                // 搜索查询（0.10.4）：与「只看收藏」是「与」关系
+                var query by remember { mutableStateOf("") }
 
                 // 扫描版本变化 → 同步到 Compose 状态（含收藏集合，可能在别处被改动）
                 val version = scanVersion.value
@@ -95,13 +97,23 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
 
-                val shown = if (favoriteOnly) songs.filter { favorites.contains(it.data) } else songs
+                val shown = buildList {
+                    // 先按收藏筛选，再按查询过滤：两个条件是「与」关系，
+                    // 顺序不影响结果，但先筛收藏能让搜索只在一个更小的集合里跑
+                    for (s in songs) {
+                        if (favoriteOnly && !favorites.contains(s.data)) continue
+                        if (!matches(s, query)) continue
+                        add(s)
+                    }
+                }
 
                 LibraryScreen(
                     songs = shown,
                     favoriteIds = favorites,
                     favoriteOnly = favoriteOnly,
                     currentPath = PlaylistManager.current?.data,
+                    query = query,
+                    onQueryChange = { query = it },
                     onSongClick = { index ->
                         PlaylistManager.set(shown, index)
                         MusicService.send(this@MainActivity, MusicService.ACTION_PLAY)
@@ -128,6 +140,25 @@ class MainActivity : AppCompatActivity() {
                     },
                     onOpenPlayer = {
                         startActivity(PlayerRouter.intent(this@MainActivity))
+                    },
+                    onPlayAll = {
+                        // 从第一首开始顺序播放：先设为顺序模式再播，
+                        // 否则用户在随机模式下点「播放全部」仍会乱序
+                        if (shown.isNotEmpty()) {
+                            PlaylistManager.set(shown, 0)
+                            PlaylistManager.mode = com.fangcun.music.player.PlayMode.ORDER
+                            MusicService.send(this@MainActivity, MusicService.ACTION_PLAY)
+                            startActivity(PlayerRouter.intent(this@MainActivity))
+                        }
+                    },
+                    onShuffleAll = {
+                        // 随机播放：切到随机模式，从随机一首开始
+                        if (shown.isNotEmpty()) {
+                            PlaylistManager.set(shown, 0)
+                            PlaylistManager.mode = com.fangcun.music.player.PlayMode.SHUFFLE
+                            MusicService.send(this@MainActivity, MusicService.ACTION_NEXT)
+                            startActivity(PlayerRouter.intent(this@MainActivity))
+                        }
                     }
                 )
             }
@@ -138,6 +169,23 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** 首次使用 / 未完成激活向导时拉起向导 */
+    /**
+     * 歌曲是否匹配查询（0.10.4）。
+     *
+     * 匹配歌名 / 艺术家 / 专辑三者之一，大小写不敏感、去首尾空格。
+     * 空查询恒为 true（显示全部）。
+     *
+     * 用 `contains` 而非前缀匹配：手表上打字少，用户往往只记得名字中间几个字
+     *（例如「晴天」记得「天」），子串匹配命中率更高。
+     */
+    private fun matches(song: Song, query: String): Boolean {
+        val q = query.trim()
+        if (q.isEmpty()) return true
+        return song.title.contains(q, ignoreCase = true) ||
+            song.artist.contains(q, ignoreCase = true) ||
+            song.album.contains(q, ignoreCase = true)
+    }
+
     private fun initGuide() {
         if (!ThemeManager.isGuideDone(this)) {
             startActivity(Intent(this, GuideActivity::class.java))

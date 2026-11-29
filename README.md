@@ -4,11 +4,11 @@
 
 - **应用名**：方寸音乐
 - **包名**：`com.fangcun.music`
-- **当前版本**：0.10.1-beta（versionCode 17）
+- **当前版本**：0.10.2-beta（versionCode 18）
 - **技术栈**：Kotlin · Jetpack Compose + MIMUX 官方控件 · 系统 `MediaPlayer` 内核
 - **许可证**：GPL-3.0（附禁止商用条款）
 
-![版本](https://img.shields.io/badge/version-0.10.1--beta-blue)
+![版本](https://img.shields.io/badge/version-0.10.2--beta-blue)
 ![平台](https://img.shields.io/badge/Android-8.0%2B%20(API%2023%2B)-green)
 ![许可](https://img.shields.io/badge/license-GPL--3.0%20non--commercial-orange)
 
@@ -31,7 +31,7 @@
 到 [Releases](https://github.com/Criwoma/FangcunMusic/releases) 下载最新的 `FangcunMusic-*.apk`，用 adb 或手表端文件管理器安装：
 
 ```bash
-adb install -r FangcunMusic-0.10.1-beta.apk
+adb install -r FangcunMusic-0.10.2-beta.apk
 ```
 
 首次启动会请求「读取音频」权限（Android 13+ 为 `READ_MEDIA_AUDIO`，更低版本为 `READ_EXTERNAL_STORAGE`）；
@@ -45,6 +45,8 @@ adb install -r FangcunMusic-0.10.1-beta.apk
 - **模糊封面背景**：用当前歌曲封面**程序化模糊**后作为播放页背景，模糊程度可调三档。因设备为 API 27，`RenderEffect` / RenderScript 均不可用，故自研 CPU 版 Stack Blur（滑动窗口，复杂度与半径无关）。
 - **睡眠定时**：5–90 分钟多档，到点自动**暂停**（保留进度）；倒计时在 Service 内，锁屏继续计时。
 - **断点续播**：再次进入自动定位到上次曲目与进度（不自动播放），可关闭。
+- **搜索**：按歌名 / 艺术家 / 专辑模糊匹配（大小写不敏感），可与「只看收藏」叠加；空查询显示全部。
+- **播放全部 / 随机播放**：列表上方一键开始；「播放全部」会先切顺序模式，避免在随机模式下得到乱序。
 - **收藏与筛选**：歌曲行内直接收藏 / 删除，「只看收藏」一键筛选；收藏按文件路径持久化，回收站恢复后收藏自动回来。
 - **歌词**：本地 `.lrc` → [LRCLIB](https://lrclib.net) 在线查询两级来源，逐行主色高亮自动滚动；点击歌名即可打开。
 - **歌曲详情**：独立整页，专辑 / 年份 / 艺人 / 封面，数据来自 [MusicBrainz](https://musicbrainz.org) 与 [Cover Art Archive](https://coverartarchive.org) 开放 API（带缓存）。
@@ -181,7 +183,8 @@ fangcun.release.keyPassword=<key 口令>
 | 文件 | 作用 |
 | --- | --- |
 | `compose/MimuTheme.kt` | MIMUX 主题封装。以 miuix `lightColorScheme()` 为基底，覆盖主色 `#3482FF`、页底 `#F2F3F5`、卡片纯白。**所有 Compose 页面都要包在 `MimuTheme.Wrap { }` 里**，否则配色不对。 |
-| `compose/LibraryScreen.kt` | 「我的音乐」主列表。官方 `SmallTopAppBar` + 一个 `Card` 装全部 `SuperArrow` 行；行内可收藏/删除。 |
+| `compose/LibraryScreen.kt` | 「我的音乐」主列表。官方 `SmallTopAppBar` + 播放全部/随机两个快捷行 + 搜索框 + 一个 `Card` 装全部 `SuperArrow` 行；行内可收藏/删除。 |
+| `compose/SearchField.kt` | 搜索框（官方 `InputField`）。过滤逻辑在 MainActivity 的 `matches()`：歌名/艺术家/专辑子串匹配，空查询显示全部。 |
 | `compose/SettingsScreen.kt` | 设置页。`SuperSwitch`（MIMUX 风格 / 模糊背景 / 断点续播）、`SuperCheckbox`（深浅色 / 播放器样式）、`SuperArrow`（睡眠定时 / 模糊程度 / 回收站 / 检查更新 / 许可 / 指南）。 |
 | `compose/TrashScreen.kt` | 回收站列表。每行 `SuperArrow`，尾部「恢复 / 永久删除」。 |
 | `MainActivity.kt` | 主界面宿主。职责：权限申请、MediaStore 扫描、收藏读写、删除确认、断点续播定位；UI 全部委托 `LibraryScreen`。 |
