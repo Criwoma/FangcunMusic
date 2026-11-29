@@ -13,6 +13,7 @@ import com.fangcun.music.BuildConfig
 import com.fangcun.music.R
 import com.fangcun.music.data.TrashManager
 import com.fangcun.music.data.UpdateChecker
+import com.fangcun.music.player.AppVolume
 import com.fangcun.music.player.MusicService
 import com.fangcun.music.player.PlaybackPrefs
 import com.fangcun.music.player.SpeakerVolume
@@ -53,6 +54,8 @@ class SettingsActivity : AppCompatActivity() {
                 var turboSpeed by remember { mutableStateOf(PlaybackPrefs.isTurboSpeedEnabled(this)) }
                 // 扬声器保护（0.10.5）：外放默认 50%，设置里可关
                 var speakerGuard by remember { mutableStateOf(SpeakerVolume.isGuardEnabled(this)) }
+                // 音量细度（0.10.6）：滑杆步进，默认 7%
+                var volumeStep by remember { mutableStateOf(AppVolume.step(this)) }
                 var resumeEnabled by remember { mutableStateOf(ResumeStore.isEnabled(this)) }
                 // 检查更新状态：初始为「点击检查」，检查后显示结果
                 var updateSummary by remember { mutableStateOf("点击检查更新") }
@@ -88,6 +91,11 @@ class SettingsActivity : AppCompatActivity() {
                         MusicService.send(this, MusicService.ACTION_SLEEP_TIMER) {
                             putExtra(MusicService.EXTRA_SLEEP_MINUTES, minutes)
                         }
+                    },
+                    volumeStep = volumeStep,
+                    onVolumeStepChange = { step ->
+                        AppVolume.setStep(this, step)
+                        volumeStep = step
                     },
                     speakerGuard = speakerGuard,
                     onSpeakerGuardChange = { on ->

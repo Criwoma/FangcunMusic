@@ -54,6 +54,8 @@ fun SettingsScreen(
     onTurboSpeedChange: (Boolean) -> Unit,
     speakerGuard: Boolean,
     onSpeakerGuardChange: (Boolean) -> Unit,
+    volumeStep: Int,
+    onVolumeStepChange: (Int) -> Unit,
     resumeEnabled: Boolean,
     onResumeChange: (Boolean) -> Unit,
     trashCount: Int,
@@ -157,6 +159,13 @@ fun SettingsScreen(
                         checked = speakerGuard,
                         onCheckedChange = onSpeakerGuardChange
                     )
+                    // 0.10.6：音量滑杆的细度（1% 最细，默认 7%）
+                    MimuxDropdownRow(
+                        title = "音量细度",
+                        options = listOf("1%", "2%", "5%", "7%", "10%"),
+                        selectedIndex = volumeStepIndex(volumeStep),
+                        onSelect = { onVolumeStepChange(com.fangcun.music.player.AppVolume.STEP_OPTIONS[it]) }
+                    )
                 }
             }
 
@@ -209,6 +218,9 @@ fun SettingsScreen(
 /** 播放器样式：只剩 MIMUX / iPod（WMD3 已整页下线，历史值 0/1 都归到 MIMUX） */
 private fun styleIndex(style: Int): Int =
     if (style == ThemeManager.STYLE_IPOD) 1 else 0
+
+private fun volumeStepIndex(step: Int): Int =
+    com.fangcun.music.player.AppVolume.STEP_OPTIONS.indexOf(step).takeIf { it >= 0 } ?: 3
 
 private fun styleValue(index: Int): Int =
     if (index == 1) ThemeManager.STYLE_IPOD else ThemeManager.STYLE_MIMUX
