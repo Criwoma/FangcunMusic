@@ -8,7 +8,7 @@ import android.graphics.Bitmap
  * 为什么不用系统/GPU 方案（均已核实）：
  * - `RenderEffect.createBlurEffect` + `View.setRenderEffect` 需要 **API 31（Android 12）**；
  * - `ScriptIntrinsicBlur`（RenderScript）自 Android 12 起废弃，AGP 7.2 起 API 已 deprecated；
- * - 目标设备 DW99 是 **Android 8.1 / API 27**，两者都用不了，只能自己算。
+ * - 目标设备是 **Android 8.1 / API 27**，两者都用不了，只能自己算。
  *
  * 为什么用「滑动窗口」而不是教科书版逐像素累加：
  * 逐像素扫窗口是 O(w·h·r)，r=12 时每像素 25 次采样，368×448 放大到的工作图上会明显卡顿。

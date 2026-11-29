@@ -15,7 +15,7 @@ class MusicRepository(private val context: Context) {
     /**
      * 扫描设备上的全部音乐文件，按标题排序。
      *
-     * 兼容要点（针对 DW99 / Android 8.1）：
+     * 兼容要点（针对目标设备 / Android 8.1）：
      * - 使用 is_music != 0 过滤，排除非音频文件；
      * - DURATION > 0 过滤掉过短的录音/提示音碎片；
      * - 通过 _data 列拿到文件路径供 MediaPlayer 直接播放（API 27 上稳定可用）。

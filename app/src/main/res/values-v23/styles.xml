@@ -12,7 +12,7 @@
        而主定义有 18 项 —— 于是 API 23+ 上另外 14 个 skin_*
        （skin_background/surface/primary/card/fab/pill_*/seek_* 等）
        全部沿 parent 回落到 SkinBase，也就是 MD3 青绿配色。
-       DW99 是 API 27，等于真机上 MIMUX 皮肤整体退化成 MD3。
+       目标设备是 API 27，等于真机上 MIMUX 皮肤整体退化成 MD3。
 
      ★ 现行结构：所有风格属性只在 values/styles.xml 的 .Base 里声明一次，
        本文件与主定义的同名 style 都只做「parent 指向 .Base + 版本专属 item」，
