@@ -187,6 +187,10 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
                 broadcastState()
                 // 通知栏进度与歌词更新（节流：歌词行变化或每 5 秒刷新一次进度）
                 val position = mediaPlayer?.currentPosition ?: 0
+                // ★ 播放健康信号（0.10.4）：进度真的推进了才认为这首是好的。
+                //   这是唯一可靠的判据 —— 坏文件的 start() 往往也返回成功，
+                //   真正失败要等异步 onError，所以不能拿 start() 当成功。
+                if (position > 0) markPlaybackHealthy()
                 val line = activeLyricLine(position)
                 val bucket = (position / 5000).toInt()
                 if (line != lastNotifiedLyric || bucket != lastNotifiedProgressBucket) {
@@ -337,30 +341,88 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
         }
     }
 
-    /**
-     * 播放失败后跳过当前曲目（0.10.3）。
+/**
+     * 播放失败后跳过当前曲目（0.10.4 重写，修复「无限切歌」）。
      *
-     * 只在**列表里还有其他曲目**时跳，避免整库只剩一首坏文件时无限递归；
-     * 单曲列表或已尝试一圈后停住，把失败如实留在界面上。
+     * ★ 修复的真实缺陷（用户实测：切歌时一直提示「文件不可访问」并疯狂跳曲）：
+     *   旧实现把「连续失败计数」清零写在 `playSong` 的 `start()` 之后，
+     *   而 `MediaPlayer.start()` 成功不代表解码成功 —— 坏文件会在 start 之后
+     *   由 `onError` 异步回调报错。于是顺序变成：
+     *     playSong → start() 成功 → 计数清零 → 异步 onError → skip → playSong → …
+     *   计数永远清不到底，循环无终止。
+     *
+     *   另外旧实现只比对「失败次数 vs 列表长度」，但 ORDER 模式下 `next()`
+     *   到末尾会绕回开头，同一首歌可能被反复尝试，次数统计失去意义。
+     *
+     * 新策略（三重保险）：
+     *   1. **按路径记录已失败集合**，而不是只数次数 —— 同一首不会重试第二次；
+     *   2. 只有「真正开始出声」才清空集合（由播放进度推进判定，见 markPlaybackHealthy）；
+     *   3. 已失败集合覆盖全列表时立刻停下并提示，不再绕圈。
      */
     private fun skipToNextAfterFailure(failed: Song) {
-        val size = PlaylistManager.songs.size
-        if (size <= 1) return
-        // 记录本轮已跳过的曲目数，避免所有文件都坏时无限循环
-        consecutiveFailures++
-        if (consecutiveFailures >= size) {
-            consecutiveFailures = 0
+        val songs = PlaylistManager.songs
+        if (songs.isEmpty()) return
+
+        // 1) 记录本次失败（按路径，跨 ORDER 绕回也能识别）
+        failedPaths.add(failed.data)
+
+        // 2) 全部曲目都失败过 → 停止并如实告知，不再继续跳
+        if (failedPaths.size >= songs.size) {
+            failedPaths.clear()
             isPlaying = false
+            setErrorState(true)
+            Toast.makeText(this, R.string.playback_all_failed, Toast.LENGTH_LONG).show()
             updateSessionState()
             broadcastState()
             return
         }
-        playSong(PlaylistManager.next())
+
+        // 3) 找下一首「还没失败过」的曲目；找不到就停
+        var next: Song? = null
+        var probe = PlaylistManager.next()
+        var guard = 0
+        while (probe != null && guard < songs.size) {
+            if (!failedPaths.contains(probe.data)) {
+                next = probe
+                break
+            }
+            probe = PlaylistManager.next()
+            guard++
+        }
+        if (next == null) {
+            failedPaths.clear()
+            isPlaying = false
+            setErrorState(true)
+            updateSessionState()
+            broadcastState()
+            return
+        }
+        playSong(next)
     }
 
-    /** 连续播放失败计数：全部失败时停止，避免死循环（成功播放时清零） */
-    private var consecutiveFailures = 0
+    /**
+     * 本次「连续失败会话」中已失败过的曲目路径。
+     * 与 [markPlaybackHealthy] 配对使用：真正开始出声后清空。
+     */
+    private val failedPaths = HashSet<String>()
 
+    /** 是否处于「全列表都放不出来」的错误态（供 UI 显示提示而非继续重试） */
+    private var playbackError = false
+
+    private fun setErrorState(error: Boolean) {
+        playbackError = error
+    }
+
+    /**
+     * 标记播放健康：只有「进度真的在走」时才调用。
+     *
+     * 为什么不能简单地「start() 成功就清零」：坏文件的 start() 往往也返回成功，
+     * 真正失败发生在之后的异步 onError。用「进度推进」作为健康信号才可靠。
+     */
+    private fun markPlaybackHealthy() {
+        if (failedPaths.isNotEmpty()) failedPaths.clear()
+        if (playbackError) playbackError = false
+    }
     /** 暂停播放（保留进度） */
     private fun pause() {
         stopTicker()
@@ -441,7 +503,8 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener, MediaPlayer.On
                 start()
                 loadedPath = song.data
                 isReversing = false   // 切歌永远回到正向播放
-                consecutiveFailures = 0   // 成功播放即清零失败计数
+                // 注意：这里不清空失败集合 —— start() 成功 ≠ 解码成功，
+                // 坏文件的失败是异步 onError 才回报的。清空时机见 markPlaybackHealthy()
             } catch (e: Exception) {
                 // 0.10.3：切到坏文件（被删/无权限）时跳过，不再停在错误提示上
                 Toast.makeText(this@MusicService, R.string.playback_file_missing, Toast.LENGTH_SHORT).show()

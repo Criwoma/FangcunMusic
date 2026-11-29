@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -25,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,25 +31,22 @@ import com.fangcun.music.R
 import com.fangcun.music.model.Song
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
-import top.yukonga.miuix.kmp.extra.SuperArrow
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
- * 「我的音乐」（0.10.3 · 版式对齐官网首页的手表示意图）。
+ * 「我的音乐」（0.10.4 · 紧凑版，版式对齐官网手表示意图）。
  *
- * ★ 为什么改成这样：
- *   官网里那张手表示意图（浅灰圆角行 + 浅蓝封面块 + 主标题/次标题 + 右对齐时长）
- *   被用户明确认可「做得非常好」，而 App 里原来的 `SuperArrow` 列表显得寡淡。
- *   现在把官网那套视觉语言 1:1 搬到 Compose 里，让 App 与官网是同一个设计。
+ * ★ 0.10.4 重排的起因（真机实测）：
+ *   上一版把「播放全部 / 随机播放」做成两条 SuperArrow（各 ~56dp）+ 搜索框 +
+ *   两个分区标题，在 448px 高的方屏上把纵向空间吃掉了约 280px，
+ *   结果一屏**只能看到 1 首歌**——功能都对，但完全不是能用的列表。
  *
- * 版式要点（与官网 CSS 对应）：
- *   - 行背景用 `background` 色（浅灰），不是纯白 —— 官网 `.scr-card { background: var(--bg) }`
- *   - 行圆角 11dp、内边距 8×9dp、行间距 6dp
- *   - 封面 26dp 圆角方块、浅蓝底、蓝色音符图标
- *   - 标题 11.5sp 半粗、副标题 9.5sp 灰、时长 10sp 灰
- *   - 列表整体包在一个白色 Card 里（官网 `.watch-screen` 是白底）
+ *   现在把顶部压缩成「一行两个小按钮 + 一个紧凑搜索框」，去掉冗余分区标题
+ *   （数量并入标题行），单行高度也从 ~64dp 压到 52dp，一屏可见 4~5 首。
+ *
+ * 视觉仍沿用官网那张手表示意图：
+ *   浅底圆角行 + 浅蓝圆角封面块 + 标题/艺术家双行 + 右对齐时长。
  */
 @Composable
 fun LibraryScreen(
@@ -109,78 +104,80 @@ fun LibraryScreen(
             }
         )
 
-        if (songs.isEmpty() && query.isEmpty() && !favoriteOnly) {
-            EmptyState(
-                text = "没有找到音乐文件",
-                modifier = Modifier.fillMaxSize()
+        // ── 紧凑操作区：两个小按钮并排（原为两条 SuperArrow，占掉 112dp）──
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            CompactAction(
+                text = "播放全部",
+                iconRes = R.drawable.ic_play,
+                modifier = Modifier.weight(1f),
+                onClick = onPlayAll
             )
-            return@Column
-        }
-
-        // 快捷操作（官网 Hero 的两个主按钮在手表上的对应物）
-        Card(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-            SuperArrow(
-                title = "播放全部",
-                summary = "从第一首开始顺序播放",
-                onClick = onPlayAll,
-                startAction = {
-                    Icon(
-                        painterResource(R.drawable.ic_play),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = c.primary
-                    )
-                    Spacer(Modifier.width(10.dp))
-                }
-            )
-            SuperArrow(
-                title = "随机播放",
-                summary = "切换随机模式并立即开始",
-                onClick = onShuffleAll,
-                startAction = {
-                    Icon(
-                        painterResource(R.drawable.ic_more_vert),
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                        tint = c.primary
-                    )
-                    Spacer(Modifier.width(10.dp))
-                }
+            CompactAction(
+                text = "随机播放",
+                iconRes = R.drawable.ic_shuffle,
+                modifier = Modifier.weight(1f),
+                onClick = onShuffleAll
             )
         }
 
+        // ── 紧凑搜索（无分区标题，直接一个输入框）──
         SearchField(
             query = query,
             onQueryChange = onQueryChange,
             resultCount = songs.size,
-            modifier = Modifier.padding(horizontal = 12.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
         )
 
-        SmallTitle(
-            text = when {
-                favoriteOnly && query.isNotEmpty() -> "收藏 · 搜索（${songs.size}）"
-                favoriteOnly -> "收藏（${songs.size}）"
-                query.isNotEmpty() -> "搜索结果（${songs.size}）"
-                else -> "全部歌曲（${songs.size}）"
-            }
-        )
+        // ── 列表：数量并入标题行，省掉一个独立分区标题的高度 ──
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 2.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = when {
+                    favoriteOnly && query.isNotEmpty() -> "收藏 · 搜索"
+                    favoriteOnly -> "收藏"
+                    query.isNotEmpty() -> "搜索结果"
+                    else -> "全部歌曲"
+                },
+                fontSize = 12.5.sp,
+                // 0.10.4：不用 Medium —— 设备 CJK 字库只有 400 档，非 400 会让繁体字变 □
+                color = c.primary
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = "${songs.size} 首",
+                fontSize = 11.sp,
+                color = c.onBackgroundVariant
+            )
+        }
 
         if (songs.isEmpty()) {
             EmptyState(
-                text = if (query.isNotEmpty()) "没有匹配的歌曲" else "还没有收藏的歌曲",
+                text = when {
+                    query.isNotEmpty() -> "没有匹配的歌曲"
+                    favoriteOnly -> "还没有收藏的歌曲"
+                    else -> "没有找到音乐文件"
+                },
                 modifier = Modifier.fillMaxSize()
             )
             return@Column
         }
 
-        // 列表面板：与官网 `.watch-screen` 一致 —— 白底卡片包住所有行
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 16.dp)
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 14.dp)
         ) {
             item {
                 Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(6.dp)) {
+                    Column(Modifier.padding(5.dp)) {
                         songs.forEachIndexed { index, song ->
                             SongRow(
                                 song = song,
@@ -199,10 +196,50 @@ fun LibraryScreen(
 }
 
 /**
- * 单曲行：复刻官网 `.scr-card` 的比例与配色。
+ * 紧凑操作按钮：圆角浅色块 + 图标 + 文字，高 36dp。
+ * 相比 SuperArrow 省掉副标题与行内边距，一行能放下两个。
+ */
+@Composable
+private fun CompactAction(
+    text: String,
+    iconRes: Int,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val c = MiuixTheme.colorScheme
+    Row(
+        modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(11.dp))
+            .background(c.secondaryContainer)
+            .clickable(onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(
+            painterResource(iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = c.primary
+        )
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text,
+            fontSize = 12.sp,
+            color = c.onBackground
+        )
+    }
+}
+
+/**
+ * 单曲行（0.10.4 压缩到 52dp）。
  *
- * 交互：整行点击播放；右侧两个小图标按钮做收藏 / 删除。
- * 不再用 SuperArrow 的细线分隔（官网是「每行一张浅灰卡」而非「白底分隔线」）。
+ * 关键取舍：
+ * - 操作图标不用 `IconButton`（它自带 48dp 最小触控区，两个就把行撑到 96dp 宽、
+ *   还把文字挤成两行）。改为 30dp 的自定义点击区 —— 方屏上 30dp 仍然好点，
+ *   视觉上也不会在时长旁边留出一大片空白。
+ * - 行背景用略深的 `secondaryContainer`（浅蓝灰），与白色卡片形成明确对比；
+ *   之前用 `background` 与页面同色，行与行糊在一起看不出卡片感。
  */
 @Composable
 private fun SongRow(
@@ -218,20 +255,19 @@ private fun SongRow(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(bottom = 6.dp)
-            // 官网 .scr-card：浅灰底 + 11dp 圆角 + 8×9 内边距
-            .clip(RoundedCornerShape(11.dp))
-            .background(c.background)
+            .padding(bottom = 5.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (playing) c.primary.copy(alpha = 0.10f) else c.secondaryContainer.copy(alpha = 0.55f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 9.dp, vertical = 8.dp),
+            .padding(start = 8.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // 封面块：官网 .scr-art（26dp、8dp 圆角、浅蓝底、蓝音符）
+        // 封面块（官网 .scr-art 的对应物）
         Box(
             Modifier
                 .size(26.dp)
                 .clip(RoundedCornerShape(8.dp))
-                .background(if (playing) c.primary.copy(alpha = 0.18f) else c.secondaryContainer),
+                .background(if (playing) c.primary.copy(alpha = 0.20f) else c.primary.copy(alpha = 0.10f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -244,12 +280,11 @@ private fun SongRow(
 
         Spacer(Modifier.width(8.dp))
 
-        // 标题 / 副标题：与官网 11.5sp / 9.5sp 同比例
         Column(Modifier.weight(1f)) {
             Text(
                 text = song.title.ifEmpty { "未知曲目" },
-                fontSize = 13.sp,
-                fontWeight = if (playing) FontWeight.Bold else FontWeight.Medium,
+                // 强调靠「主色 + 稍大字号」，不靠字重（见 MimuTheme 的字体说明）
+                fontSize = if (playing) 13.5.sp else 13.sp,
                 color = if (playing) c.primary else c.onBackground,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -263,40 +298,42 @@ private fun SongRow(
             )
         }
 
-        if (favorite) {
-            Icon(
-                painterResource(R.drawable.ic_star),
-                contentDescription = "已收藏",
-                modifier = Modifier.size(12.dp),
-                tint = c.primary
-            )
-            Spacer(Modifier.width(4.dp))
-        }
-
         Text(
             text = formatDuration(song.duration),
             fontSize = 10.5.sp,
             color = c.onBackgroundVariant
         )
 
-        // 操作按钮：方屏上图标要够大才好点，给 28dp 触控区
-        IconButton(onClick = onToggleFavorite) {
+        // 30dp 触控区（不用 IconButton 的 48dp，否则行被撑爆）
+        SmallIconTap(onClick = onToggleFavorite) {
             Icon(
                 painterResource(R.drawable.ic_star),
                 contentDescription = if (favorite) "取消收藏" else "收藏",
                 modifier = Modifier.size(15.dp),
-                tint = if (favorite) c.primary else c.onBackgroundVariant.copy(alpha = 0.55f)
+                tint = if (favorite) c.primary else c.onBackgroundVariant.copy(alpha = 0.45f)
             )
         }
-        IconButton(onClick = onDelete) {
+        SmallIconTap(onClick = onDelete) {
             Icon(
                 painterResource(R.drawable.ic_close),
                 contentDescription = "删除",
-                modifier = Modifier.size(14.dp),
-                tint = c.error.copy(alpha = 0.8f)
+                modifier = Modifier.size(13.dp),
+                tint = c.error.copy(alpha = 0.75f)
             )
         }
     }
+}
+
+/** 紧凑图标点击区：30dp，无涟漪（方屏上涟漪会显得很脏） */
+@Composable
+private fun SmallIconTap(onClick: () -> Unit, content: @Composable () -> Unit) {
+    Box(
+        Modifier
+            .size(30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) { content() }
 }
 
 @Composable
@@ -310,11 +347,11 @@ private fun EmptyState(text: String, modifier: Modifier = Modifier) {
         Icon(
             painterResource(R.drawable.ic_music_note),
             contentDescription = null,
-            modifier = Modifier.size(40.dp),
+            modifier = Modifier.size(36.dp),
             tint = c.onBackgroundVariant.copy(alpha = 0.5f)
         )
-        Spacer(Modifier.height(10.dp))
-        Text(text, fontSize = 13.sp, color = c.onBackgroundVariant)
+        Spacer(Modifier.height(8.dp))
+        Text(text, fontSize = 12.5.sp, color = c.onBackgroundVariant)
     }
 }
 
