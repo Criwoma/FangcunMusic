@@ -24,6 +24,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -72,37 +77,56 @@ fun LibraryScreen(
             .fillMaxSize()
             .background(c.background)
     ) {
-        SmallTopAppBar(
-            title = "我的音乐",
-            navigationIcon = {
-                IconButton(onClick = onOpenPlayer) {
-                    Icon(
-                        painterResource(R.drawable.ic_play),
-                        contentDescription = "正在播放",
-                        modifier = Modifier.size(20.dp),
-                        tint = c.onBackground
-                    )
-                }
-            },
-            actions = {
-                IconButton(onClick = onToggleFavoriteOnly) {
-                    Icon(
-                        painterResource(R.drawable.ic_star),
-                        contentDescription = "只看收藏",
-                        modifier = Modifier.size(18.dp),
-                        tint = if (favoriteOnly) c.primary else c.onBackgroundVariant
-                    )
-                }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(
-                        painterResource(R.drawable.ic_settings),
-                        contentDescription = "设置",
-                        modifier = Modifier.size(20.dp),
-                        tint = c.onBackground
-                    )
-                }
+        // 0.10.6：搜索收进标题左侧的放大镜，点一下才展开输入框
+        var searchOpen by remember { mutableStateOf(false) }
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .height(56.dp)
+                .padding(start = 6.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onOpenPlayer) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_play),
+                    contentDescription = "正在播放",
+                    modifier = Modifier.size(20.dp),
+                    tint = c.onBackground
+                )
             }
-        )
+            // 放大镜：紧贴标题左侧、离屏幕边缘留 6dp（用户反馈贴边会找不到）
+            IconButton(onClick = { searchOpen = !searchOpen }) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_search),
+                    contentDescription = "搜索",
+                    modifier = Modifier.size(18.dp),
+                    tint = c.onBackgroundVariant
+                )
+            }
+            Text(
+                text = "我的音乐",
+                color = c.onBackground,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Spacer(Modifier.weight(1f))
+            IconButton(onClick = onToggleFavoriteOnly) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_star),
+                    contentDescription = "只看收藏",
+                    modifier = Modifier.size(18.dp),
+                    tint = if (favoriteOnly) c.primary else c.onBackgroundVariant
+                )
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_settings),
+                    contentDescription = "设置",
+                    modifier = Modifier.size(20.dp),
+                    tint = c.onBackground
+                )
+            }
+        }
 
         // ── 紧凑操作区：两个小按钮并排（原为两条 SuperArrow，占掉 112dp）──
         Row(
@@ -125,13 +149,15 @@ fun LibraryScreen(
             )
         }
 
-        // ── 紧凑搜索（无分区标题，直接一个输入框）──
-        SearchField(
-            query = query,
-            onQueryChange = onQueryChange,
-            resultCount = songs.size,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
-        )
+        // ── 紧凑搜索（点放大镜才出现）──
+        if (searchOpen) {
+            SearchField(
+                query = query,
+                onQueryChange = onQueryChange,
+                resultCount = songs.size,
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 2.dp)
+            )
+        }
 
         // ── 列表：数量并入标题行，省掉一个独立分区标题的高度 ──
         Row(
