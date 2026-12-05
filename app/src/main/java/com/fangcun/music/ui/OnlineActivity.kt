@@ -38,11 +38,14 @@ class OnlineActivity : AppCompatActivity() {
      * 再打开当前样式的播放页。
      */
     private fun playTrack(track: OnlineTrack) {
-        val album = getString(R.string.online_network)
+        val fallback = getString(R.string.online_network)
+        // 三家源的 detail 就是专辑名；只有接口没给专辑时才退回「在线音乐」，
+        // 否则详情页会把所有在线歌曲都显示成同一个专辑（用户反馈的问题）。
+        val album = track.detail.ifBlank { fallback }
         val song = Song(
             id = track.url.hashCode().toLong(),
             title = track.title,
-            artist = track.artist.ifBlank { album },
+            artist = track.artist.ifBlank { track.source.ifBlank { fallback } },
             album = album,
             duration = track.durationMs,
             data = track.url

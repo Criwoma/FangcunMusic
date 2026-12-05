@@ -19,7 +19,10 @@ object KugouApi {
 
     private const val SEARCH_API = "https://mobileservice.kugou.com/api/v3/search/song"
     private const val PLAY_API = "https://m.kugou.com/app/i/getSongInfo.php"
+    private const val RANK_API = "https://m.kugou.com/rank/info/"
     private const val LIMIT = 12
+    private const val RECOMMEND_RANK_ID = 8888   // TOP500
+    private const val RECOMMEND_LIMIT = 12
 
     private val headers = mapOf(
         "User-Agent" to "Mozilla/5.0 (Linux; Android 8.1) AppleWebKit/537.36",
@@ -45,6 +48,18 @@ object KugouApi {
         }
     }
 
+    /** 热歌榜推荐：空关键词进入在线听歌时展示 */
+    fun recommend(callback: (List<OnlineTrack>) -> Unit) {
+        executor.execute {
+            val result = try {
+                recommendInternal()
+            } catch (e: Exception) {
+                emptyList()
+            }
+            mainHandler.post { callback(result) }
+        }
+    }
+
     private fun request(query: String): List<OnlineTrack> {
         val keyword = URLEncoder.encode(query, "UTF-8")
         val body = OnlineHttp.get(
@@ -60,8 +75,28 @@ object KugouApi {
         for (i in 0 until info.length()) {
             info.optJSONObject(i)?.let { items.add(it) }
         }
-        if (items.isEmpty()) return emptyList()
+        return resolveItems(items)
+    }
 
+    private fun recommendInternal(): List<OnlineTrack> {
+        val body = OnlineHttp.get(
+            "$RANK_API?rankid=$RECOMMEND_RANK_ID&page=1&json=true",
+            10_000,
+            headers
+        ) ?: return emptyList()
+        val list = JSONObject(body)
+            .optJSONObject("songs")
+            ?.optJSONArray("list") ?: return emptyList()
+        val items = ArrayList<JSONObject>(RECOMMEND_LIMIT)
+        for (i in 0 until minOf(list.length(), RECOMMEND_LIMIT)) {
+            list.optJSONObject(i)?.let { items.add(it) }
+        }
+        return resolveItems(items)
+    }
+
+    /** 并发解析播放地址；付费 / 无版权的条目由 [resolve] 返回 null 后过滤 */
+    private fun resolveItems(items: List<JSONObject>): List<OnlineTrack> {
+        if (items.isEmpty()) return emptyList()
         val tasks = items.map { item -> Callable { resolve(item) } }
         val futures = try {
             resolvePool.invokeAll(tasks, 12, TimeUnit.SECONDS)
@@ -100,11 +135,25 @@ object KugouApi {
             .takeIf { it > 0 }
             ?: (item.optLong("duration", 0L) * 1000L)
 
+        // 榜单条目经常只给 filename（"歌手 - 歌名"），歌手 / 歌名字段为空；
+        // 从 filename 拆一份兜底，避免列表整行空白。
+        val filename = item.optString("filename").trim()
+        val fileArtist = if (filename.contains(" - ")) filename.substringBefore(" - ") else ""
+        val fileTitle = if (filename.contains(" - ")) filename.substringAfter(" - ") else filename
+        val title = o.optString("songName")
+            .ifBlank { item.optString("songname") }
+            .ifBlank { fileTitle }
+            .trim().ifBlank { "未命名" }
+        val artist = o.optString("author_name")
+            .ifBlank { item.optString("singername") }
+            .ifBlank { item.optString("h5_author_name") }
+            .ifBlank { fileArtist }
+            .trim()
+
         return OnlineTrack(
             id = hash,
-            title = o.optString("songName").ifBlank { item.optString("songname") }
-                .trim().ifBlank { "未命名" },
-            artist = o.optString("author_name").ifBlank { item.optString("singername") }.trim(),
+            title = title,
+            artist = artist,
             url = url,
             source = "酷狗",
             detail = item.optString("album_name").trim(),

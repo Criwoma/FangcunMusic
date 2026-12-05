@@ -6,6 +6,7 @@ import java.net.URLEncoder
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import org.json.JSONObject
 
 /**
  * 酷我音乐公开接口（0.10.8 新增，替代原来的国外音源）。
@@ -17,7 +18,9 @@ object KuwoApi {
 
     private const val SEARCH_API = "https://search.kuwo.cn/r.s"
     private const val PLAY_API = "https://antiserver.kuwo.cn/anti.s"
+    private const val BANG_API = "https://kbangserver.kuwo.cn/ksong.s"
     private const val LIMIT = 12
+    private const val RECOMMEND_LIMIT = 12
 
     private val headers = mapOf(
         "User-Agent" to "Mozilla/5.0 (Linux; Android 8.1) AppleWebKit/537.36",
@@ -57,6 +60,18 @@ object KuwoApi {
         }
     }
 
+    /** 热歌榜推荐：空关键词进入在线听歌时展示 */
+    fun recommend(callback: (List<OnlineTrack>) -> Unit) {
+        executor.execute {
+            val result = try {
+                recommendInternal()
+            } catch (e: Exception) {
+                emptyList()
+            }
+            mainHandler.post { callback(result) }
+        }
+    }
+
     private fun request(query: String): List<OnlineTrack> {
         val keyword = URLEncoder.encode(query, "UTF-8")
         val body = OnlineHttp.get(
@@ -88,8 +103,42 @@ object KuwoApi {
                 )
             )
         }
-        if (items.isEmpty()) return emptyList()
+        return resolveItems(items)
+    }
 
+    private fun recommendInternal(): List<OnlineTrack> {
+        val body = OnlineHttp.get(
+            "$BANG_API?from=pc&fmt=json&pn=0&rn=$RECOMMEND_LIMIT&type=bang" +
+                "&data=content&id=16&show_copyright_off=0&pcmp4=1&isbang=1",
+            10_000,
+            headers
+        ) ?: return emptyList()
+        val list = JSONObject(body).optJSONArray("musiclist") ?: return emptyList()
+        val items = ArrayList<Item>(list.length())
+        for (i in 0 until list.length()) {
+            val o = list.optJSONObject(i) ?: continue
+            val id = o.optString("id").trim()
+            if (id.isEmpty()) continue
+            // 榜单同时给 duration（可能只是试听片段）和 song_duration（整首）
+            val duration = o.optString("song_duration").trim().toLongOrNull()
+                ?: o.optString("duration").trim().toLongOrNull()
+                ?: 0L
+            items.add(
+                Item(
+                    rid = "MUSIC_$id",
+                    name = decode(o.optString("name")),
+                    artist = decode(o.optString("artist")),
+                    album = decode(o.optString("album")),
+                    durationSec = duration
+                )
+            )
+        }
+        return resolveItems(items)
+    }
+
+    /** 并发解析播放地址；付费 / 无版权的条目由 [resolveUrl] 返回 null 后过滤 */
+    private fun resolveItems(items: List<Item>): List<OnlineTrack> {
+        if (items.isEmpty()) return emptyList()
         val tasks = items.map { item ->
             Callable {
                 val url = resolveUrl(item.rid) ?: return@Callable null
