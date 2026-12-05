@@ -39,8 +39,8 @@ android {
         // 提高下限不影响实际交付，反而让「声明支持」与「真实支持」一致。
         minSdk = 23
         targetSdk = 33
-        versionCode = 24
-        versionName = "0.10.8-beta"
+        versionCode = 25
+        versionName = "0.10.9-beta"
 
         // 展锐 8541E 是 ARM64 架构（64 位）；按用户要求 0.6.0 起切换 arm64-v8a 64 位单 ABI，
         // 性能与内存优先（勿再使用 armeabi-v7a）

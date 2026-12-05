@@ -175,9 +175,11 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
     // 顶栏电池跟随系统电量
     var batteryPercent by remember { mutableIntStateOf(100) }
 
-    // 三页：封面 / 播放器（转盘）/ 歌词。reverseLayout = true → 手指向右滑进入下一页
+    // 三页：歌词(0) / 播放器(1) / 封面(2)。封面放在最右并作为初始页，
+    // 手指向右滑 = 回到较小的索引 → 播放器 → 歌词。
+    // （不用 reverseLayout：它的手势方向在部分版本上表现不一致，直接反排页序更可靠）
     val pageCount = 3
-    val pagerState = rememberPagerState(pageCount = { pageCount })
+    val pagerState = rememberPagerState(initialPage = 2, pageCount = { pageCount })
     val scope = rememberCoroutineScope()
 
     fun goToPage(page: Int) {
@@ -189,7 +191,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
             showSpeed -> showSpeed = false
             showMenu -> showMenu = false
             showVolume -> showVolume = false
-            pagerState.currentPage > 0 -> goToPage(pagerState.currentPage - 1)
+            pagerState.currentPage < pageCount - 1 -> goToPage(pagerState.currentPage + 1)
             else -> onExit()
         }
     }
@@ -305,7 +307,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
             IpodStatusBar(
                 playing = ui.playing,
                 batteryPercent = batteryPercent,
-                onLyrics = { goToPage(2) }
+                onLyrics = { goToPage(0) }
             )
 
             HorizontalPager(
@@ -316,12 +318,11 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                     .graphicsLayer {
                         alpha = enter.value
                         translationY = (1f - enter.value) * 18f
-                    },
-                reverseLayout = true
+                    }
             ) { page ->
                 when (page) {
-                    // ── 第 1 页：封面 ──
-                    0 -> Column(
+                    // ── 封面（最右，初始页）──
+                    2 -> Column(
                         Modifier
                             .fillMaxSize()
                             .padding(horizontal = 12.dp, vertical = 4.dp),
@@ -382,7 +383,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                             text = song.title.ifBlank { "未知歌曲" },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { goToPage(2) },
+                                .clickable { goToPage(0) },
                             style = MimuTheme.body(20.sp, IpodInk)
                                 .copy(fontWeight = FontWeight.SemiBold),
                             textAlign = TextAlign.Center,
@@ -393,7 +394,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                             text = song.artist.ifBlank { "未知艺术家" },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { goToPage(2) },
+                                .clickable { goToPage(0) },
                             style = MimuTheme.body(13.sp, IpodSecondary),
                             textAlign = TextAlign.Center,
                             maxLines = 1,
@@ -416,7 +417,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                         )
                     }
 
-                    // ── 第 2 页：转盘播放器 ──
+                    // ── 转盘播放器（中间，索引 1）──
                     1 -> Column(
                         Modifier
                             .fillMaxSize()
@@ -427,7 +428,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                             text = song.title.ifBlank { "未知歌曲" },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { goToPage(2) },
+                                .clickable { goToPage(0) },
                             style = MimuTheme.body(18.sp, IpodInk)
                                 .copy(fontWeight = FontWeight.SemiBold),
                             textAlign = TextAlign.Center,
@@ -438,7 +439,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                             text = song.artist.ifBlank { "未知艺术家" },
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable { goToPage(2) },
+                                .clickable { goToPage(0) },
                             style = MimuTheme.body(11.5.sp, IpodSecondary),
                             textAlign = TextAlign.Center,
                             maxLines = 1,
@@ -520,7 +521,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                         Spacer(Modifier.height(2.dp))
                     }
 
-                    // ── 第 3 页：歌词 ──
+                    // ── 歌词（最左，索引 0）──
                     else -> {
                         val listState = rememberLazyListState()
                         val cur = remember(lyrics, ui.position, lyricOffset) {
@@ -528,7 +529,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                             lyrics.indexOfLast { it.timeMs != null && it.timeMs <= pos }
                         }
                         LaunchedEffect(cur, pagerState.currentPage) {
-                            if (pagerState.currentPage == 2 && cur >= 0) {
+                            if (pagerState.currentPage == 0 && cur >= 0) {
                                 listState.animateScrollToItem((cur - 2).coerceAtLeast(0))
                             }
                         }
@@ -643,7 +644,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                 }
             }
 
-            // 页码点：reverseLayout 下索引大的在左，封面（0）在右
+            // 页码点：从左到右 = 歌词 / 播放器 / 封面
             Row(
                 Modifier
                     .fillMaxWidth()
@@ -651,7 +652,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                for (i in pageCount - 1 downTo 0) {
+                for (i in 0 until pageCount) {
                     val active = i == pagerState.currentPage
                     Box(
                         Modifier
@@ -718,7 +719,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                 },
                 onLyrics = {
                     showMenu = false
-                    goToPage(2)
+                    goToPage(0)
                 },
                 onDetails = {
                     showMenu = false
@@ -905,7 +906,10 @@ private fun ClickWheel(
                             if (moved > viewConfiguration.touchSlop) {
                                 val dx = change.position.x - down.position.x
                                 val dy = change.position.y - down.position.y
-                                if (kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.2f) {
+                                // 只有非常「正」的横滑（偏离水平约 18° 以内）才交给 Pager 翻页。
+                                // 阈值原来是 1.2，稍微斜一点就翻页，转盘几乎没法用；3.0 后
+                                // 绕环拖动 / 斜向拖动都会留在转盘上调音量。
+                                if (kotlin.math.abs(dx) > kotlin.math.abs(dy) * 3.0f) {
                                     // 横向滑动：交还给外层 Pager，不消费
                                     horizontal = true
                                     break
@@ -998,14 +1002,8 @@ private fun ClickWheel(
                 .size(21.dp),
             tint = IpodSecondary
         )
-        Icon(
-            painter = painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
-            contentDescription = null,
-            modifier = Modifier
-                .align(Alignment.Center)
-                .size(26.dp),
-            tint = IpodInk
-        )
+        // 中心键保持空白（经典 iPod 的 Select），不放第二个播放图标：
+        // 之前中心 + 环底部各有一个播放键，看起来像「下面还有一个播放键」。
     }
 }
 
