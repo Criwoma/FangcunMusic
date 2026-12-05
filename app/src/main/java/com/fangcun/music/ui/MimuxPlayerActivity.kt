@@ -132,7 +132,6 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var ui by remember { mutableStateOf(PlayerUiState()) }
     var cover by remember { mutableStateOf<Bitmap?>(null) }
-    var backdrop by remember { mutableStateOf<Bitmap?>(null) }
     var lyrics by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
     var lyricsLoading by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
@@ -201,14 +200,12 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
     // 换歌才重新取封面 / 模糊背景 / 歌词（同曲 300ms 广播不重复触发）
     LaunchedEffect(ui.song?.data) {
         cover = null
-        backdrop = null
         lyrics = emptyList()
         lyricsLoading = false
         showLyrics = false
         val song = ui.song ?: return@LaunchedEffect
         lyricOffset = LyricOffsetStore.offset(context, song.data)
         AlbumArtLoader.load(song) { bmp -> cover = bmp }
-        BlurBackdropLoader.load(song, 12) { bmp -> backdrop = bmp }
         lyricsLoading = true
         LyricsLoader.load(song) { data ->
             // 上一首的请求可能更晚返回：只接受当前曲目的结果，避免串词
@@ -271,16 +268,7 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
     BackHandler(enabled = showLyrics) { showLyrics = false }
 
     Box(Modifier.fillMaxSize()) {
-        // 背景：模糊封面（低透明度）+ 白色到浅灰的渐变，保证 MIMUX 浅色观感
-        backdrop?.let { bmp ->
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                alpha = 0.5f
-            )
-        }
+        // 背景：白色到浅灰的渐变，保证 MIMUX 浅色观感
         Box(
             Modifier
                 .fillMaxSize()

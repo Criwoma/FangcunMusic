@@ -186,10 +186,10 @@ object LyricsLoader {
         ) ?: return null
         val jo = JSONObject(body)
         if (jo.optInt("code", -1) != 200) return null
-        val lyric = jo.optJSONObject("lrc")?.optString("lyric").orEmpty().trim()
+        val lyric = lyricText(jo.optJSONObject("lrc")?.optString("lyric")).trim()
         if (lyric.isBlank()) return null
         val data = parseLrc(lyric, "网易云（在线）")
-        return if (data.lines.isNotEmpty()) data else null
+        return if (data.isTimed && data.lines.isNotEmpty()) data else null
     }
 
     /** 网易云：按歌名搜索 → 匹配歌名/歌手/时长 → 取 LRC */
@@ -302,12 +302,12 @@ object LyricsLoader {
             6000,
             KUGOU_LYRIC_HEADERS
         ) ?: return null
-        val content = JSONObject(downloadBody).optString("content").trim()
+        val content = lyricText(JSONObject(downloadBody).optString("content"))
         if (content.isEmpty()) return null
         val text = decodeBase64(content)
         if (text.isBlank()) return null
         val data = parseLrc(text, "酷狗（在线）")
-        return if (data.lines.isNotEmpty()) data else null
+        return if (data.isTimed && data.lines.isNotEmpty()) data else null
     }
 
     /** 酷狗歌词接口返回 base64；UTF-8 出现替换符时回退 GBK */
@@ -476,10 +476,10 @@ object LyricsLoader {
         var plainFallback: String? = null
         for (i in 0 until arr.length()) {
             val item = arr.getJSONObject(i)
-            val synced = item.optString("syncedLyrics", "").trim()
+            val synced = lyricText(item.optString("syncedLyrics", "")).trim()
             if (synced.isNotEmpty()) return parseLrc(synced, "LRCLIB 在线")
             if (plainFallback.isNullOrBlank()) {
-                val plain = item.optString("plainLyrics", "").trim()
+                val plain = lyricText(item.optString("plainLyrics", "")).trim()
                 if (plain.isNotEmpty()) plainFallback = plain
             }
         }
@@ -514,6 +514,15 @@ object LyricsLoader {
             .replace(Regex("\\[(?i:live|remaster(?:ed)?|伴奏|纯音乐)[^]]*]"), "")
         return noExt.lowercase()
             .replace(Regex("[\\s()\\[\\]{}<>《》「」【】（）·・,，.。:：;；!！?？'\"“”‘’\\-—_/\\\\]+"), "")
+    }
+
+    /**
+     * 部分平台的 JSON 在「没有歌词」时返回 null，Android 的 optString 会把它变成字符串 "null"。
+     * 这里统一按空处理，避免把 "null" 当成一行歌词显示。
+     */
+    private fun lyricText(raw: String?): String {
+        val text = raw?.trim().orEmpty()
+        return if (text.equals("null", ignoreCase = true)) "" else text
     }
 
     /** QQ 返回的 LRC 里可能带 HTML 实体 */

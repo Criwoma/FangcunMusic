@@ -46,9 +46,8 @@ adb install -r FangcunMusic-0.10.8-beta.apk
 ## 功能特性
 
 - **本地播放**：MediaStore 扫描本机音乐，前台服务持续播放 + 通知栏控制（上一首 / 播放暂停 / 下一首 / 播放模式 / 倒放 / 睡眠定时），蓝牙 AVRCP 控制、拔耳机自动暂停。
-- **三种播放页**：MIMUX 播放页（模糊封面、呼吸封面、可拖拽进度、药丸快捷区，默认）、经典 iPod 点击转盘（轮盘拖动调音量、MENU 呼出经典菜单）、以及 **Cover Flow**（按专辑 3D 翻页，点封面浮出曲目弹窗）。设置页用下拉切换。
+- **三种播放页**：MIMUX 播放页（呼吸封面、可拖拽进度、药丸快捷区，默认）、经典 iPod 点击转盘（封面 / 转盘 / 歌词三页，右滑切换，轮盘拖动调音量）、以及 **Cover Flow**（按专辑 3D 翻页，点封面浮出曲目弹窗）。设置页用下拉切换。
 - **倒放**：`ReversePlayer` 软件倒放引擎——MediaExtractor + MediaCodec 解码为 PCM 缓存后用 AudioTrack 反向播放，**不依赖系统负倍速能力**（展锐 8541E / Android 8.1 硬件解码器不支持负倍速）。支持解码进度显示、中途取消、退出恢复正向。
-- **模糊封面背景**：用当前歌曲封面**程序化模糊**后作为播放页背景，模糊程度可调三档。因设备为 API 27，`RenderEffect` / RenderScript 均不可用，故自研 CPU 版 Stack Blur（滑动窗口，复杂度与半径无关）。
 - **睡眠定时**：5–90 分钟多档，到点自动**暂停**（保留进度）；倒计时在 Service 内，锁屏继续计时。
 - **断点续播**：再次进入自动定位到上次曲目与进度（不自动播放），可关闭。
 - **搜索**：按歌名 / 艺术家 / 专辑模糊匹配（大小写不敏感），可与「只看收藏」叠加；空查询显示全部。
@@ -203,7 +202,7 @@ fangcun.release.keyPassword=<key 口令>
 | `ReverseCacheManager.kt` | 倒放 PCM 缓存。RVP2 格式（24 字节头），缓存键 = MD5(路径\|长度\|修改时间)，LRU 上限 64MB，支持空闲预生成。 |
 | `SleepTimer.kt` | 睡眠定时。到点**暂停**（不停止，保留进度）。用 `SystemClock.elapsedRealtime()` 计时（设备休眠时 `currentTimeMillis` 会跳变）。`onDestroy` 必须 `cancel()`。 |
 | `ResumeStore.kt` | 断点续播。只存路径 + 进度（5 秒取整 + 写盘节流，避免 300ms 一次广播磨损 flash）。**只恢复位置、不自动播放**。 |
-| `PlaybackPrefs.kt` | 播放相关偏好（睡眠档位、模糊背景开关与半径）。独立成 object 是因为 Service 的 `onBind` 返回 null，设置页拿不到实例，只能靠偏好共享。 |
+| `PlaybackPrefs.kt` | 播放相关偏好（睡眠档位、单曲专辑跳转等）。独立成 object 是因为 Service 的 `onBind` 返回 null，设置页拿不到实例，只能靠偏好共享。 |
 | `PlayerRouter.kt` | 播放页路由。按用户所选样式分发到 `MimuxPlayerActivity` / `IpodPlayerActivity` / `CoverFlowPlayerActivity`（`STYLE_ARC` / `STYLE_WMD3` 是历史偏好值，读到一律回 MIMUX）。**所有「打开播放页」的入口都必须走它**，写死类名会导致选了 iPod 却进别的页面。 |
 | `PlayMode.kt` | 播放模式枚举（顺序 / 列表循环 / 单曲循环 / 随机）+ 文案资源映射。 |
 | `AppVolume.kt` | 应用音量（0.10.6）。`level` 0–100 换算成增益 `level/100`，同时作用于 `MediaPlayer.setVolume` 与倒放 `AudioTrack.setVolume`。**为什么不用系统档位**：这块表的媒体流只有十几档（每档 6–7%），拖 SeekBar 会一格一格跳；软件增益能真正做到 1% 细度。`step` 可选 1/2/5/7/10%，默认 7%。 |
@@ -218,7 +217,7 @@ fangcun.release.keyPassword=<key 口令>
 | `compose/MimuTheme.kt` | MIMUX 主题封装。以 miuix `lightColorScheme()` 为基底，覆盖主色 `#3482FF`、页底 `#F2F3F5`、卡片纯白。**所有 Compose 页面都要包在 `MimuTheme.Wrap { }` 里**，否则配色不对。 |
 | `compose/LibraryScreen.kt` | 「我的音乐」主列表。官方 `SmallTopAppBar` + 播放全部/随机两个快捷行 + 搜索框 + 一个 `Card` 装全部 `SuperArrow` 行；行内可收藏/删除。 |
 | `compose/SearchField.kt` | 搜索框（官方 `InputField`）。过滤逻辑在 MainActivity 的 `matches()`：歌名/艺术家/专辑子串匹配，空查询显示全部。 |
-| `compose/SettingsScreen.kt` | 设置页。`SuperSwitch`（模糊背景 / 断点续播 / 单曲专辑自动跳下一张 / 扬声器保护）、下拉控件（播放器样式 / 模糊程度 / 睡眠定时 / 音量细度）、`SuperArrow`（回收站 / 检查更新 / 许可 / 指南 / 在线听歌 / 字体）。 |
+| `compose/SettingsScreen.kt` | 设置页。`SuperSwitch`（断点续播 / 单曲专辑自动跳下一张 / 扬声器保护）、下拉控件（播放器样式 / 睡眠定时 / 音量细度）、`SuperArrow`（回收站 / 检查更新 / 许可 / 指南 / 在线听歌 / 字体）。 |
 | `compose/TrashScreen.kt` | 回收站列表。每行 `SuperArrow`，尾部「恢复 / 永久删除」。 |
 | `compose/OnlineScreen.kt` | 在线听歌页（0.10.6，0.10.8 多音源）。三级：数据源列表（含最近播放 / 收藏）→ 选中音源的搜索结果；输入防抖 450ms，每行可收藏。 |
 | `compose/FontScreen.kt` | 字体页（0.10.6）。导入 TTF/OTF、下载三套 OFL 字体、应用与恢复默认。 |
@@ -227,8 +226,8 @@ fangcun.release.keyPassword=<key 口令>
 | `MainActivity.kt` | 主界面宿主。职责：权限申请、MediaStore 扫描、收藏读写、删除确认、断点续播定位；UI 全部委托 `LibraryScreen`。 |
 | `SettingsActivity.kt` | 设置页宿主。读写偏好、下发睡眠定时指令、检查更新与版本弹窗、许可说明。 |
 | `TrashActivity.kt` | 回收站宿主。读写 `TrashManager`、恢复的写权限补求、确认框。 |
-| `IpodPlayerActivity.kt` | **iPod 播放页**（0.10.5 重写，Compose）。经典白底 + 左图右文 + 细进度条 + 手绘点击转盘（MENU / 上一首 / 下一首 / 播放暂停），沿轮盘拖动调音量；MENU 呼出经典菜单。 |
-| `MimuxPlayerActivity.kt` | **MIMUX 播放页**（0.10.5 新增，Compose）。模糊封面背景、呼吸封面、自绘可拖拽进度条、药丸快捷区（模式 / 倍速 / 倒放 / 歌词）、三行歌词面板。 |
+| `IpodPlayerActivity.kt` | **iPod 播放页**（0.10.5 重写，0.10.8 三页重绘，Compose）。封面 / 转盘 / 歌词三页横向切换，经典顶栏、细进度条、手绘点击转盘（MENU / 上一首 / 下一首 / 播放暂停），沿轮盘拖动调音量。 |
+| `MimuxPlayerActivity.kt` | **MIMUX 播放页**（0.10.5 新增，Compose）。呼吸封面、自绘可拖拽进度条、药丸快捷区（模式 / 倍速 / 倒放 / 歌词）、三行歌词面板。 |
 | `CoverFlowPlayerActivity.kt` | **Cover Flow 播放页**（0.10.7 新增，0.10.8 补播放器，Compose）。按专辑 3D 翻页、侧边封面透视倾斜、封面下方倒影与玻璃高光；**点中间封面浮出曲目弹窗**（不是常驻列表）。底部播放器面板：当前曲目/专辑缩略图、可拖进度、上一首/播放/下一首、模式与音量；正在播放的专辑封面带蓝点。单曲专辑可在设置里开启「自动跳下一张」。 |
 | `compose/SpeedSheet.kt` | 倍速弹层（0.10.6）。滑杆 + 可输入数字 + 「还原 1.0×」，范围 0.5×–4×。**这是当前唯一在用的倍速弹层**。 |
 | `compose/VolumeSheet.kt` | 应用音量弹层（0.10.8）。Compose Dialog + miuix `Slider` / `TextButton`，替换掉旧的系统 SeekBar 弹窗；同时提供 `warnIfMuted()` 给倒放防呆用。 |
@@ -245,8 +244,6 @@ fangcun.release.keyPassword=<key 口令>
 | `WavyProgressBarView.kt` | 自绘波浪线性进度条（早期版本使用，保留）。 |
 | `ClickWheelView.kt` | 自绘 iPod 点击转盘。区分「轻点分区」与「环带拖动」，支持 `DRAG_SCRUB`（扫动快进快退）与 `DRAG_VOLUME`（音量）两种模式。 |
 | `CircularCoverView.kt` | 自绘圆形封面 + 环形进度（早期版本使用，现由 Wavy 版替代）。 |
-| `StackBlur.kt` | **纯 CPU Stack Blur**。滑动窗口实现，复杂度 O(w·h)、与半径无关。API 27 上 `RenderEffect` / RenderScript 都不可用，故自研。 |
-| `BlurBackdropLoader.kt` | 模糊封面背景加载。读内嵌封面 → `inSampleSize` 解码到 112px → Stack Blur → `LruCache` 缓存。 |
 | `AlbumArtLoader.kt` | 列表/播放页封面加载。`MediaMetadataRetriever` 取内嵌图，缩到 256px，`LruCache` 缓存。 |
 | `SwipeRevealLayout.kt` | 可右滑露出操作按钮的列表项容器（传统 View 版，供 iPod 页等使用）。 |
 | `SwipeObserverLayout.kt` | 手势旁听容器：不消费触摸，只识别整页左右快扫（播放页左右滑切换歌词层）。 |
@@ -298,10 +295,6 @@ fangcun.release.keyPassword=<key 口令>
    未声明的 item 不会继承、只会沿 `parent` 链向上找。所以风格属性只写 `*.Base`，
    两处同名 style 只做 `parent` 指向。曾经的 bug：v23 只同步 2 个 `skin_*`，
    导致 API 23+ 上其余 14 个全部回落到 MD3 色板，MIMUX 皮肤在真机上静默失效。
-
-3. **API 27 上不要用系统模糊**。`RenderEffect` 需 API 31，RenderScript 自 Android 12 废弃，
-   Compose `Modifier.blur` 也要 API 31。本项目用自研 `StackBlur`（纯 CPU）。
-   想加强模糊就降 `StackBlur.WORK_SIDE`，不要加大半径（收益递减且变慢）。
 
 ## 隐私说明
 

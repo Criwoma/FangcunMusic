@@ -51,8 +51,6 @@ class SettingsActivity : AppCompatActivity() {
                 // 界面状态从偏好初始化；改动后立即回写偏好并同步状态
                 var themeMode by remember { mutableIntStateOf(ThemeManager.getThemeMode(this)) }
                 var playerStyle by remember { mutableIntStateOf(normalizeStyle(ThemeManager.getPlayerStyle(this))) }
-                var backdropEnabled by remember { mutableStateOf(PlaybackPrefs.isBackdropEnabled(this)) }
-                var backdropRadius by remember { mutableIntStateOf(PlaybackPrefs.backdropRadius(this)) }
                 var sleepMinutes by remember { mutableIntStateOf(PlaybackPrefs.sleepMinutes(this)) }
                 // Cover Flow 单曲专辑切歌（0.10.8，默认开启）
                 var coverFlowSkipSingleAlbum by remember {
@@ -78,16 +76,6 @@ class SettingsActivity : AppCompatActivity() {
                         ThemeManager.setPlayerStyle(this, style)
                         playerStyle = style
                         toast(getString(R.string.style_applied, styleName(style)))
-                    },
-                    backdropEnabled = backdropEnabled,
-                    onBackdropEnabledChange = { on ->
-                        PlaybackPrefs.setBackdropEnabled(this, on)
-                        backdropEnabled = on
-                    },
-                    backdropRadius = backdropRadius,
-                    onBackdropRadiusChange = { radius ->
-                        backdropRadius = radius
-                        PlaybackPrefs.setBackdropRadius(this, radius)
                     },
                     sleepMinutes = sleepMinutes,
                     onSleepMinutesChange = { minutes ->
@@ -177,14 +165,16 @@ class SettingsActivity : AppCompatActivity() {
      * 播放器样式归一化：WMD3 弧形页已整页下线（历史值 0/1），一律回到 MIMUX；
      * 只有 iPod 是另一个独立样式。
      */
-    private fun normalizeStyle(style: Int): Int =
-        if (style == ThemeManager.STYLE_IPOD) ThemeManager.STYLE_IPOD else ThemeManager.STYLE_MIMUX
+    private fun normalizeStyle(style: Int): Int = when (style) {
+        ThemeManager.STYLE_IPOD, ThemeManager.STYLE_COVERFLOW -> style
+        else -> ThemeManager.STYLE_MIMUX
+    }
 
-    private fun styleName(style: Int): String =
-        if (style == ThemeManager.STYLE_IPOD) getString(R.string.style_ipod) else "MIMUX 播放器"
-
-    // 0.10.5：模糊档位与睡眠档位改由 MIMUX 下拉控件直接给出真实值，
-    // 原来的 cycleBackdropLevel / backdropLabel / nextSleepMinutes 已删除。
+    private fun styleName(style: Int): String = when (style) {
+        ThemeManager.STYLE_IPOD -> getString(R.string.style_ipod)
+        ThemeManager.STYLE_COVERFLOW -> "Cover Flow"
+        else -> "MIMUX 播放器"
+    }
 
     private fun toast(msg: String) = Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
 

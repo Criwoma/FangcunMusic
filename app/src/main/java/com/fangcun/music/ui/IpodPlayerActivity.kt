@@ -9,6 +9,7 @@ import android.media.AudioManager
 import android.os.BatteryManager
 import android.os.Bundle
 import android.os.SystemClock
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.core.Animatable
@@ -21,8 +22,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +32,8 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -38,6 +42,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -49,6 +54,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -89,6 +95,7 @@ import com.fangcun.music.ui.compose.SpeedSheet
 import com.fangcun.music.ui.compose.warnIfMuted
 import java.util.Locale
 import kotlin.math.atan2
+import kotlinx.coroutines.launch
 
 /**
  * iPod 播放页（0.10.5 整页重写，Compose）。
@@ -153,7 +160,6 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
     var lyrics by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
     var lyricsLoading by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
-    var showLyrics by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableStateOf<Float?>(null) }
     // 歌词校正偏移（毫秒，正 = 提前）：按歌曲路径持久化，换歌重新读取（与 MIMUX 页同一套）
@@ -168,6 +174,25 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
     var volumeTick by remember { mutableIntStateOf(0) }
     // 顶栏电池跟随系统电量
     var batteryPercent by remember { mutableIntStateOf(100) }
+
+    // 三页：封面 / 播放器（转盘）/ 歌词。reverseLayout = true → 手指向右滑进入下一页
+    val pageCount = 3
+    val pagerState = rememberPagerState(pageCount = { pageCount })
+    val scope = rememberCoroutineScope()
+
+    fun goToPage(page: Int) {
+        scope.launch { pagerState.animateScrollToPage(page.coerceIn(0, pageCount - 1)) }
+    }
+
+    BackHandler {
+        when {
+            showSpeed -> showSpeed = false
+            showMenu -> showMenu = false
+            showVolume -> showVolume = false
+            pagerState.currentPage > 0 -> goToPage(pagerState.currentPage - 1)
+            else -> onExit()
+        }
+    }
 
     // 进入页面先立即渲染；只有快照就是当前曲目时才套用，避免刚切歌时显示上一首
     LaunchedEffect(Unit) {
@@ -220,7 +245,6 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
         cover = null
         lyrics = emptyList()
         lyricsLoading = false
-        showLyrics = false
         val song = ui.song ?: return@LaunchedEffect
         lyricOffset = LyricOffsetStore.offset(context, song.data)
         AlbumArtLoader.load(song) { bmp -> cover = bmp }
@@ -281,182 +305,362 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
             IpodStatusBar(
                 playing = ui.playing,
                 batteryPercent = batteryPercent,
-                onLyrics = { showLyrics = true }
+                onLyrics = { goToPage(2) }
             )
 
-            Column(
-                Modifier
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
                     .graphicsLayer {
                         alpha = enter.value
                         translationY = (1f - enter.value) * 18f
-                    }
-            ) {
-            // ── 封面与歌曲信息居中（0.10.6：与 iPod 一致，不再左图右文）──
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Box(
-                    Modifier
-                        .size(120.dp)
-                        .shadow(3.dp, RoundedCornerShape(5.dp))
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(Color(0xFFF1F1F4))
-                        .border(1.dp, Color(0xFFE3E3E8), RoundedCornerShape(5.dp))
-                        // 0.10.6：封面手势（借鉴 Spotify 手表版）—— 单击播放暂停、双击下一首、
-                        // 长按进歌曲详情（原来点封面进详情的行为移到长按）。
-                        // 这里只用一个 combinedClickable，不再叠 clickable，避免两套点击手势打架。
-                        // 注意：为了区分单击 / 双击，单击会在系统双击判定时间（约 300ms）之后才触发
-                        .combinedClickable(
-                            onClick = { MusicService.send(context, MusicService.ACTION_TOGGLE) },
-                            onDoubleClick = { MusicService.send(context, MusicService.ACTION_NEXT) },
-                            onLongClick = {
-                                context.startActivity(
-                                    android.content.Intent(context, SongDetailsActivity::class.java).apply {
-                                        putExtra(SongDetailsActivity.EXTRA_SONG_PATH, song.data)
+                    },
+                reverseLayout = true
+            ) { page ->
+                when (page) {
+                    // ── 第 1 页：封面 ──
+                    0 -> Column(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Spacer(Modifier.weight(0.35f))
+                        Box(
+                            Modifier
+                                .size(280.dp)
+                                .shadow(4.dp, RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(Color(0xFFF1F1F4))
+                                .border(1.dp, Color(0xFFE3E3E8), RoundedCornerShape(6.dp))
+                                .combinedClickable(
+                                    onClick = { MusicService.send(context, MusicService.ACTION_TOGGLE) },
+                                    onDoubleClick = { MusicService.send(context, MusicService.ACTION_NEXT) },
+                                    onLongClick = {
+                                        context.startActivity(
+                                            android.content.Intent(context, SongDetailsActivity::class.java).apply {
+                                                putExtra(SongDetailsActivity.EXTRA_SONG_PATH, song.data)
+                                            }
+                                        )
                                     }
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val bmp = cover
+                            if (bmp != null) {
+                                Image(
+                                    bitmap = bmp.asImageBitmap(),
+                                    contentDescription = null,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentScale = ContentScale.Crop
+                                )
+                            } else {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_cover_note),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(64.dp),
+                                    tint = IpodTertiary
                                 )
                             }
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    val bmp = cover
-                    if (bmp != null) {
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
+                        }
+                        Box(
+                            Modifier
+                                .padding(top = 2.dp)
+                                .width(230.dp)
+                                .height(8.dp)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color(0x14000000), Color.Transparent)
+                                    ),
+                                    RoundedCornerShape(0.dp, 0.dp, 5.dp, 5.dp)
+                                )
                         )
-                    } else {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_cover_note),
-                            contentDescription = null,
-                            modifier = Modifier.size(38.dp),
-                            tint = IpodTertiary
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            text = song.title.ifBlank { "未知歌曲" },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { goToPage(2) },
+                            style = MimuTheme.body(20.sp, IpodInk)
+                                .copy(fontWeight = FontWeight.SemiBold),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = song.artist.ifBlank { "未知艺术家" },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { goToPage(2) },
+                            style = MimuTheme.body(13.sp, IpodSecondary),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (song.album.isNotBlank()) {
+                            Text(
+                                text = song.album,
+                                modifier = Modifier.fillMaxWidth(),
+                                style = MimuTheme.body(10.sp, IpodTertiary),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Text(
+                            text = "向右滑 · 播放器",
+                            style = MimuTheme.body(9.5.sp, IpodTertiary)
                         )
                     }
-                }
-                // 封面下缘的淡淡倒影：iPod.js 一类开源播放器的经典处理，只要一点点
-                Box(
-                    Modifier
-                        .padding(top = 2.dp)
-                        .width(98.dp)
-                        .height(7.dp)
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color(0x14000000), Color.Transparent)
-                            ),
-                            RoundedCornerShape(0.dp, 0.dp, 4.dp, 4.dp)
+
+                    // ── 第 2 页：转盘播放器 ──
+                    1 -> Column(
+                        Modifier
+                            .fillMaxSize()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = song.title.ifBlank { "未知歌曲" },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { goToPage(2) },
+                            style = MimuTheme.body(18.sp, IpodInk)
+                                .copy(fontWeight = FontWeight.SemiBold),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                )
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    text = song.title.ifBlank { "未知歌曲" },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showLyrics = true },
-                    style = MimuTheme.body(17.sp, IpodInk)
-                        .copy(fontWeight = FontWeight.SemiBold),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Text(
-                    text = song.artist.ifBlank { "未知艺术家" },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { showLyrics = true },
-                    style = MimuTheme.body(12.sp, IpodSecondary),
-                    textAlign = TextAlign.Center,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (song.album.isNotBlank()) {
-                    Text(
-                        text = song.album,
-                        modifier = Modifier.fillMaxWidth(),
-                        style = MimuTheme.body(10.sp, IpodTertiary),
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                        Text(
+                            text = song.artist.ifBlank { "未知艺术家" },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { goToPage(2) },
+                            style = MimuTheme.body(11.5.sp, IpodSecondary),
+                            textAlign = TextAlign.Center,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (song.album.isNotBlank()) {
+                            Text(
+                                text = song.album,
+                                modifier = Modifier.fillMaxWidth(),
+                                style = MimuTheme.body(9.5.sp, IpodTertiary),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Box(
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                                .height(1.dp)
+                                .background(Color(0xFFEDEDF0))
+                        )
+                        Box(Modifier.padding(top = 4.dp)) {
+                            IpodSeekBar(
+                                progress = progress,
+                                onScrub = { dragProgress = it },
+                                onCommit = { value ->
+                                    dragProgress = null
+                                    if (duration > 0) {
+                                        MusicService.send(context, MusicService.ACTION_SEEK) {
+                                            putExtra(MusicService.EXTRA_SEEK_MS, (value * duration).toLong())
+                                        }
+                                    }
+                                }
+                            )
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(
+                                text = formatTime((progress * duration).toInt()),
+                                style = MimuTheme.body(10.sp, IpodSecondary)
+                            )
+                            // 经典 iPod：右侧是剩余时间（带负号）
+                            Text(
+                                text = if (duration > 0) {
+                                    "-" + formatTime(
+                                        (duration - (progress * duration).toInt()).coerceAtLeast(0)
+                                    )
+                                } else {
+                                    "--:--"
+                                },
+                                style = MimuTheme.body(10.sp, IpodSecondary)
+                            )
+                        }
+                        Spacer(Modifier.weight(1f))
+                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            ClickWheel(
+                                diameter = 238.dp,
+                                playing = ui.playing,
+                                onMenu = { showMenu = true },
+                                onPrev = { MusicService.send(context, MusicService.ACTION_PREV) },
+                                onNext = { MusicService.send(context, MusicService.ACTION_NEXT) },
+                                onPlayPause = { MusicService.send(context, MusicService.ACTION_TOGGLE) },
+                                onVolume = { delta ->
+                                    volumeAcc += delta
+                                    val step = (volumeAcc / 30f).toInt()
+                                    if (step != 0) {
+                                        val next = (volume + step).coerceIn(0, maxVolume)
+                                        if (next != volume) {
+                                            audio.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
+                                            volume = next
+                                            showVolume = true
+                                            volumeTick++
+                                        }
+                                        volumeAcc -= step * 30f
+                                    }
+                                }
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                    }
+
+                    // ── 第 3 页：歌词 ──
+                    else -> {
+                        val listState = rememberLazyListState()
+                        val cur = remember(lyrics, ui.position, lyricOffset) {
+                            val pos = ui.position.toLong() + lyricOffset
+                            lyrics.indexOfLast { it.timeMs != null && it.timeMs <= pos }
+                        }
+                        LaunchedEffect(cur, pagerState.currentPage) {
+                            if (pagerState.currentPage == 2 && cur >= 0) {
+                                listState.animateScrollToItem((cur - 2).coerceAtLeast(0))
+                            }
+                        }
+                        Column(
+                            Modifier
+                                .fillMaxSize()
+                                .padding(horizontal = 12.dp, vertical = 4.dp)
+                        ) {
+                            Text(
+                                text = song.title.ifBlank { "歌词" },
+                                modifier = Modifier.fillMaxWidth(),
+                                style = MimuTheme.body(12.sp, IpodSecondary),
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (lyrics.isEmpty()) {
+                                Box(
+                                    Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (lyricsLoading) {
+                                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                            Text(
+                                                text = "正在获取歌词…",
+                                                style = MimuTheme.body(12.sp, IpodSecondary)
+                                            )
+                                            Spacer(Modifier.height(10.dp))
+                                            LyricProgressBar(color = IpodInk)
+                                        }
+                                    } else {
+                                        Text(
+                                            text = "未找到歌词\n可将同名 .lrc 放在歌曲同目录，或联网自动查询",
+                                            style = MimuTheme.body(12.sp, IpodSecondary),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            } else {
+                                LazyColumn(
+                                    state = listState,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth(),
+                                    contentPadding = PaddingValues(vertical = 6.dp)
+                                ) {
+                                    itemsIndexed(lyrics) { index, line ->
+                                        val isCurrent = index == cur
+                                        Text(
+                                            text = line.text.ifBlank { " " },
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .then(
+                                                    if (line.timeMs != null) {
+                                                        Modifier.clickable {
+                                                            MusicService.send(context, MusicService.ACTION_SEEK) {
+                                                                putExtra(
+                                                                    MusicService.EXTRA_SEEK_MS,
+                                                                    (line.timeMs ?: 0L).coerceAtLeast(0L)
+                                                                )
+                                                            }
+                                                        }
+                                                    } else Modifier
+                                                )
+                                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                            style = MimuTheme.body(
+                                                if (isCurrent) 16.sp else 12.sp,
+                                                if (isCurrent) lyricAccent else IpodTertiary
+                                            ),
+                                            textAlign = TextAlign.Center,
+                                            maxLines = if (isCurrent) 3 else 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 2.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                CalibChip("提前 0.5s") { adjustLyricOffset(500) }
+                                Text(
+                                    text = offsetLabel(lyricOffset),
+                                    modifier = Modifier.padding(horizontal = 8.dp),
+                                    style = MimuTheme.body(11.sp, IpodInk)
+                                )
+                                CalibChip("延后 0.5s") { adjustLyricOffset(-500) }
+                            }
+                            if (lyricOffset != 0) {
+                                Text(
+                                    text = "点此复位",
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { adjustLyricOffset(-lyricOffset) },
+                                    style = MimuTheme.body(9.sp, IpodSecondary),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            Text(
+                                text = "点歌词可跳转 · 校正按歌曲记忆",
+                                modifier = Modifier.fillMaxWidth(),
+                                style = MimuTheme.body(9.sp, IpodTertiary),
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
                 }
             }
 
-            // ── 分隔线 + 进度条 ──
-            Box(
+            // 页码点：reverseLayout 下索引大的在左，封面（0）在右
+            Row(
                 Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp)
-                    .height(1.dp)
-                    .background(Color(0xFFEDEDF0))
-            )
-            Box(Modifier.padding(top = 5.dp)) {
-                IpodSeekBar(
-                    progress = progress,
-                    onScrub = { dragProgress = it },
-                    onCommit = { value ->
-                        dragProgress = null
-                        if (duration > 0) {
-                            MusicService.send(context, MusicService.ACTION_SEEK) {
-                                putExtra(MusicService.EXTRA_SEEK_MS, (value * duration).toLong())
-                            }
-                        }
-                    }
-                )
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    text = formatTime((progress * duration).toInt()),
-                    style = MimuTheme.body(10.sp, IpodSecondary)
-                )
-                // 经典 iPod 的时间显示：左侧已播放，右侧是「剩余时间」（带负号）
-                Text(
-                    text = if (duration > 0) {
-                        "-" + formatTime(
-                            (duration - (progress * duration).toInt()).coerceAtLeast(0)
-                        )
-                    } else {
-                        "--:--"
-                    },
-                    style = MimuTheme.body(10.sp, IpodSecondary)
-                )
-            }
-
-            Spacer(Modifier.weight(1f))
-
-            // ── 点击转盘 ──
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                ClickWheel(
-                    diameter = 186.dp,
-                    playing = ui.playing,
-                    onMenu = { showMenu = true },
-                    onPrev = { MusicService.send(context, MusicService.ACTION_PREV) },
-                    onNext = { MusicService.send(context, MusicService.ACTION_NEXT) },
-                    onPlayPause = { MusicService.send(context, MusicService.ACTION_TOGGLE) },
-                    onVolume = { delta ->
-                        volumeAcc += delta
-                        val step = (volumeAcc / 30f).toInt()
-                        if (step != 0) {
-                            val next = (volume + step).coerceIn(0, maxVolume)
-                            if (next != volume) {
-                                audio.setStreamVolume(AudioManager.STREAM_MUSIC, next, 0)
-                                volume = next
-                                showVolume = true
-                                volumeTick++
-                            }
-                            volumeAcc -= step * 30f
-                        }
-                    }
-                )
-            }
-            Spacer(Modifier.height(4.dp))
+                    .padding(vertical = 3.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                for (i in pageCount - 1 downTo 0) {
+                    val active = i == pagerState.currentPage
+                    Box(
+                        Modifier
+                            .padding(horizontal = 3.dp)
+                            .size(if (active) 7.dp else 4.dp)
+                            .clip(CircleShape)
+                            .background(if (active) IpodInk else IpodWheelLine)
+                    )
+                }
             }
         }
 
@@ -514,7 +718,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                 },
                 onLyrics = {
                     showMenu = false
-                    showLyrics = true
+                    goToPage(2)
                 },
                 onDetails = {
                     showMenu = false
@@ -529,134 +733,6 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
         }
 
         // ── 歌词层：三行（上一行 / 当前行 / 下一行） ──
-        if (showLyrics) {
-            val listState = rememberLazyListState()
-            // 高亮位置 = 播放位置 + 校正偏移（正 = 提前），偏移按歌曲记忆
-            val cur = remember(lyrics, ui.position, lyricOffset) {
-                val pos = ui.position.toLong() + lyricOffset
-                lyrics.indexOfLast { it.timeMs != null && it.timeMs <= pos }
-            }
-            LaunchedEffect(showLyrics, cur) {
-                if (cur >= 0) listState.animateScrollToItem((cur - 2).coerceAtLeast(0))
-            }
-            Column(
-                Modifier
-                    .fillMaxSize()
-                    .background(Color(0xF7FFFFFF))
-                    .padding(horizontal = 12.dp, vertical = 6.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = song.title.ifBlank { "歌词" },
-                        modifier = Modifier.weight(1f),
-                        style = MimuTheme.body(12.sp, IpodSecondary),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "收起",
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { showLyrics = false }
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                        style = MimuTheme.body(10.sp, IpodInk)
-                    )
-                }
-                if (lyrics.isEmpty()) {
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (lyricsLoading) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "正在获取歌词…",
-                                    style = MimuTheme.body(12.sp, IpodSecondary)
-                                )
-                                Spacer(Modifier.height(10.dp))
-                                LyricProgressBar(color = IpodInk)
-                            }
-                        } else {
-                            Text(
-                                text = "未找到歌词\n可将同名 .lrc 放在歌曲同目录，或联网自动查询",
-                                style = MimuTheme.body(12.sp, IpodSecondary),
-                                textAlign = TextAlign.Center
-                            )
-                        }
-                    }
-                } else {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth(),
-                        contentPadding = PaddingValues(vertical = 8.dp)
-                    ) {
-                        itemsIndexed(lyrics) { index, line ->
-                            val isCurrent = index == cur
-                            Text(
-                                text = line.text.ifBlank { " " },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .then(
-                                        if (line.timeMs != null) {
-                                            Modifier.clickable {
-                                                MusicService.send(context, MusicService.ACTION_SEEK) {
-                                                    putExtra(MusicService.EXTRA_SEEK_MS, (line.timeMs ?: 0L).coerceAtLeast(0L))
-                                                }
-                                            }
-                                        } else Modifier
-                                    )
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                style = MimuTheme.body(
-                                    if (isCurrent) 16.sp else 12.sp,
-                                    // 当前行用封面主色（没有封面 / 太暗太浅时是 iPod 墨色）
-                                    if (isCurrent) lyricAccent else IpodTertiary
-                                ),
-                                textAlign = TextAlign.Center,
-                                maxLines = if (isCurrent) 3 else 2,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-                // 底部：歌词校正（按歌曲记忆，与 MIMUX 页相同）
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
-                ) {
-                    CalibChip("提前 0.5s") { adjustLyricOffset(500) }
-                    Text(
-                        text = offsetLabel(lyricOffset),
-                        modifier = Modifier.padding(horizontal = 8.dp),
-                        style = MimuTheme.body(11.sp, IpodInk)
-                    )
-                    CalibChip("延后 0.5s") { adjustLyricOffset(-500) }
-                }
-                if (lyricOffset != 0) {
-                    Text(
-                        text = "点此复位",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { adjustLyricOffset(-lyricOffset) },
-                        style = MimuTheme.body(9.sp, IpodSecondary),
-                        textAlign = TextAlign.Center
-                    )
-                }
-                Text(
-                    text = "点歌词可跳转 · 校正按歌曲记忆",
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MimuTheme.body(9.sp, IpodTertiary),
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-
         // ── 倍速弹层（0.10.6：Compose 版，替代 View 版 SpeedPickerDialog）──
         // 本页没有套 MimuTheme，弹层里的 miuix 控件需要 MiuixTheme 取色，所以只在弹层外包一层 Wrap
         if (showSpeed) {
@@ -804,45 +880,64 @@ private fun ClickWheel(
         Modifier
             .size(diameter)
             .pointerInput(Unit) {
-                detectTapGestures { offset ->
-                    val s = size.width.toFloat()
-                    val d = offset - Offset(s / 2f, s / 2f)
-                    if (d.getDistance() < s * 0.19f) {
-                        onPlayPause()
-                        return@detectTapGestures
-                    }
-                    val deg = ((Math.toDegrees(atan2(d.y, d.x).toDouble()) + 360) % 360).toFloat()
-                    when {
-                        deg < 45f || deg >= 315f -> onNext()      // 右
-                        deg < 135f -> onPlayPause()               // 下
-                        deg < 225f -> onPrev()                    // 左
-                        else -> onMenu()                          // 上
-                    }
-                }
-            }
-            .pointerInput(Unit) {
-                var last = 0f
-                // 从中心确认键开始的拖动不调音量，避免「点播放」时误触音量
-                var fromCenter = false
-                detectDragGestures(
-                    onDragStart = { off ->
-                        fromCenter = (off - Offset(size.width / 2f, size.height / 2f))
-                            .getDistance() < size.width * 0.19f
-                        last = angleOf(off, size.width.toFloat())
-                    },
-                    onDrag = { change, _ ->
-                        if (!fromCenter) {
-                            val a = angleOf(change.position, size.width.toFloat())
-                            var delta = a - last
+                // 一个手势入口同时处理「点按」和「沿环拖动调音量」。
+                // 横向意图（左右滑）不消费事件，留给外层 HorizontalPager 翻页；
+                // 纵向 / 绕环拖动才消费，避免转盘把翻页手势吃掉。
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    val side = size.width.toFloat()
+                    val center = Offset(side / 2f, side / 2f)
+                    val downVec = down.position - center
+                    val inCenter = downVec.getDistance() < side * 0.19f
+                    var lastAngle = angleOf(down.position, side)
+                    var dragging = false
+                    var horizontal = false
+                    var released = false
+                    while (true) {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        if (!change.pressed) {
+                            released = true
+                            break
+                        }
+                        if (!dragging) {
+                            val moved = (change.position - down.position).getDistance()
+                            if (moved > viewConfiguration.touchSlop) {
+                                val dx = change.position.x - down.position.x
+                                val dy = change.position.y - down.position.y
+                                if (kotlin.math.abs(dx) > kotlin.math.abs(dy) * 1.2f) {
+                                    // 横向滑动：交还给外层 Pager，不消费
+                                    horizontal = true
+                                    break
+                                }
+                                dragging = true
+                                lastAngle = angleOf(change.position, side)
+                            }
+                        } else {
+                            val a = angleOf(change.position, side)
+                            var delta = a - lastAngle
                             if (delta > 180f) delta -= 360f
                             if (delta < -180f) delta += 360f
-                            last = a
-                            onVolume(delta)
+                            lastAngle = a
+                            if (!inCenter) onVolume(delta)
+                            change.consume()
                         }
-                    },
-                    onDragEnd = { fromCenter = false },
-                    onDragCancel = { fromCenter = false }
-                )
+                    }
+                    if (!dragging && !horizontal && released) {
+                        when {
+                            inCenter -> onPlayPause()
+                            else -> {
+                                val deg = ((Math.toDegrees(atan2(downVec.y, downVec.x).toDouble()) + 360) % 360).toFloat()
+                                when {
+                                    deg < 45f || deg >= 315f -> onNext()      // 右
+                                    deg < 135f -> onPlayPause()               // 下
+                                    deg < 225f -> onPrev()                    // 左
+                                    else -> onMenu()                          // 上
+                                }
+                            }
+                        }
+                    }
+                }
             }
     ) {
         Canvas(Modifier.fillMaxSize()) {

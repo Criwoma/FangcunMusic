@@ -97,14 +97,12 @@ class SongDetailsActivity : AppCompatActivity() {
 @Composable
 private fun SongDetailsScreen(song: Song, onBack: () -> Unit) {
     var cover by remember { mutableStateOf<Bitmap?>(null) }
-    var backdrop by remember { mutableStateOf<Bitmap?>(null) }
     var info by remember { mutableStateOf<TrackInfo?>(null) }
     var infoLoaded by remember { mutableStateOf(false) }
     var netCover by remember { mutableStateOf<Bitmap?>(null) }
 
     LaunchedEffect(song.data) {
         AlbumArtLoader.load(song) { bmp -> cover = bmp }
-        BlurBackdropLoader.load(song, 16) { bmp -> backdrop = bmp }
         MusicBrainzClient.load(song) { ti ->
             info = ti
             infoLoaded = true
@@ -122,16 +120,6 @@ private fun SongDetailsScreen(song: Song, onBack: () -> Unit) {
             .fillMaxSize()
             .background(Color(0xFFF2F3F5))
     ) {
-        backdrop?.let { bmp ->
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-                alpha = 0.22f
-            )
-        }
-
         Column(
             Modifier
                 .fillMaxSize()

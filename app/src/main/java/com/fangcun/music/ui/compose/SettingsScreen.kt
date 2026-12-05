@@ -44,10 +44,6 @@ fun SettingsScreen(
     onThemeModeChange: (Int) -> Unit,
     playerStyle: Int,
     onPlayerStyleChange: (Int) -> Unit,
-    backdropEnabled: Boolean,
-    onBackdropEnabledChange: (Boolean) -> Unit,
-    backdropRadius: Int,
-    onBackdropRadiusChange: (Int) -> Unit,
     sleepMinutes: Int,
     onSleepMinutesChange: (Int) -> Unit,
     coverFlowSkipSingleAlbum: Boolean,
@@ -107,25 +103,6 @@ fun SettingsScreen(
                         options = listOf("MIMUX 播放器", "iPod 转盘", "Cover Flow"),
                         selectedIndex = styleIndex(playerStyle),
                         onSelect = { onPlayerStyleChange(styleValue(it)) }
-                    )
-                }
-            }
-
-            // ── 封面背景 ──
-            item { SmallTitle(text = "封面背景") }
-            item {
-                Card(Modifier.fillMaxWidth()) {
-                    SuperSwitch(
-                        title = "模糊封面背景",
-                        summary = "用当前歌曲封面模糊后作为播放页背景",
-                        checked = backdropEnabled,
-                        onCheckedChange = onBackdropEnabledChange
-                    )
-                    MimuxDropdownRow(
-                        title = "模糊程度",
-                        options = listOf("轻", "标准", "重"),
-                        selectedIndex = backdropIndex(backdropRadius),
-                        onSelect = { onBackdropRadiusChange(backdropValue(it)) }
                     )
                 }
             }
@@ -241,19 +218,6 @@ private fun styleValue(index: Int): Int = when (index) {
     1 -> ThemeManager.STYLE_IPOD
     2 -> ThemeManager.STYLE_COVERFLOW
     else -> ThemeManager.STYLE_MIMUX
-}
-
-/** 模糊档位：轻 6 / 标准 12 / 重 20 */
-private fun backdropIndex(radius: Int): Int = when {
-    radius <= 8 -> 0
-    radius >= 16 -> 2
-    else -> 1
-}
-
-private fun backdropValue(index: Int): Int = when (index) {
-    0 -> 6
-    2 -> 20
-    else -> 12
 }
 
 /** 睡眠档位：关闭 / 15 / 30 / 60 分钟 */
