@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -399,137 +398,52 @@ fun PlaylistScreen(
     // ── 「更多」菜单：改名 / 删除 ──
     val menu = menuTarget
     if (menu != null) {
-        AlertDialog(
-            onDismissRequest = { menuTarget = null },
-            title = { Text(text = menu, fontSize = 14.sp) },
-            text = {
-                Column {
-                    Text(
-                        text = stringResource(R.string.pl_rename),
-                        fontSize = 14.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                menuTarget = null
-                                renameTarget = menu
-                                renameText = menu
-                                renameHint = null
-                            }
-                            .padding(vertical = 10.dp)
-                    )
-                    Text(
-                        text = stringResource(R.string.pl_delete),
-                        fontSize = 14.sp,
-                        color = c.error,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                menuTarget = null
-                                deleteTarget = menu
-                            }
-                            .padding(vertical = 10.dp)
-                    )
+        MimuxMenuDialog(
+            title = menu,
+            items = listOf(
+                MimuxMenuItem(stringResource(R.string.pl_rename)) {
+                    renameTarget = menu
+                    renameText = menu
+                    renameHint = null
+                },
+                MimuxMenuItem(stringResource(R.string.pl_delete), danger = true) {
+                    deleteTarget = menu
                 }
-            },
-            confirmButton = {
-                Text(
-                    text = stringResource(R.string.pl_cancel),
-                    fontSize = 13.sp,
-                    color = c.primary,
-                    modifier = Modifier
-                        .clickable { menuTarget = null }
-                        .padding(8.dp)
-                )
-            }
+            ),
+            onDismiss = { menuTarget = null }
         )
     }
 
     // ── 改名对话框 ──
     val rename = renameTarget
     if (rename != null) {
-        AlertDialog(
-            onDismissRequest = { renameTarget = null },
-            title = { Text(text = stringResource(R.string.pl_rename_title), fontSize = 14.sp) },
-            text = {
-                Column {
-                    Card(Modifier.fillMaxWidth()) {
-                        InputField(
-                            query = renameText,
-                            onQueryChange = {
-                                renameText = it
-                                renameHint = null
-                            },
-                            onSearch = { submitRename() },
-                            expanded = true,
-                            onExpandedChange = { },
-                            modifier = Modifier.fillMaxWidth(),
-                            label = stringResource(R.string.pl_name_hint)
-                        )
-                    }
-                    val hint = renameHint
-                    if (hint != null) {
-                        Text(
-                            text = hint,
-                            fontSize = 11.sp,
-                            color = c.error,
-                            modifier = Modifier.padding(top = 6.dp)
-                        )
-                    }
-                }
+        MimuxInputDialog(
+            title = stringResource(R.string.pl_rename_title),
+            message = "",
+            initial = renameText,
+            confirmText = stringResource(R.string.pl_ok),
+            dismissText = stringResource(R.string.pl_cancel),
+            label = stringResource(R.string.pl_name_hint),
+            errorText = renameHint,
+            onValueChange = {
+                renameText = it
+                renameHint = null
             },
-            confirmButton = {
-                Text(
-                    text = stringResource(R.string.pl_ok),
-                    fontSize = 13.sp,
-                    color = c.primary,
-                    modifier = Modifier
-                        .clickable { submitRename() }
-                        .padding(8.dp)
-                )
-            },
-            dismissButton = {
-                Text(
-                    text = stringResource(R.string.pl_cancel),
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .clickable { renameTarget = null }
-                        .padding(8.dp)
-                )
-            }
+            onConfirm = { submitRename() },
+            onDismiss = { renameTarget = null }
         )
     }
 
     // ── 删除确认 ──
     val deleting = deleteTarget
     if (deleting != null) {
-        AlertDialog(
-            onDismissRequest = { deleteTarget = null },
-            title = { Text(text = stringResource(R.string.pl_delete_title), fontSize = 14.sp) },
-            text = {
-                Text(
-                    text = stringResource(R.string.pl_delete_confirm_fmt, deleting),
-                    fontSize = 12.sp
-                )
-            },
-            confirmButton = {
-                Text(
-                    text = stringResource(R.string.pl_delete),
-                    fontSize = 13.sp,
-                    color = c.error,
-                    modifier = Modifier
-                        .clickable { submitDelete() }
-                        .padding(8.dp)
-                )
-            },
-            dismissButton = {
-                Text(
-                    text = stringResource(R.string.pl_cancel),
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .clickable { deleteTarget = null }
-                        .padding(8.dp)
-                )
-            }
+        MimuxDialog(
+            title = stringResource(R.string.pl_delete_title),
+            message = stringResource(R.string.pl_delete_confirm_fmt, deleting),
+            confirmText = stringResource(R.string.pl_delete),
+            dismissText = stringResource(R.string.pl_cancel),
+            onConfirm = { submitDelete() },
+            onDismiss = { deleteTarget = null }
         )
     }
 }

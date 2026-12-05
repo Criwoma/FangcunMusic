@@ -30,14 +30,12 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -82,10 +80,9 @@ import com.fangcun.music.player.PlayMode
 import com.fangcun.music.player.PlaylistManager
 import com.fangcun.music.ui.compose.MimuTheme
 import com.fangcun.music.ui.compose.SpeedSheet
+import com.fangcun.music.ui.compose.warnIfMuted
 import java.util.Locale
 import kotlin.math.atan2
-import kotlin.math.min
-import kotlin.math.roundToInt
 
 /**
  * iPod 播放页（0.10.5 整页重写，Compose）。
@@ -455,8 +452,11 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                     showSpeed = true
                 },
                 onReverse = {
-                    MusicService.send(context, MusicService.ACTION_REVERSE)
                     showMenu = false
+                    // 开启倒放前先确认应用音量不是 0，否则听起来像「倒放坏了」
+                    if (ui.speed < 0f || !warnIfMuted(context)) {
+                        MusicService.send(context, MusicService.ACTION_REVERSE)
+                    }
                 },
                 onLyrics = {
                     showMenu = false

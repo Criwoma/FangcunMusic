@@ -6,7 +6,6 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -16,6 +15,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import com.fangcun.music.R
 import com.fangcun.music.data.TrashManager
+import com.fangcun.music.ui.compose.MimuxDialog
 import com.fangcun.music.ui.compose.MimuTheme
 import com.fangcun.music.ui.compose.TrashScreen
 
@@ -41,6 +41,10 @@ class TrashActivity : AppCompatActivity() {
     /** 回收站列表版本号：变更后自增以触发 Compose 刷新 */
     private val listVersion = mutableStateOf(0)
 
+    /** 确认弹层（0.10.8：Compose MIMUX，不再用系统 AlertDialog） */
+    private val restoreConfirm = mutableStateOf<TrashManager.TrashItem?>(null)
+    private val deleteConfirm = mutableStateOf<TrashManager.TrashItem?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -56,6 +60,36 @@ class TrashActivity : AppCompatActivity() {
                     onRestore = { item -> confirmRestore(item) },
                     onDeleteForever = { item -> confirmDeleteForever(item) }
                 )
+
+                restoreConfirm.value?.let { item ->
+                    val title = item.title.ifEmpty { getString(R.string.unknown_title) }
+                    MimuxDialog(
+                        title = getString(R.string.trash_restore),
+                        message = title,
+                        confirmText = getString(R.string.trash_restore),
+                        dismissText = getString(android.R.string.cancel),
+                        onDismiss = { restoreConfirm.value = null },
+                        onConfirm = {
+                            restoreConfirm.value = null
+                            performRestore(item)
+                        }
+                    )
+                }
+
+                deleteConfirm.value?.let { item ->
+                    val title = item.title.ifEmpty { getString(R.string.unknown_title) }
+                    MimuxDialog(
+                        title = getString(R.string.trash_delete_forever),
+                        message = getString(R.string.trash_delete_forever_confirm) + "\n\n" + title,
+                        confirmText = getString(R.string.trash_delete_forever),
+                        dismissText = getString(android.R.string.cancel),
+                        onDismiss = { deleteConfirm.value = null },
+                        onConfirm = {
+                            deleteConfirm.value = null
+                            performDeleteForever(item)
+                        }
+                    )
+                }
             }
         }
     }
@@ -79,39 +113,31 @@ class TrashActivity : AppCompatActivity() {
     }
 
     private fun showRestoreConfirm(item: TrashManager.TrashItem) {
-        val title = item.title.ifEmpty { getString(R.string.unknown_title) }
-        AlertDialog.Builder(mimuxDialogContext())
-            .setTitle(R.string.trash_restore)
-            .setMessage(title)
-            .setPositiveButton(R.string.trash_restore) { _, _ ->
-                val ok = TrashManager.restore(this, item)
-                Toast.makeText(
-                    this,
-                    if (ok) R.string.trash_restored else R.string.trash_restore_failed,
-                    Toast.LENGTH_SHORT
-                ).show()
-                listVersion.value++
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        restoreConfirm.value = item
+    }
+
+    private fun performRestore(item: TrashManager.TrashItem) {
+        val ok = TrashManager.restore(this, item)
+        Toast.makeText(
+            this,
+            if (ok) R.string.trash_restored else R.string.trash_restore_failed,
+            Toast.LENGTH_SHORT
+        ).show()
+        listVersion.value++
     }
 
     private fun confirmDeleteForever(item: TrashManager.TrashItem) {
-        val title = item.title.ifEmpty { getString(R.string.unknown_title) }
-        AlertDialog.Builder(mimuxDialogContext())
-            .setTitle(R.string.trash_delete_forever)
-            .setMessage(getString(R.string.trash_delete_forever_confirm) + "\n\n" + title)
-            .setPositiveButton(R.string.trash_delete_forever) { _, _ ->
-                val ok = TrashManager.deleteForever(this, item)
-                Toast.makeText(
-                    this,
-                    if (ok) R.string.trash_deleted else R.string.trash_delete_failed,
-                    Toast.LENGTH_SHORT
-                ).show()
-                listVersion.value++
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        deleteConfirm.value = item
+    }
+
+    private fun performDeleteForever(item: TrashManager.TrashItem) {
+        val ok = TrashManager.deleteForever(this, item)
+        Toast.makeText(
+            this,
+            if (ok) R.string.trash_deleted else R.string.trash_delete_failed,
+            Toast.LENGTH_SHORT
+        ).show()
+        listVersion.value++
     }
 
     override fun onRequestPermissionsResult(
@@ -125,10 +151,4 @@ class TrashActivity : AppCompatActivity() {
         }
     }
 
-    /** 对话框统一 MIMUX 浅色（AlertDialog 是独立窗口，不继承 Compose 主题）。
-     *  注意：这里必须用**完整**的对话框主题，不能把 ThemeOverlay 当基础主题 ——
-     *  overlay 缺少 alertDialogStyle / 按钮色属性，show() 时 inflate 按钮会崩
-     *  （2026-11-29 真机崩溃，与检查更新对话框同一根因，见 0.10.5 修复）。 */
-    private fun mimuxDialogContext(): android.content.Context =
-        android.view.ContextThemeWrapper(this, R.style.Theme_WatchMusic_Mimux_AlertDialog)
 }

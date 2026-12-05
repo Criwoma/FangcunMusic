@@ -1,38 +1,30 @@
 {
   "schema": 1,
-  "updated": "2026-11-29",
+  "updated": "2026-12-05",
   "providers": [
     {
-      "id": "radio-browser",
-      "name": "Radio Browser",
-      "desc": "全球公开网络电台目录，按点击量排序，无需账号与密钥。",
-      "license": "公开目录 · 电台流版权归各电台",
+      "id": "netease",
+      "name": "网易云音乐",
+      "desc": "国内曲库，搜索歌名或歌手后直接播放完整歌曲。",
+      "license": "公开网页接口 · 版权归各唱片公司",
       "needKey": false,
       "available": true
     },
     {
-      "id": "itunes-podcast",
-      "name": "iTunes 播客",
-      "desc": "Apple 播客公开目录，按节目搜索（即将支持）。",
-      "license": "Apple 公开目录条款",
+      "id": "kugou",
+      "name": "酷狗音乐",
+      "desc": "国内曲库，优先列出可直接播放的免费曲目。",
+      "license": "公开接口 · 版权归各唱片公司",
       "needKey": false,
-      "available": false
+      "available": true
     },
     {
-      "id": "ccmixter",
-      "name": "ccMixter",
-      "desc": "知识共享授权的音乐与混音作品（即将支持）。",
-      "license": "CC 系列许可",
+      "id": "kuwo",
+      "name": "酷我音乐",
+      "desc": "国内曲库，搜索后直接播放可用的曲目。",
+      "license": "公开接口 · 版权归各唱片公司",
       "needKey": false,
-      "available": false
-    },
-    {
-      "id": "jamendo",
-      "name": "Jamendo",
-      "desc": "独立音乐人作品库，需申请应用密钥（即将支持）。",
-      "license": "CC 授权 · 需应用密钥",
-      "needKey": true,
-      "available": false
+      "available": true
     }
   ]
 }

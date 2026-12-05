@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import androidx.activity.compose.BackHandler
 import android.graphics.Bitmap
 import android.os.Bundle
 import androidx.activity.compose.setContent
@@ -23,6 +24,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -80,6 +82,8 @@ import com.fangcun.music.player.PlayMode
 import com.fangcun.music.player.PlaylistManager
 import com.fangcun.music.ui.compose.MimuTheme
 import com.fangcun.music.ui.compose.SpeedSheet
+import com.fangcun.music.ui.compose.VolumeSheet
+import com.fangcun.music.ui.compose.warnIfMuted
 import java.util.Locale
 
 /**
@@ -131,25 +135,31 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
     var lyrics by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
     var showLyrics by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
+    var showVolume by remember { mutableStateOf(false) }
     var dragProgress by remember { mutableStateOf<Float?>(null) }
     // 歌词校正偏移（毫秒，正 = 提前）：按歌曲路径持久化，换歌重新读取
     var lyricOffset by remember { mutableIntStateOf(0) }
 
     // 进入页面先立即渲染（不用等第一次 300ms 广播）：当前曲目 + 服务端最近一次快照
     LaunchedEffect(Unit) {
-        PlaylistManager.current?.let { s ->
+        val current = PlaylistManager.current
+        current?.let { s ->
             ui = ui.copy(song = s, durationMs = s.duration.toInt())
         }
-        MusicService.lastSnapshot?.let { snap ->
-            ui = PlayerUiState(
-                song = snap.song,
-                playing = snap.playing,
-                positionMs = snap.position,
-                durationMs = snap.duration,
-                mode = snap.mode,
-                speed = snap.speed
-            )
-        }
+        // 只有快照就是当前曲目时才套用：切到在线流时首包可能要等一会儿，
+        // 若仍用上一首的快照会把刚点的歌覆盖掉，看起来像「点了没反应」。
+        MusicService.lastSnapshot
+            ?.takeIf { current != null && it.song.data == current.data }
+            ?.let { snap ->
+                ui = PlayerUiState(
+                    song = snap.song,
+                    playing = snap.playing,
+                    positionMs = snap.position,
+                    durationMs = snap.duration,
+                    mode = snap.mode,
+                    speed = snap.speed
+                )
+            }
     }
 
     // 状态广播 / 全局停止
@@ -247,6 +257,9 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
         label = "lyricAlpha"
     )
 
+    // 歌词面板打开时，返回键先收起它，而不是直接退出播放页
+    BackHandler(enabled = showLyrics) { showLyrics = false }
+
     Box(Modifier.fillMaxSize()) {
         // 背景：模糊封面（低透明度）+ 白色到浅灰的渐变，保证 MIMUX 浅色观感
         backdrop?.let { bmp ->
@@ -302,18 +315,17 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                     style = MimuTheme.body(12.sp, MimuTheme.TextSecondary),
                     textAlign = TextAlign.Center
                 )
-                // 0.10.5：右上角三个点 → 音量浮窗（与设置里的样式下拉同一套浮层）
+                // 0.10.5：右上角三个点 → 应用音量浮层（0.10.8 改为 MIMUX 控件）
                 Box(
                     Modifier
                         .size(34.dp)
                         .clip(CircleShape)
-                        .clickable {
-                            (context as? android.app.Activity)?.let { VolumeDialog.show(it) }
-                        },
+                        .clickable { showVolume = true },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        painter = painterResource(R.drawable.ic_more_vert),
+                        // 0.10.8：改成喇叭图标，避免被当成「更多」
+                        painter = painterResource(R.drawable.ic_volume),
                         contentDescription = "音量",
                         modifier = Modifier.size(18.dp),
                         tint = MimuTheme.TextPrimary
@@ -487,7 +499,10 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                     showSpeed = true
                 }
                 QuickPill(text = "倒放", active = ui.speed < 0f, modifier = Modifier.weight(1f)) {
-                    MusicService.send(context, MusicService.ACTION_REVERSE)
+                    // 开启倒放前先确认应用音量不是 0，否则听起来像「倒放坏了」
+                    if (ui.speed < 0f || !warnIfMuted(context)) {
+                        MusicService.send(context, MusicService.ACTION_REVERSE)
+                    }
                 }
                 QuickPill(text = "词", active = showLyrics, modifier = Modifier.weight(0.8f)) {
                     showLyrics = !showLyrics
@@ -509,6 +524,9 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                     .fillMaxSize()
                     .background(Color(0xF7FFFFFF))
                     .graphicsLayer { alpha = lyricAlpha }
+                    // 0.10.8 修复：歌词面板是整页浮层，必须吃掉未被歌词行接住的点击，
+                    // 否则收起动画期间点到空白会把触摸透传给底下的播放/切歌按钮。
+                    .pointerInput(Unit) { detectTapGestures { } }
             ) {
                 Column(
                     Modifier
@@ -622,6 +640,11 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                     )
                 }
             }
+        }
+
+        // ── 音量弹层（0.10.8：MIMUX Slider，替代系统 SeekBar）──
+        if (showVolume) {
+            VolumeSheet(onDismiss = { showVolume = false })
         }
 
         // ── 倍速弹层（0.10.6：Compose 版，替代 View 版 SpeedPickerDialog）──

@@ -2,6 +2,60 @@
 
 所有对用户可见的重要变更都记录在本文件。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本（项目实际使用 `x.y.z-beta` 后缀表示测试版）。
 
+## 0.10.8-beta (versionCode 24)
+
+### 新增
+
+- **在线听歌改用国内音源**：网易云音乐、酷狗音乐、酷我音乐，均免 key、免登录。
+  - 原来的 Radio Browser / ccMixter / Audius / iTunes / Jamendo 全部移除：目标设备网络下要么连不上，
+    要么切歌时长时间无响应。
+  - 网易云：搜索后用一次批量请求取播放地址，http 直链统一改写为 https。
+  - 酷狗 / 酷我：搜索后并发解析播放地址，付费或无版权的条目直接过滤，只保留能播的结果。
+- **在线听歌首页新增「最近播放 / 收藏」**：起播即记录（最多 30 条），每条结果右侧星标可收藏（最多 100 条），
+  全都存在 `player_prefs` 的 JSON 里，不额外建库。
+- **MIMUX 播放页音量入口**：右上角图标改为喇叭，点击打开 MIMUX 音量弹层（与 Cover Flow 共用 `VolumeSheet`）。
+- **Cover Flow 补齐播放器**：底部新增播放器面板 —— 当前曲目 + 专辑缩略图、可拖动进度条与时间、
+  上一首 / 播放暂停 / 下一首、播放模式切换、应用音量入口；正在播放的专辑封面右上角有蓝点标记。
+  不再出现「点进 Cover Flow 只能播放、没法操作」的情况。
+- **倒放防呆**：应用音量为 0 时打开倒放会先提示「倒放会没有声音」，避免误判为功能损坏。
+
+### 修复
+
+- **在线曲目切歌 / 进入播放页无响应（ANR）**：`MusicService.playSong()` 对 http(s) 流也调用同步
+  `MediaPlayer.prepare()`，源站不可达时会阻塞主线程十几秒直到 ANR。网络流改为 `prepareAsync()`，
+  首包到达后才起播、记录历史与刷新通知；本地文件仍保持同步 prepare。实机 ANR 堆栈已确认原因为
+  `MediaPlayer.prepare()` 阻塞在主线程。
+- **切到在线流时播放页仍显示上一首**：进入播放页会无条件套用服务端最近一次快照，缓冲期间看起来像
+  「点了没反应」。现在只有快照与当前曲目一致时才套用。
+- **歌词浮层点击穿透**：歌词面板是整页浮层，收起动画期间点到空白会把触摸透传给底下的播放 / 切歌按钮。
+  浮层根节点现在消费所有未被子控件接住的点击；返回键也会先收起歌词面板。
+- **在线歌词源更新**：优先 QQ 音乐（目标设备可直连、中文曲库全），LRCLIB 回退；QQ 接口补齐
+  `User-Agent` 与 `Referer`，修复 `retcode=-1310`。
+- **字体下载 / 导入全部失败**：`FontStore.looksLikeFont()` 的 TrueType 文件头判断写反了
+  （写成 `00 00 01 00`，正确是 `00 01 00 00`），所有 `.ttf` 都会被判成「不是字体」，
+  `.otf` 因为走 `OTTO` 分支才没受影响。已修正，导入与下载同时恢复。
+- **字体下载源改 jsDelivr**：原来直连 raw.githubusercontent.com / GitHub Release，
+  目标设备网络下会拿到被替换的 HTML。三个字体改走国内可直连的 jsDelivr CDN，
+  已真机验证得意黑 2.5 MB、霞鹜新晰黑 5.2 MB、Space Grotesk 133 KB 全部下载成功并可应用。
+
+### 改进
+
+- **在线音源代码拆分**：`OnlineTrack` 统一模型 + `OnlineHttp` 统一 HTTP + 各源独立 Api 文件；
+  `OnlineScreen` 只负责界面，不再硬编码某一个音源。
+- **清理死代码**：删除 `SpeedPickerDialog` / `dialog_speed.xml`、`SongAdapter` / `item_song.xml`、`Pinyin.kt`，
+  移除无引用的 `MAX_TURBO_SPEED`（实测记录保留为注释）。
+- **清理未使用的 import**：全项目扫描后移除了 MusicBrainzClient / TrashManager / MusicService /
+  SettingsActivity / LibraryScreen / SearchField / IpodPlayerActivity 等处不再引用的符号。
+- **音量弹层改用 MIMUX 控件**：原来的 `AlertDialog` + 系统 `SeekBar`（拖起来是设备默认绿色滑杆）
+  换成 Compose Dialog + miuix `Slider` / `TextButton`，与倍速弹层同一套观感；
+  删除 `ui/VolumeDialog.kt` 与 `layout/dialog_volume.xml`，`warnIfMuted()` 移到 `compose/VolumeSheet.kt`。
+- **全部原生对话框迁移到 MIMUX**：新增 `compose/MimuxDialog.kt`（普通确认 / 操作菜单 / 单行输入），
+  替换主界面删除确认、设置页更新与许可、队列清空、回收站恢复 / 永久删除、字体删除、
+  歌单改名 / 删除 / 更多菜单、在线听歌 Jamendo 密钥输入里的系统 `AlertDialog` 与 Material3 弹窗。
+- **Cover Flow 单曲专辑切歌**：设置 → 播放控制新增「单曲专辑自动跳下一张」（默认开启）。
+  专辑只有一首歌时，Cover Flow 里的上一首 / 下一首会切到相邻专辑并播放，不再原地绕回、
+  让用户以为切歌失效。
+
 ## 0.10.7-beta (versionCode 23)
 
 ### 新增
@@ -11,8 +65,9 @@
   - 左右拖动翻专辑，松手按弹簧吸附到最近一张；点侧边封面直接翻到那张。
   - **点中间封面浮出曲目弹窗**：底部卡片列出该专辑全部曲目，点任意一首即从该专辑开始播，右上角「播放全部」、右上角「×」或点遮罩收起。
   - 左上角 32dp 白底圆形返回按钮，视觉上明确是按钮（第一版只有一根细箭头，被反馈「没有退出方法」）。
-  - **不要 iOS 6 的拟物材质**：银灰渐变栏、玻璃高光、封面倒影全部去掉，改用 HyperOS 语言 ——
-    浅灰页底、白色圆角卡片 + 柔和投影、蓝色强调、细分割线。整页套 `MimuTheme.Wrap`（含全局字体与 1.18 字号放大）。
+  - **不要 iOS 6 的银灰渐变栏**：页面骨架改用 HyperOS 语言 ——
+    浅灰页底、白色圆角卡片 + 柔和投影、蓝色强调、细分割线。**封面倒影与斜向玻璃高光保留**
+    （Cover Flow 的观感来源，用户明确纠正过「倒影和高光都要」）。整页套 `MimuTheme.Wrap`（含全局字体与 1.18 字号放大）。
   - 入口：设置 → 播放器样式 → Cover Flow；首次启动向导的样式步骤也加了这个选项。
   - 实现取舍：只渲染中心 ±3.6 张（再远看不见）；绘制顺序按「由远到近」，中心封面天然压在最上层。
 

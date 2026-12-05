@@ -91,10 +91,13 @@ object FontStore {
      * 只收 OFL / 可自用授权的字体，且都是「单个 .ttf 直链」——
      * 不做 zip 解包：手表上内存紧张，能少一层就少一层。
      *
-     * 得意黑：官方 Release 只发 zip（smiley-sans-v2.0.1.zip），仓库里也没有 ttf；
-     *        这里取 deepin 社区镜像仓库里的同名 ttf（同一文件、OFL-1.1）。
-     * 霞鹜新晰黑：用 releases/latest/download 固定入口，作者发新版本时不必改代码。
-     * Space Grotesk：Google Fonts 官方仓库的 ofl 目录，133 KB，适合手表。
+     * 0.10.8 修复：原来三套都直连 raw.githubusercontent.com / GitHub Release。
+     * 目标设备在国内网络下会拿到被运营商/代理替换的 HTML（进度能到 100%，
+     * 但文件头不是字体，界面报「下载内容不是字体」）。全部改走 jsDelivr CDN，
+     * 它在国内有节点，且分别镜像 GitHub 仓库与 npm 包：
+     * - 得意黑：deepin 社区镜像仓库（OFL-1.1），jsDelivr gh 路径；
+     * - 霞鹜新晰黑：npm 包 @fontpkg/lxgw-neo-xi-hei 内的完整 ttf（OFL-1.1）；
+     * - Space Grotesk：Google Fonts 官方仓库的 ofl 目录。
      */
     val DOWNLOADABLE: List<FontItem> = listOf(
         FontItem(
@@ -102,7 +105,7 @@ object FontStore {
             name = "得意黑 Smiley Sans",
             author = "atelier-anchor · 得意黑项目组",
             license = "SIL Open Font License 1.1",
-            url = "https://raw.githubusercontent.com/deepin-community/fonts-smiley-sans/master/SmileySans-Oblique.ttf",
+            url = "https://cdn.jsdelivr.net/gh/deepin-community/fonts-smiley-sans@master/SmileySans-Oblique.ttf",
             fileName = "SmileySans-Oblique.ttf",
             sizeBytes = 2_629_764L
         ),
@@ -111,16 +114,16 @@ object FontStore {
             name = "霞鹜新晰黑 LXGW Neo XiHei",
             author = "lxgw（霞鹜）",
             license = "SIL Open Font License 1.1",
-            url = "https://github.com/lxgw/LxgwNeoXiHei/releases/latest/download/LXGWNeoXiHei.ttf",
+            url = "https://cdn.jsdelivr.net/npm/@fontpkg/lxgw-neo-xi-hei@1.110.0/LXGWNeoXiHei.ttf",
             fileName = "LXGWNeoXiHei.ttf",
-            sizeBytes = 7_475_784L
+            sizeBytes = 5_470_824L
         ),
         FontItem(
             id = "space_grotesk",
             name = "Space Grotesk",
             author = "Florian Karsten",
             license = "SIL Open Font License 1.1",
-            url = "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
+            url = "https://cdn.jsdelivr.net/gh/google/fonts@main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf",
             fileName = "SpaceGrotesk.ttf",
             sizeBytes = 136_676L
         )
@@ -432,8 +435,10 @@ object FontStore {
                 return DownloadResult.Cancelled
             }
             if (!looksLikeFont(tmp)) {
+                // 带上字节数，方便区分「被代理换成 HTML」和「0 字节空文件」
+                val size = tmp.length()
                 tmp.delete()
-                return DownloadResult.Failure("下载内容不是字体")
+                return DownloadResult.Failure("下载内容不是字体（$size 字节）")
             }
 
             val target = File(dir, item.fileName)
@@ -579,7 +584,10 @@ object FontStore {
         }
         val tag = String(head, Charsets.US_ASCII)
         if (tag == "OTTO" || tag == "true" || tag == "ttcf" || tag == "typ1") return true
-        return head[0].toInt() == 0x00 && head[1].toInt() == 0x00 &&
-            head[2].toInt() == 0x01 && head[3].toInt() == 0x00
+        // TrueType 的 SFNT 版本号是大端 0x00010000，字节顺序 00 01 00 00。
+        // 0.10.8 修复：这里原来写成了 00 00 01 00，导致所有 .ttf 都被判成
+        // 「不是字体」——下载与导入同时失效（.otf 走 OTTO 分支所以没事）。
+        return head[0].toInt() == 0x00 && head[1].toInt() == 0x01 &&
+            head[2].toInt() == 0x00 && head[3].toInt() == 0x00
     }
 }

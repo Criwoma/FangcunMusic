@@ -53,7 +53,7 @@ object OnlineExtension {
                     requestMethod = "GET"
                     connectTimeout = TIMEOUT_MS
                     readTimeout = TIMEOUT_MS
-                    setRequestProperty("User-Agent", "FangcunMusic/0.10.5")
+                    setRequestProperty("User-Agent", "FangcunMusic/0.10.8")
                 }
                 try {
                     if (conn.responseCode != 200) {

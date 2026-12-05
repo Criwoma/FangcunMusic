@@ -1,31 +1,58 @@
 @echo off
 rem ============================================================================
-rem  FangcunMusic / 方寸音乐 —— release 构建脚本
+rem  FangcunMusic release build script (ASCII only, Windows cmd safe)
 rem
-rem  用法：
-rem    build_release.cmd               使用环境变量 JAVA_HOME / GRADLE_USER_HOME
+rem  Why ASCII: cmd.exe parses .cmd files with the OEM code page. Saving this
+rem  file as UTF-8 with Chinese comments makes cmd.exe misread lines and fail
+rem  with errors like "'GRADLE_CMD' is not recognized".
 rem
-rem  说明：
-rem    脚本不再写死任何本机路径。需要自定义工具位置时，请在运行前设置环境变量：
-rem      set JAVA_HOME=<你的 JDK 21 目录>
-rem      set GRADLE_USER_HOME=<你的 Gradle 缓存目录>
-rem    未设置时直接使用系统 PATH 里的 java / gradle。
+rem  Gradle location:
+rem    1. JAVA_HOME / GRADLE_USER_HOME from the environment
+rem    2. fixed local paths below
+rem    3. java / gradle from PATH
+rem
+rem  Notes:
+rem    - no "--stop" here: stopping the daemon every time makes R8 cold-start
+rem      and the build look stuck for 5-11 minutes.
+rem    - --build-cache reuses previous R8/resource outputs when possible.
 rem ============================================================================
 
-rem 切到 UTF-8，保证下方中文产物名不乱码（必须保持在任何中文行之前）
-chcp 65001 >nul
+setlocal EnableExtensions
+cd /d "%~dp0"
 
-rem 清残留 gradle daemon：残留 daemon 会争抢堆内存导致 R8 崩溃或
-rem journal-1.lock 拒绝访问。--stop 只停当前 GRADLE_USER_HOME 下的 daemon，安全。
-call gradle --stop >nul 2>&1
+if not defined JAVA_HOME set "JAVA_HOME=D:\DevTools\jdk\jdk-21"
+if not defined GRADLE_USER_HOME set "GRADLE_USER_HOME=D:\DevTools\caches\gradle-home"
 
-rem 正式构建：assembleRelease（R8 压缩已开启，见 app/build.gradle.kts）
-call gradle assembleRelease --no-daemon
+set "GRADLE_CMD=gradle"
+if exist "D:\DevTools\gradle\gradle-9.8.2\bin\gradle.bat" set GRADLE_CMD="D:\DevTools\gradle\gradle-9.8.2\bin\gradle.bat"
 
-rem 产物校验：确认 release APK 已产出，失败则非零退出供脚本感知。
-rem 产物名为「方寸音乐-release.apk」（base.archivesName），用通配匹配避免中文路径编码问题。
-if not exist "app\build\outputs\apk\release\*release.apk" (
-  echo [ERROR] assembleRelease 未产出 release APK，构建失败
-  exit /b 1
+if /i "%GRADLE_CMD%"=="gradle" (
+  where gradle >nul 2>&1
+  if errorlevel 1 goto :no_gradle
 )
-for %%f in ("app\build\outputs\apk\release\*release.apk") do echo [OK] release APK 已生成: %%f
+
+echo [INFO] JAVA_HOME        = %JAVA_HOME%
+echo [INFO] GRADLE_USER_HOME = %GRADLE_USER_HOME%
+echo [INFO] GRADLE           = %GRADLE_CMD%
+echo [INFO] Running assembleRelease ...
+
+rem "%~dp0." avoids the trailing backslash escaping the closing quote
+call %GRADLE_CMD% -p "%~dp0." assembleRelease --offline --console=plain --build-cache
+if errorlevel 1 goto :build_failed
+
+if not exist "app\build\outputs\apk\release\*release.apk" goto :apk_missing
+for %%f in ("app\build\outputs\apk\release\*release.apk") do echo [OK] APK: %%~ff
+exit /b 0
+
+:no_gradle
+echo [ERROR] gradle not found. Set GRADLE_HOME or add gradle to PATH.
+exit /b 1
+
+:build_failed
+echo [ERROR] Gradle build failed.
+echo [HINT] If you see lock/access errors, run: %GRADLE_CMD% --stop
+exit /b 1
+
+:apk_missing
+echo [ERROR] assembleRelease finished but no release APK was found.
+exit /b 1

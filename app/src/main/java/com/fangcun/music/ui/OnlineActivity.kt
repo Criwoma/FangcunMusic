@@ -4,7 +4,7 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import com.fangcun.music.R
-import com.fangcun.music.data.online.Station
+import com.fangcun.music.data.online.OnlineTrack
 import com.fangcun.music.model.Song
 import com.fangcun.music.player.MusicService
 import com.fangcun.music.player.PlayerRouter
@@ -12,7 +12,7 @@ import com.fangcun.music.ui.compose.MimuTheme
 import com.fangcun.music.ui.compose.OnlineScreen
 
 /**
- * 在线电台页（0.10.6 新增）。
+ * 在线听歌页（0.10.6 新增，0.10.8 支持多音源）。
  *
  * 与回收站/设置页一致：整页 Compose + MIMUX，窗口主题在清单里指定；
  * 这里仍显式 setTheme 一次，保证被外部直接拉起时也不会闪一下深色底。
@@ -27,25 +27,25 @@ class OnlineActivity : AppCompatActivity() {
             MimuTheme.Wrap {
                 OnlineScreen(
                     onBack = { finish() },
-                    onPlay = { station -> playStation(station) }
+                    onPlay = { track -> playTrack(track) }
                 )
             }
         }
     }
 
     /**
-     * 点一个电台：把单曲列表交给 MusicService 播放（ACTION_PLAY_STREAM），
-     * 再打开当前样式的播放页。电台不是本地文件，duration 固定 0。
+     * 点一条在线结果：交给 MusicService 的 ACTION_PLAY_STREAM（在线流不在本地扫描结果里），
+     * 再打开当前样式的播放页。
      */
-    private fun playStation(station: Station) {
-        val networkAlbum = getString(R.string.online_network)
+    private fun playTrack(track: OnlineTrack) {
+        val album = getString(R.string.online_network)
         val song = Song(
-            id = station.url.hashCode().toLong(),
-            title = station.name,
-            artist = station.country.ifBlank { networkAlbum },
-            album = networkAlbum,
-            duration = 0L,
-            data = station.url
+            id = track.url.hashCode().toLong(),
+            title = track.title,
+            artist = track.artist.ifBlank { album },
+            album = album,
+            duration = track.durationMs,
+            data = track.url
         )
         MusicService.send(this, MusicService.ACTION_PLAY_STREAM) {
             putExtra(MusicService.EXTRA_STREAM_SONG, song)

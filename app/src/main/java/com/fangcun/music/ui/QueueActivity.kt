@@ -6,7 +6,6 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
 import androidx.activity.compose.setContent
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -17,6 +16,7 @@ import com.fangcun.music.model.Song
 import com.fangcun.music.player.MusicService
 import com.fangcun.music.player.PlayQueue
 import com.fangcun.music.player.PlaylistManager
+import com.fangcun.music.ui.compose.MimuxDialog
 import com.fangcun.music.ui.compose.MimuTheme
 import com.fangcun.music.ui.compose.QueueScreen
 
@@ -37,6 +37,9 @@ class QueueActivity : AppCompatActivity() {
 
     /** 当前播放曲目（队列插播时 PlaylistManager.current 会指向队列里的歌） */
     private val currentSong = mutableStateOf<Song?>(PlaylistManager.current)
+
+    /** 清空队列确认弹层（0.10.8：Compose MIMUX） */
+    private val clearConfirm = mutableStateOf(false)
 
     private val queueListener = PlayQueue.Listener { queueVersion.intValue = PlayQueue.version }
 
@@ -66,6 +69,20 @@ class QueueActivity : AppCompatActivity() {
                     onRemove = { song -> remove(song) },
                     onClear = { confirmClear() }
                 )
+
+                if (clearConfirm.value) {
+                    MimuxDialog(
+                        title = getString(R.string.queue_clear),
+                        message = getString(R.string.queue_clear_confirm),
+                        confirmText = getString(R.string.queue_clear),
+                        dismissText = getString(android.R.string.cancel),
+                        onDismiss = { clearConfirm.value = false },
+                        onConfirm = {
+                            clearConfirm.value = false
+                            MusicService.send(this@QueueActivity, MusicService.ACTION_QUEUE_CLEAR)
+                        }
+                    )
+                }
             }
         }
     }
@@ -109,21 +126,9 @@ class QueueActivity : AppCompatActivity() {
 
     /** 清空前确认：手表屏小，误触顶栏叉号就丢掉整个队列不值得 */
     private fun confirmClear() {
-        AlertDialog.Builder(mimuxDialogContext())
-            .setTitle(R.string.queue_clear)
-            .setMessage(R.string.queue_clear_confirm)
-            .setPositiveButton(R.string.queue_clear) { _, _ ->
-                MusicService.send(this, MusicService.ACTION_QUEUE_CLEAR)
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        clearConfirm.value = true
     }
 
     private fun indexOf(song: Song): Int =
         PlayQueue.snapshot.indexOfFirst { it.data == song.data }
-
-    /** 对话框统一 MIMUX 浅色（AlertDialog 是独立窗口，不继承 Compose 主题）；
-     *  必须用**完整**对话框主题，ThemeOverlay 作为基础主题会在 show() 时崩（见回收站同类修复）。 */
-    private fun mimuxDialogContext(): Context =
-        android.view.ContextThemeWrapper(this, R.style.Theme_WatchMusic_Mimux_AlertDialog)
 }

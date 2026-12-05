@@ -16,9 +16,11 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +46,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
@@ -73,22 +77,25 @@ import com.fangcun.music.R
 import com.fangcun.music.data.MusicRepository
 import com.fangcun.music.model.Song
 import com.fangcun.music.player.MusicService
+import com.fangcun.music.player.PlaybackPrefs
 import com.fangcun.music.player.PlayMode
 import com.fangcun.music.player.PlaylistManager
 import com.fangcun.music.ui.compose.MimuTheme
+import com.fangcun.music.ui.compose.VolumeSheet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
  * Cover Flow 播放页（0.10.7 新增）。
  *
- * ★ 只要「Cover Flow 的交互」，不要「iOS 6 的皮」：
+ * ★ 只要「Cover Flow 的交互」，不要「iOS 6 的银灰渐变栏」：
  *   3D 封面墙、按专辑翻页、弹簧吸附这些交互是 Cover Flow 的灵魂，保留；
- *   但银灰渐变栏、玻璃高光、封面倒影这些拟物材质一律不要 ——
- *   整页套 [MimuTheme.Wrap]，用 HyperOS 的语言做（浅灰页底、白色圆角卡片、蓝色强调、细描边）。
+ *   材质上保留封面倒影与斜向玻璃高光（用户明确纠正过「倒影和高光都要」，见 CfCoverCard）；
+ *   页面骨架则套 [MimuTheme.Wrap]，用 HyperOS 的语言做（浅灰页底、白色圆角卡片、蓝色强调、细描边）。
  *
  * ★ 为什么曲目列表是「点封面才浮出的弹窗」而不是常驻在下方：
  *   常驻会把方屏切成上下两半，封面墙被压到只剩 190dp，3D 效果根本铺不开（第一版就是这样，已推翻）。
@@ -177,6 +184,8 @@ private fun CoverFlowScreen(onExit: () -> Unit) {
     val covers = remember { mutableStateMapOf<String, Bitmap?>() }
     /** 曲目弹窗：null = 收起；否则是弹窗对应的专辑索引 */
     var sheetAlbum by remember { mutableStateOf<Int?>(null) }
+    /** 应用音量弹层（0.10.8：MIMUX Slider，不再用系统 SeekBar） */
+    var showVolume by remember { mutableStateOf(false) }
 
     // 进入页面先立即渲染（不等广播，否则会白一帧）
     LaunchedEffect(Unit) {
@@ -256,6 +265,55 @@ private fun CoverFlowScreen(onExit: () -> Unit) {
     // 当前专辑：跟着 pos 走（翻页时标题立刻跟着换），不是跟着播放走
     val shownIndex = pos.roundToInt().coerceIn(0, maxOf(0, albums.lastIndex))
     val shownAlbum = albums.getOrNull(shownIndex)
+
+    // ── 播放器面板状态 ──
+    // 拖动进度时只改本地预览，松手才下发 seek，避免拖动过程每帧 startService
+    var dragProgress by remember { mutableStateOf<Float?>(null) }
+    LaunchedEffect(ui.song?.data) { dragProgress = null }
+    val trackDuration = ui.duration.coerceAtLeast(0)
+    val baseProgress = if (trackDuration > 0) {
+        (ui.position.toFloat() / trackDuration).coerceIn(0f, 1f)
+    } else 0f
+    val shownProgress = dragProgress ?: baseProgress
+    val shownPosition = if (dragProgress != null && trackDuration > 0) {
+        (dragProgress!! * trackDuration).toInt()
+    } else {
+        ui.position
+    }
+    // 面板优先显示「正在播放」那首；没有在播时才显示当前翻到的专辑
+    val playingAlbumIndex = remember(albums, ui.song?.data) {
+        val data = ui.song?.data ?: return@remember -1
+        albums.indexOfFirst { album -> album.songs.any { it.data == data } }
+    }
+    val playerAlbum = albums.getOrNull(playingAlbumIndex) ?: shownAlbum
+    val playerCover = playerAlbum?.let { covers[it.key] }
+
+    /**
+     * 0.10.8：单曲专辑切歌。
+     *
+     * 普通播放列表只有一首歌时，`ACTION_NEXT` 会绕回同一首，用户按了「下一首」
+     * 看起来毫无反应。设置里打开「单曲专辑自动跳下一张」后，Cover Flow 自己接管：
+     * 直接把播放列表换成相邻专辑并从头播放，同时把封面墙翻过去。
+     *
+     * @return true = 已处理（调用方不要再发 ACTION_NEXT / PREV）
+     */
+    fun playAdjacentAlbum(direction: Int): Boolean {
+        val currentIndex = if (playingAlbumIndex in albums.indices) playingAlbumIndex else shownIndex
+        val album = albums.getOrNull(currentIndex) ?: return false
+        if (album.songs.size != 1 || albums.size <= 1) return false
+        val targetIndex = ((currentIndex + direction) % albums.size + albums.size) % albums.size
+        val target = albums[targetIndex]
+        PlaylistManager.set(target.songs, 0)
+        MusicService.send(context, MusicService.ACTION_PLAY)
+        scope.launch {
+            animate(
+                initialValue = pos,
+                targetValue = targetIndex.toFloat(),
+                animationSpec = spring(dampingRatio = 0.85f, stiffness = 480f)
+            ) { value, _ -> pos = value }
+        }
+        return true
+    }
 
     Box(Modifier.fillMaxSize().background(MimuTheme.PageBackground)) {
         Column(Modifier.fillMaxSize()) {
@@ -395,6 +453,27 @@ private fun CoverFlowScreen(onExit: () -> Unit) {
                                 }
                         ) {
                             CfCoverCard(bitmap = covers[album.key], itemDp = itemDp)
+                            // 正在播放的那张专辑右上角点一个蓝点：翻到远处时也能一眼认出来
+                            if (i == playingAlbumIndex) {
+                                Box(
+                                    Modifier
+                                        .align(Alignment.TopEnd)
+                                        .padding(7.dp)
+                                        .size(11.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.White),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Box(
+                                        Modifier
+                                            .size(7.dp)
+                                            .clip(CircleShape)
+                                            .background(
+                                                if (ui.playing) MimuTheme.Primary else Color(0xFFC9CAD0)
+                                            )
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -410,50 +489,169 @@ private fun CoverFlowScreen(onExit: () -> Unit) {
                 }
             }
 
-            // ── 底部专辑信息 + 播放控制 ──
-            // 播放/暂停必须留在页面上：Cover Flow 虽然以「翻专辑」为主，但它终究是个播放页，
-            // 想暂停还得先退出会很别扭（这一版第一轮就漏了，属于功能缺失而不只是观感问题）。
-            Row(
+            // ── 底部播放器面板 ──
+            // Cover Flow 也是播放页，不能只有「播放 / 暂停」：封面墙之外还要能看当前曲目、
+            // 拖进度、上一首 / 下一首、切播放模式、调音量。否则点完曲目就只剩干瞪眼。
+            Column(
                 Modifier
                     .fillMaxWidth()
-                    .padding(start = 18.dp, end = 14.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
+                    .padding(start = 12.dp, end = 12.dp, bottom = 10.dp)
+                    .shadow(4.dp, RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(MimuTheme.CardSurface)
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
             ) {
-                Column(Modifier.weight(1f)) {
+                // 当前曲目 + 专辑缩略图 + 音量
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .size(36.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(Color(0xFFF2F3F5)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (playerCover != null) {
+                            Image(
+                                bitmap = playerCover.asImageBitmap(),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Image(
+                                painter = painterResource(R.drawable.ic_music_note),
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color(0xFFC9CAD0))
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(9.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            text = ui.song?.title ?: playerAlbum?.title ?: if (loaded) "未在播放" else "正在读取…",
+                            color = MimuTheme.TextPrimary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(1.dp))
+                        Text(
+                            text = ui.song?.artist
+                                ?: playerAlbum?.let { "${it.artist} · ${it.songs.size} 首" }
+                                ?: "点中间封面查看专辑曲目",
+                            color = MimuTheme.TextSecondary.copy(alpha = 0.7f),
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Spacer(Modifier.width(6.dp))
+                    // 音量：Cover Flow 也要能直接调，否则想改音量得先退出这个页面
+                    Box(
+                        Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .background(Color(0x0F000000))
+                            .clickable { showVolume = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.ic_volume),
+                            contentDescription = "音量",
+                            modifier = Modifier.size(17.dp),
+                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(MimuTheme.TextSecondary)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(6.dp))
+
+                // 进度：拖动时只改预览，松手才 seek
+                CfSeekBar(
+                    progress = shownProgress,
+                    onScrub = { dragProgress = it },
+                    onCommit = { value ->
+                        dragProgress = null
+                        if (trackDuration > 0) {
+                            MusicService.send(context, MusicService.ACTION_SEEK) {
+                                putExtra(MusicService.EXTRA_SEEK_MS, (value * trackDuration).toLong())
+                            }
+                        }
+                    }
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
                     Text(
-                        text = shownAlbum?.title ?: if (loaded) "—" else "正在读取…",
-                        color = MimuTheme.TextPrimary,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = cfFormatTime(shownPosition),
+                        color = MimuTheme.TextSecondary.copy(alpha = 0.7f),
+                        fontSize = 9.sp
                     )
-                    Spacer(Modifier.height(1.dp))
                     Text(
-                        text = shownAlbum?.let { "${it.artist} · ${it.songs.size} 首 · 点封面看曲目" } ?: "",
-                        color = MimuTheme.TextSecondary.copy(alpha = 0.65f),
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        text = if (trackDuration > 0) cfFormatTime(trackDuration) else "--:--",
+                        color = MimuTheme.TextSecondary.copy(alpha = 0.7f),
+                        fontSize = 9.sp
                     )
                 }
-                Spacer(Modifier.width(10.dp))
-                // 播放/暂停：白底圆形，和左上角的返回按钮同一套「浮在页面上的按钮」语言
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .shadow(3.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(MimuTheme.CardSurface)
-                        .clickable { MusicService.send(context, MusicService.ACTION_TOGGLE) },
-                    contentAlignment = Alignment.Center
+
+                Spacer(Modifier.height(3.dp))
+
+                // 模式 / 上一首 / 播放暂停 / 下一首
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Image(
-                        painter = painterResource(if (ui.playing) R.drawable.ic_pause else R.drawable.ic_play),
-                        contentDescription = if (ui.playing) "暂停" else "播放",
-                        modifier = Modifier.size(17.dp),
-                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(MimuTheme.Primary)
-                    )
+                    Box(
+                        Modifier
+                            .height(26.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(Color(0x0F000000))
+                            .clickable { MusicService.send(context, MusicService.ACTION_MODE) }
+                            .padding(horizontal = 9.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = cfModeLabel(ui.mode),
+                            color = MimuTheme.TextSecondary,
+                            fontSize = 10.sp,
+                            maxLines = 1
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    CfRoundButton(R.drawable.ic_prev, 34.dp, MimuTheme.TextPrimary) {
+                        val handled = PlaybackPrefs.isCoverFlowSkipSingleAlbum(context) &&
+                            playAdjacentAlbum(-1)
+                        if (!handled) MusicService.send(context, MusicService.ACTION_PREV)
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .shadow(5.dp, CircleShape)
+                            .clip(CircleShape)
+                            .background(MimuTheme.Primary)
+                            .clickable { MusicService.send(context, MusicService.ACTION_TOGGLE) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Image(
+                            painter = painterResource(if (ui.playing) R.drawable.ic_pause else R.drawable.ic_play),
+                            contentDescription = if (ui.playing) "暂停" else "播放",
+                            modifier = Modifier.size(19.dp),
+                            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Color.White)
+                        )
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    CfRoundButton(R.drawable.ic_next, 34.dp, MimuTheme.TextPrimary) {
+                        val handled = PlaybackPrefs.isCoverFlowSkipSingleAlbum(context) &&
+                            playAdjacentAlbum(1)
+                        if (!handled) MusicService.send(context, MusicService.ACTION_NEXT)
+                    }
+                    // 与左侧模式药丸等宽的占位，保证三个主按钮真正居中
+                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.width(46.dp))
                 }
             }
         }
@@ -480,6 +678,11 @@ private fun CoverFlowScreen(onExit: () -> Unit) {
                 sheetAlbum = null
             }
         )
+
+        // 音量弹层放在最外层：Dialog 会自己开窗，不参与封面墙布局
+        if (showVolume) {
+            VolumeSheet(onDismiss = { showVolume = false })
+        }
     }
 }
 
@@ -776,4 +979,107 @@ private fun formatDuration(ms: Long): String {
     val m = total / 60
     val s = total % 60
     return "%d:%02d".format(m, s)
+}
+
+/** 播放器面板里的圆形小按钮（上一首 / 下一首） */
+@Composable
+private fun CfRoundButton(
+    iconRes: Int,
+    size: androidx.compose.ui.unit.Dp,
+    tint: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color(0x0F000000))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            modifier = Modifier.size(size * 0.46f),
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint)
+        )
+    }
+}
+
+/**
+ * Cover Flow 自己的进度条：拖动时只回传预览值，松手才 commit。
+ * 与 MIMUX 页的实现同构，但独立一份 —— 三个播放页互不共享样式（交接指南 2.9）。
+ */
+@Composable
+private fun CfSeekBar(
+    progress: Float,
+    onScrub: (Float) -> Unit,
+    onCommit: (Float) -> Unit
+) {
+    var widthPx by remember { mutableStateOf(1f) }
+    var lastValue by remember { mutableStateOf(progress) }
+
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(20.dp)
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        val v = (offset.x / widthPx).coerceIn(0f, 1f)
+                        lastValue = v
+                        onScrub(v)
+                    },
+                    onDrag = { change, _ ->
+                        val v = (change.position.x / widthPx).coerceIn(0f, 1f)
+                        lastValue = v
+                        onScrub(v)
+                    },
+                    onDragEnd = { onCommit(lastValue) },
+                    onDragCancel = { onCommit(lastValue) }
+                )
+            }
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            widthPx = size.width
+            val centerY = size.height / 2f
+            val trackHeight = 4.dp.toPx()
+            val radius = CornerRadius(trackHeight / 2f, trackHeight / 2f)
+            drawRoundRect(
+                color = Color(0x1F000000),
+                topLeft = Offset(0f, centerY - trackHeight / 2f),
+                size = Size(size.width, trackHeight),
+                cornerRadius = radius
+            )
+            if (progress > 0f) {
+                drawRoundRect(
+                    color = MimuTheme.Primary,
+                    topLeft = Offset(0f, centerY - trackHeight / 2f),
+                    size = Size(size.width * progress.coerceIn(0f, 1f), trackHeight),
+                    cornerRadius = radius
+                )
+            }
+            val thumbX = (size.width * progress.coerceIn(0f, 1f))
+                .coerceIn(5.dp.toPx(), size.width - 5.dp.toPx())
+            drawCircle(color = Color.White, radius = 5.dp.toPx(), center = Offset(thumbX, centerY))
+            drawCircle(
+                color = MimuTheme.Primary,
+                radius = 5.dp.toPx(),
+                center = Offset(thumbX, centerY),
+                style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx())
+            )
+        }
+    }
+}
+
+private fun cfModeLabel(mode: PlayMode): String = when (mode) {
+    PlayMode.ORDER -> "顺序"
+    PlayMode.LOOP -> "循环"
+    PlayMode.ONE -> "单曲"
+    PlayMode.SHUFFLE -> "随机"
+}
+
+private fun cfFormatTime(ms: Int): String {
+    val totalSec = (ms / 1000).coerceAtLeast(0)
+    return String.format(Locale.US, "%02d:%02d", totalSec / 60, totalSec % 60)
 }

@@ -41,6 +41,13 @@ object LyricsLoader {
     /** LRCLIB 开源歌词库的公开 API 地址 */
     private const val LRCLIB_API = "https://lrclib.net/api/search"
 
+    /** QQ 音乐公开搜索 / 歌词接口（0.10.8：目标设备实测可直连） */
+    private const val QQ_SEARCH_API = "https://c.y.qq.com/soso/fcgi-bin/client_search_cp"
+    private const val QQ_LYRIC_API = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg"
+
+    /** 这两个接口要求带浏览器 UA 与 Referer，否则返回 -1310 */
+    private const val QQ_UA = "Mozilla/5.0 (Linux; Android 8.1; Watch) AppleWebKit/537.36"
+
     /** 内存缓存：key = 歌曲文件路径 */
     private val cache = HashMap<String, LyricsData>()
 
@@ -76,7 +83,14 @@ object LyricsLoader {
                 // 读盘/解码失败则继续尝试在线查询
             }
         }
-        // ② 在线歌词：LRCLIB 开源歌词库（离线/超时自动跳过）
+        // ② 在线歌词：优先 QQ 音乐（目标设备实测可直连、中文曲库全），
+        //    再回退 LRCLIB（海外/西文曲目更全；目标设备上 TLS 可能被重置）。
+        try {
+            val qq = fetchQqMusic(song)
+            if (qq != null && qq.lines.isNotEmpty()) return qq
+        } catch (e: Exception) {
+            // 忽略，继续尝试 LRCLIB
+        }
         try {
             val online = fetchLrclib(song)
             if (online != null && online.lines.isNotEmpty()) return online
@@ -87,46 +101,169 @@ object LyricsLoader {
     }
 
     /**
+     * QQ 音乐在线歌词（0.10.8 新增）。
+     *
+     * 目标设备访问 lrclib.net 会 TLS reset，而 c.y.qq.com 可直连且中文曲库覆盖好。
+     * 流程：按歌名搜索 → 用「歌名 + 歌手 + 时长」挑最可信的一条 → 取 LRC。
+     * 接口必须带浏览器 UA 与 Referer，否则返回 -1310。
+     */
+    private fun fetchQqMusic(song: Song): LyricsData? {
+        if (song.title.isBlank()) return null
+        val keyword = URLEncoder.encode(song.title, "UTF-8")
+        val searchUrl = "$QQ_SEARCH_API?w=$keyword&format=json&n=10&cr=1&g_tk=5381"
+        val body = httpGet(searchUrl, 6000, mapOf(
+            "User-Agent" to QQ_UA,
+            "Referer" to "https://y.qq.com/"
+        )) ?: return null
+
+        val list = org.json.JSONObject(body)
+            .optJSONObject("data")
+            ?.optJSONObject("song")
+            ?.optJSONArray("list") ?: return null
+
+        val targetTitle = normalizeForMatch(song.title)
+        val targetArtist = normalizeForMatch(song.artist)
+        var bestMid: String? = null
+        var bestScore = -1
+
+        for (i in 0 until list.length()) {
+            val item = list.optJSONObject(i) ?: continue
+            val name = item.optString("songname")
+            val nameN = normalizeForMatch(name)
+            if (targetTitle.isBlank() || nameN.isBlank()) continue
+            // 标题必须相等或互相包含，避免「晴天」匹配到「晴天 (Live)」之外的无关歌
+            if (nameN != targetTitle &&
+                !nameN.contains(targetTitle) &&
+                !targetTitle.contains(nameN)
+            ) continue
+
+            val singerArr = item.optJSONArray("singer")
+            val artist = buildString {
+                if (singerArr != null) {
+                    for (j in 0 until singerArr.length()) {
+                        val s = singerArr.optJSONObject(j)?.optString("name").orEmpty()
+                        if (s.isNotBlank()) {
+                            if (isNotEmpty()) append('/')
+                            append(s)
+                        }
+                    }
+                }
+            }
+            val artistN = normalizeForMatch(artist)
+            val intervalSec = item.optInt("interval", 0)
+            val durationDiff = if (song.duration > 0 && intervalSec > 0) {
+                kotlin.math.abs(song.duration - intervalSec * 1000L)
+            } else {
+                Long.MAX_VALUE
+            }
+
+            var score = 100
+            if (nameN == targetTitle) score += 100
+            val artistMatched = targetArtist.isNotBlank() &&
+                (artistN.contains(targetArtist) || targetArtist.contains(artistN))
+            if (artistMatched) score += 60
+            // 歌手对不上时，至少时长要接近，否则很容易拿到翻唱
+            if (!artistMatched && targetArtist.isNotBlank() && durationDiff > 5000L) continue
+            score += when {
+                durationDiff <= 3000L -> 40
+                durationDiff <= 10000L -> 20
+                else -> 0
+            }
+            if (score > bestScore) {
+                bestScore = score
+                bestMid = item.optString("songmid").trim().takeIf { it.isNotEmpty() }
+            }
+        }
+
+        val mid = bestMid ?: return null
+        val lyricUrl = "$QQ_LYRIC_API?songmid=${URLEncoder.encode(mid, "UTF-8")}&format=json&nobase64=1"
+        val lyricBody = httpGet(lyricUrl, 6000, mapOf(
+            "User-Agent" to QQ_UA,
+            "Referer" to "https://y.qq.com/"
+        )) ?: return null
+        val jo = org.json.JSONObject(lyricBody)
+        if (jo.optInt("retcode", -1) != 0) return null
+        val lyric = decodeHtml(jo.optString("lyric", "")).trim()
+        if (lyric.isBlank()) return null
+        val data = parseLrc(lyric, "QQ 音乐（在线）")
+        return if (data.lines.isNotEmpty()) data else null
+    }
+
+    /**
      * LRCLIB 在线查询：GET /api/search?track_name=&artist_name=
      * 返回 JSON 数组，优先取第一条带 syncedLyrics（带时间戳）的结果，其次 plainLyrics。
+     * 歌手查询无结果时再用歌名单独查一次，兼容艺术家字段带拼接符的情况。
      */
     private fun fetchLrclib(song: Song): LyricsData? {
         if (song.title.isBlank()) return null
+        searchLrclib(song.title, song.artist)?.let { return it }
+        return if (song.artist.isNotBlank()) searchLrclib(song.title, "") else null
+    }
+
+    private fun searchLrclib(title: String, artist: String): LyricsData? {
         val query = StringBuilder(LRCLIB_API).append("?track_name=")
-            .append(URLEncoder.encode(song.title, "UTF-8"))
-        if (song.artist.isNotBlank() && !song.artist.contains("<")) {
-            query.append("&artist_name=").append(URLEncoder.encode(song.artist, "UTF-8"))
+            .append(URLEncoder.encode(title, "UTF-8"))
+        if (artist.isNotBlank() && !artist.contains("<")) {
+            query.append("&artist_name=").append(URLEncoder.encode(artist, "UTF-8"))
         }
-        val conn = URL(query.toString()).openConnection() as HttpURLConnection
+        val body = httpGet(
+            query.toString(),
+            6000,
+            mapOf("User-Agent" to "FangcunMusic/0.10.8 (local watch player)")
+        ) ?: return null
+        val arr = JSONArray(body)
+        var plainFallback: String? = null
+        for (i in 0 until arr.length()) {
+            val item = arr.getJSONObject(i)
+            val synced = item.optString("syncedLyrics", "").trim()
+            if (synced.isNotEmpty()) return parseLrc(synced, "LRCLIB 在线")
+            if (plainFallback.isNullOrBlank()) {
+                val plain = item.optString("plainLyrics", "").trim()
+                if (plain.isNotEmpty()) plainFallback = plain
+            }
+        }
+        return plainFallback?.let {
+            LyricsData(
+                it.lines().filter { l -> l.isNotBlank() }.map { l -> LyricLine(null, l.trim()) },
+                false,
+                "LRCLIB 在线"
+            )
+        }
+    }
+
+    /** 统一 GET：超时、UA/Referer、非 200 与异常一律返回 null */
+    private fun httpGet(url: String, timeoutMs: Int, headers: Map<String, String>): String? {
+        val conn = URL(url).openConnection() as HttpURLConnection
         return try {
-            conn.connectTimeout = 4000
-            conn.readTimeout = 4000
-            // LRCLIB 建议调用方自报身份
-            conn.setRequestProperty("User-Agent", "FangcunMusic/0.6 (local watch player)")
+            conn.connectTimeout = timeoutMs
+            conn.readTimeout = timeoutMs
+            for ((k, v) in headers) conn.setRequestProperty(k, v)
             if (conn.responseCode != 200) return null
-            val body = conn.inputStream.readBytes().toString(Charset.forName("UTF-8"))
-            val arr = JSONArray(body)
-            var plainFallback: String? = null
-            for (i in 0 until arr.length()) {
-                val item = arr.getJSONObject(i)
-                val synced = item.optString("syncedLyrics", "").trim()
-                if (synced.isNotEmpty()) return parseLrc(synced, "LRCLIB 在线")
-                if (plainFallback.isNullOrBlank()) {
-                    val plain = item.optString("plainLyrics", "").trim()
-                    if (plain.isNotEmpty()) plainFallback = plain
-                }
-            }
-            plainFallback?.let {
-                LyricsData(
-                    it.lines().filter { l -> l.isNotBlank() }.map { l -> LyricLine(null, l.trim()) },
-                    false,
-                    "LRCLIB 在线"
-                )
-            }
+            conn.inputStream.readBytes().toString(Charset.forName("UTF-8"))
+        } catch (e: Exception) {
+            null
         } finally {
             conn.disconnect()
         }
     }
+
+    /** 匹配用归一化：小写、去掉空白/括号/常见中英文标点 */
+    private fun normalizeForMatch(text: String): String {
+        val noExt = text.replace(Regex("\\((?i:live|remaster(?:ed)?|伴奏|纯音乐)[^)]*\\)"), "")
+            .replace(Regex("\\[(?i:live|remaster(?:ed)?|伴奏|纯音乐)[^]]*]"), "")
+        return noExt.lowercase()
+            .replace(Regex("[\\s()\\[\\]{}<>《》「」【】（）·・,，.。:：;；!！?？'\"“”‘’\\-—_/\\\\]+"), "")
+    }
+
+    /** QQ 返回的 LRC 里可能带 HTML 实体 */
+    private fun decodeHtml(text: String): String = text
+        .replace("&amp;", "&")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&apos;", "'")
+        .replace("&nbsp;", " ")
 
     /** 智能编码读文本：UTF-8 出现替换符时回退 GBK */
     private fun readTextSmart(file: File): String {

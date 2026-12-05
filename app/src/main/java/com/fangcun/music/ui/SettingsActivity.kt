@@ -18,7 +18,7 @@ import com.fangcun.music.player.MusicService
 import com.fangcun.music.player.PlaybackPrefs
 import com.fangcun.music.player.SpeakerVolume
 import com.fangcun.music.player.ResumeStore
-import com.fangcun.music.player.SleepTimer
+import com.fangcun.music.ui.compose.MimuxDialog
 import com.fangcun.music.ui.compose.MimuTheme
 import com.fangcun.music.ui.compose.SettingsScreen
 
@@ -39,6 +39,10 @@ import com.fangcun.music.ui.compose.SettingsScreen
  */
 class SettingsActivity : AppCompatActivity() {
 
+    /** 更新说明 / 许可说明弹层（0.10.8：Compose MIMUX，不再用系统 AlertDialog） */
+    private val updateDialog = mutableStateOf<UpdateChecker.Result?>(null)
+    private val licenseDialog = mutableStateOf(false)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -50,8 +54,10 @@ class SettingsActivity : AppCompatActivity() {
                 var backdropEnabled by remember { mutableStateOf(PlaybackPrefs.isBackdropEnabled(this)) }
                 var backdropRadius by remember { mutableIntStateOf(PlaybackPrefs.backdropRadius(this)) }
                 var sleepMinutes by remember { mutableIntStateOf(PlaybackPrefs.sleepMinutes(this)) }
-                // 实验性：200× 倍速（0.10.5），打开后倍速弹层从滑杆变为数字输入
-                var turboSpeed by remember { mutableStateOf(PlaybackPrefs.isTurboSpeedEnabled(this)) }
+                // Cover Flow 单曲专辑切歌（0.10.8，默认开启）
+                var coverFlowSkipSingleAlbum by remember {
+                    mutableStateOf(PlaybackPrefs.isCoverFlowSkipSingleAlbum(this))
+                }
                 // 扬声器保护（0.10.5）：外放默认 50%，设置里可关
                 var speakerGuard by remember { mutableStateOf(SpeakerVolume.isGuardEnabled(this)) }
                 // 音量细度（0.10.6）：滑杆步进，默认 7%
@@ -104,19 +110,10 @@ class SettingsActivity : AppCompatActivity() {
                         // 打开时立刻生效一次（当前若在外放且音量偏高，会降到 50%）
                         if (on) SpeakerVolume.applyGuardIfNeeded(this)
                     },
-                    turboSpeed = turboSpeed,
-                    onTurboSpeedChange = { on ->
-                        PlaybackPrefs.setTurboSpeedEnabled(this, on)
-                        turboSpeed = on
-                        // 关掉时把当前倍速拉回 8× 以内：否则服务里还挂着 60× / 200× 的快进
-                        if (!on) {
-                            val cur = kotlin.math.abs(MusicService.lastSnapshot?.speed ?: 1f)
-                            if (cur > MusicService.MAX_NORMAL_SPEED) {
-                                MusicService.send(this, MusicService.ACTION_SET_SPEED) {
-                                    putExtra(MusicService.EXTRA_SPEED_VALUE, MusicService.MAX_NORMAL_SPEED)
-                                }
-                            }
-                        }
+                    coverFlowSkipSingleAlbum = coverFlowSkipSingleAlbum,
+                    onCoverFlowSkipSingleAlbumChange = { on ->
+                        PlaybackPrefs.setCoverFlowSkipSingleAlbum(this, on)
+                        coverFlowSkipSingleAlbum = on
                     },
                     resumeEnabled = resumeEnabled,
                     onResumeChange = { on ->
@@ -147,6 +144,31 @@ class SettingsActivity : AppCompatActivity() {
                     onBack = { finish() },
                     onOpenGuide = { startActivity(android.content.Intent(this, GuideActivity::class.java)) }
                 )
+
+                updateDialog.value?.let { result ->
+                    val notes = result.releaseNotes?.take(500) ?: "（该版本没有填写更新说明）"
+                    MimuxDialog(
+                        title = "发现新版本 ${result.latestVersion}",
+                        message = "当前版本：${result.currentVersion}\n\n$notes",
+                        confirmText = "前往下载",
+                        dismissText = "以后再说",
+                        onDismiss = { updateDialog.value = null },
+                        onConfirm = {
+                            updateDialog.value = null
+                            result.downloadUrl?.let { openDownload(it) }
+                        }
+                    )
+                }
+
+                if (licenseDialog.value) {
+                    MimuxDialog(
+                        title = "开源许可与致谢",
+                        message = licenseText(),
+                        confirmText = "确定",
+                        onDismiss = { licenseDialog.value = false },
+                        onConfirm = { licenseDialog.value = false }
+                    )
+                }
             }
         }
     }
@@ -173,30 +195,20 @@ class SettingsActivity : AppCompatActivity() {
      * 让用户自己决定何时下载，比应用内静默下载更可控。
      */
     private fun showUpdateDialog(result: UpdateChecker.Result) {
-        val notes = result.releaseNotes?.take(500) ?: "（该版本没有填写更新说明）"
-        // 0.10.5 修复：这里原来传的是 ThemeOverlay.WatchMusic.Mimux.Dialog。
-        // ThemeOverlay 只覆盖颜色，不带 AppCompat 的 alertDialogStyle / 按钮色属性，
-        // show() 时 inflate 按钮会抛「Failed to resolve attribute」→ 直接闪退
-        // （2026-11-29 真机 dropbox 崩溃记录）。必须用**完整**的对话框主题。
-        androidx.appcompat.app.AlertDialog.Builder(
-            this, R.style.Theme_WatchMusic_Mimux_AlertDialog
-        )
-            .setTitle("发现新版本 ${result.latestVersion}")
-            .setMessage("当前版本：${result.currentVersion}\n\n$notes")
-            .setPositiveButton("前往下载") { _, _ ->
-                try {
-                    startActivity(
-                        android.content.Intent(
-                            android.content.Intent.ACTION_VIEW,
-                            android.net.Uri.parse(result.downloadUrl)
-                        )
-                    )
-                } catch (e: Exception) {
-                    toast("无法打开浏览器，请手动访问项目主页")
-                }
-            }
-            .setNegativeButton("以后再说", null)
-            .show()
+        updateDialog.value = result
+    }
+
+    private fun openDownload(url: String) {
+        try {
+            startActivity(
+                android.content.Intent(
+                    android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse(url)
+                )
+            )
+        } catch (e: Exception) {
+            toast("无法打开浏览器，请手动访问项目主页")
+        }
     }
 
     /**
@@ -206,28 +218,22 @@ class SettingsActivity : AppCompatActivity() {
      * 用户有权在应用内看到这些约束，而不是只能去仓库翻 LICENSE。
      */
     private fun showLicense() {
-        // 同 showUpdateDialog：必须用完整对话框主题（overlay 会让 Button 解析不到属性 → 闪退）
-        androidx.appcompat.app.AlertDialog.Builder(
-            this, R.style.Theme_WatchMusic_Mimux_AlertDialog
-        )
-            .setTitle("开源许可与致谢")
-            .setMessage(
-                "本软件以 GNU GPL v3 开源，并依 GPLv3 第 7 条附加「禁止盈利」条款：\n\n" +
-                    "· 可自由使用、修改、分发；\n" +
-                    "· 分发修改版须同样以 GPL-3.0 开源；\n" +
-                    "· 禁止付费销售、广告/内购变现、付费服务捆绑等营利行为；\n" +
-                    "· 软件按现状提供，不附带担保。\n\n" +
-                    "完整条款见仓库根目录 LICENSE 文件。\n" +
-                    "商业授权需另行联系作者。\n\n" +
-                    "—— 致谢 ——\n" +
-                    "Kotlin · Jetpack Compose · AndroidX · Miuix 官方控件\n" +
-                    "Gradle / AGP · Android 开源项目（MediaPlayer / MediaStore）\n" +
-                    "LRCLIB 歌词 · MusicBrainz 曲库 · Cover Art Archive 封面\n" +
-                    "Radio Browser 网络电台\n" +
-                    "得意黑 Smiley Sans · 霞鹜新晰黑 LXGW Neo XiHei · Space Grotesk（均为 OFL）\n\n" +
-                    "本项目全部使用 AI 开发，无法保证代码质量，请评估后果后使用。"
-            )
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
+        licenseDialog.value = true
     }
+
+    private fun licenseText(): String =
+        "本软件以 GNU GPL v3 开源，并依 GPLv3 第 7 条附加「禁止盈利」条款：\n\n" +
+            "· 可自由使用、修改、分发；\n" +
+            "· 分发修改版须同样以 GPL-3.0 开源；\n" +
+            "· 禁止付费销售、广告/内购变现、付费服务捆绑等营利行为；\n" +
+            "· 软件按现状提供，不附带担保。\n\n" +
+            "完整条款见仓库根目录 LICENSE 文件。\n" +
+            "商业授权需另行联系作者。\n\n" +
+            "—— 致谢 ——\n" +
+            "Kotlin · Jetpack Compose · AndroidX · Miuix 官方控件\n" +
+            "Gradle / AGP · Android 开源项目（MediaPlayer / MediaStore）\n" +
+            "LRCLIB 歌词 · MusicBrainz 曲库 · Cover Art Archive 封面\n" +
+            "Radio Browser 网络电台\n" +
+            "得意黑 Smiley Sans · 霞鹜新晰黑 LXGW Neo XiHei · Space Grotesk（均为 OFL）\n\n" +
+            "本项目全部使用 AI 开发，无法保证代码质量，请评估后果后使用。"
 }

@@ -10,7 +10,6 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
-import androidx.media.session.MediaButtonReceiver
 import com.fangcun.music.data.LyricLine
 import com.fangcun.music.data.LyricsLoader
 import android.os.Build
@@ -125,17 +124,12 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         const val MAX_NORMAL_SPEED = 4f
 
         /**
-         * 历史上限：60×（0.10.5 由 200× 下调；0.10.6 起 UI 与档位都收到 [MAX_NORMAL_SPEED]，**本常量已无引用**）。
-         *
-         * 保留而不删的原因：下面的说明是这个项目关于「快进模式到底能多快」的唯一实测记录，
-         * 以后若重新开高倍速（例如换了性能更好的设备）可以直接拿来用。
-         *
-         * 实测：>8× 只能走「静音 + ticker seek」，CPU 只占 3% 左右，
+         * 历史实测记录（0.10.5，高倍速常量已随入口一并移除）：
+         * >8× 只能走「静音 + ticker seek」，CPU 只占 3% 左右，
          * 真正的限制是「每 300ms 跳 speed×0.3 秒」——200× 一次跳 60 秒，完全没法看；
          * 60× 一次跳 18 秒，4 分钟的歌约 4 秒扫完，是这块表上可用的极限。
-         * 但 5× 及以上 MediaPlayer 根本不做真实变速，用户开了只觉得「没反应」，所以不再暴露入口。
+         * 但 5× 及以上 MediaPlayer 根本不做真实变速，用户开了只觉得「没反应」，所以 UI 维持 [MAX_NORMAL_SPEED] 上限。
          */
-        const val MAX_TURBO_SPEED = 60f
 
         /** 0.10.5：播放页滑杆 / 输入框直接下发目标倍速 */
         const val ACTION_SET_SPEED = "com.fangcun.music.action.SET_SPEED"
@@ -702,15 +696,35 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         player.setOnCompletionListener(this)
         player.setOnErrorListener { _, what, extra -> onPlayerError(gen, what, extra) }
 
+        // 0.10.8：网络流必须异步 prepare。
+        // 同步 prepare() 会阻塞主线程直到网络握手/首包到达；源站不可达时会卡十几秒，
+        // 最终触发「方寸音乐没有响应」的 ANR（实机 2026-12-05 13:23 已复现）。
+        val stream = isStreamUrl(song.data)
         try {
             player.setDataSource(song.data)
+            if (stream) {
+                player.setOnPreparedListener { mp ->
+                    // 期间用户又切了歌：这一代已作废，丢弃迟到回调
+                    if (gen != playerGeneration || mediaPlayer !== mp) return@setOnPreparedListener
+                    try {
+                        applySpeed(mp)   // prepare 后倍速回到 1.0，重新应用上次档位
+                        mp.start()
+                        loadedPath = song.data
+                        isReversing = false
+                        applyGain(mp)
+                        onSongStarted(song)
+                    } catch (e: Exception) {
+                        handlePlaybackFailure(song, gen)
+                    }
+                }
+                player.prepareAsync()
+                return
+            }
             player.prepare()
             applySpeed(player)   // prepare 后倍速回到 1.0，重新应用上次档位
-            // 0.10.6：网络电台（http/https）没有本地文件，不解析歌词文件/不查在线歌词
-            if (!isStreamUrl(song.data)) loadLyricsForNotification(song)   // 通知栏歌词换源
+            loadLyricsForNotification(song)   // 通知栏歌词换源
             // 断点续播：只在「用户主动进入播放」时应用；ResumeStore 只对上次曲目返回 > 0
-            // 0.10.6：网络流不参与续播 —— URL 是直播流，进度无意义，也不该写进本地续播记忆
-            if (applyResume && !isStreamUrl(song.data)) {
+            if (applyResume) {
                 val resumeMs = ResumeStore.savedPositionFor(this, song.data)
                 if (resumeMs > 0) {
                     val dur = player.duration
@@ -729,8 +743,15 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             return
         }
 
-        // 播放历史：只有成功起播的曲目才记（坏文件不会进「最近播放」）；
-        // 放在 try 之外，历史落盘的任何异常都不能被误判成播放失败
+        onSongStarted(song)
+    }
+
+    /**
+     * 起播成功后的统一收尾（本地文件同步起播与网络流异步起播共用）。
+     *
+     * 播放历史只记成功起播的曲目；历史落盘的异常不能被误判成播放失败。
+     */
+    private fun onSongStarted(song: Song) {
         PlayHistory.record(this, song)
         isPlaying = true
         startTicker()

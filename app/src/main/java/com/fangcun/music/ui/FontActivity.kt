@@ -5,12 +5,12 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.runtime.mutableStateOf
 import com.fangcun.music.R
 import com.fangcun.music.data.FontStore
 import com.fangcun.music.ui.compose.FontScreen
+import com.fangcun.music.ui.compose.MimuxDialog
 import com.fangcun.music.ui.compose.MimuTheme
 
 /**
@@ -49,6 +49,9 @@ class FontActivity : AppCompatActivity() {
     /** 已发起但还没回调的下载 id —— 防止取消后迟到的进度把条目又画出来 */
     private val running = mutableSetOf<String>()
 
+    /** 删除确认弹层（0.10.8：Compose MIMUX） */
+    private val deleteConfirm = mutableStateOf<FontStore.LocalFont?>(null)
+
     private val pickFont =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             if (uri != null) startImport(uri)
@@ -79,6 +82,20 @@ class FontActivity : AppCompatActivity() {
                     onCancelDownload = { tasks[it]?.cancel() },
                     onResetFont = { resetFont() }
                 )
+
+                deleteConfirm.value?.let { font ->
+                    MimuxDialog(
+                        title = getString(R.string.font_delete_confirm, font.displayName),
+                        message = getString(R.string.font_delete_confirm_msg),
+                        confirmText = getString(R.string.font_delete),
+                        dismissText = getString(android.R.string.cancel),
+                        onDismiss = { deleteConfirm.value = null },
+                        onConfirm = {
+                            deleteConfirm.value = null
+                            deleteFont(font)
+                        }
+                    )
+                }
             }
         }
     }
@@ -196,12 +213,7 @@ class FontActivity : AppCompatActivity() {
     // ── 删除 ──────────────────────────────────────────────────────────────────
 
     private fun confirmDelete(font: FontStore.LocalFont) {
-        AlertDialog.Builder(mimuxDialogContext())
-            .setTitle(getString(R.string.font_delete_confirm, font.displayName))
-            .setMessage(R.string.font_delete_confirm_msg)
-            .setPositiveButton(R.string.font_delete) { _, _ -> deleteFont(font) }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        deleteConfirm.value = font
     }
 
     private fun deleteFont(font: FontStore.LocalFont) {
@@ -224,7 +236,4 @@ class FontActivity : AppCompatActivity() {
         Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
     }
 
-    /** 对话框是独立 Window，必须显式套完整 MIMUX 对话框主题（不能拿 overlay 当基础主题） */
-    private fun mimuxDialogContext(): android.content.Context =
-        android.view.ContextThemeWrapper(this, R.style.Theme_WatchMusic_Mimux_AlertDialog)
 }

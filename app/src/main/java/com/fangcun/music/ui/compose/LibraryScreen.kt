@@ -51,7 +51,6 @@ import com.fangcun.music.R
 import com.fangcun.music.model.Song
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.IconButton
-import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /**
@@ -386,48 +385,21 @@ private fun SongRow(
     var showMenu by remember { mutableStateOf(false) }
     val ctx = LocalContext.current
     if (showMenu) {
-        androidx.compose.material3.AlertDialog(
-            onDismissRequest = { showMenu = false },
-            title = { Text(song.title.ifEmpty { "未知曲目" }, fontSize = 14.sp) },
-            text = {
-                Column {
-                    Text(
-                        text = "下一首播放",
-                        fontSize = 14.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                showMenu = false
-                                MusicService.send(ctx, MusicService.ACTION_PLAY_NEXT) {
-                                    putExtra(MusicService.EXTRA_SONG, song)
-                                }
-                            }
-                            .padding(vertical = 10.dp)
-                    )
-                    Text(
-                        text = "加入队列",
-                        fontSize = 14.sp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                showMenu = false
-                                MusicService.send(ctx, MusicService.ACTION_ADD_TO_QUEUE) {
-                                    putExtra(MusicService.EXTRA_SONG, song)
-                                }
-                            }
-                            .padding(vertical = 10.dp)
-                    )
+        MimuxMenuDialog(
+            title = song.title.ifEmpty { "未知曲目" },
+            items = listOf(
+                MimuxMenuItem("下一首播放") {
+                    MusicService.send(ctx, MusicService.ACTION_PLAY_NEXT) {
+                        putExtra(MusicService.EXTRA_SONG, song)
+                    }
+                },
+                MimuxMenuItem("加入队列") {
+                    MusicService.send(ctx, MusicService.ACTION_ADD_TO_QUEUE) {
+                        putExtra(MusicService.EXTRA_SONG, song)
+                    }
                 }
-            },
-            confirmButton = {
-                Text(
-                    text = "关闭",
-                    fontSize = 13.sp,
-                    modifier = Modifier
-                        .clickable { showMenu = false }
-                        .padding(8.dp)
-                )
-            }
+            ),
+            onDismiss = { showMenu = false }
         )
     }
 

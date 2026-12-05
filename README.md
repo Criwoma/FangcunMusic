@@ -6,12 +6,12 @@
 
 - **应用名**：方寸音乐
 - **包名**：`com.fangcun.music`
-- **当前版本**：0.10.7-beta（versionCode 23）
+- **当前版本**：0.10.8-beta（versionCode 24）
 - **技术栈**：Kotlin · Jetpack Compose + MIMUX 官方控件 · 系统 `MediaPlayer` 内核
 - **许可证**：GPL-3.0（附禁止商用条款）
 - **官网**：https://criwoma.github.io/FangcunMusic/
 
-![版本](https://img.shields.io/badge/version-0.10.7--beta-blue)
+![版本](https://img.shields.io/badge/version-0.10.8--beta-blue)
 ![平台](https://img.shields.io/badge/Android-8.0%2B%20(API%2023%2B)-green)
 ![许可](https://img.shields.io/badge/license-GPL--3.0%20non--commercial-orange)
 
@@ -34,7 +34,10 @@
 到 [Releases](https://github.com/Criwoma/FangcunMusic/releases) 下载最新的 `FangcunMusic-*.apk`，用 adb 或手表端文件管理器安装：
 
 ```bash
-adb install -r FangcunMusic-0.10.7-beta.apk
+# 本机构建产物（文件名由 base.archivesName 决定）
+adb install -r "app/build/outputs/apk/release/方寸音乐-release.apk"
+# 从 Releases 下载时按实际文件名安装，例如：
+adb install -r FangcunMusic-0.10.8-beta.apk
 ```
 
 首次启动会请求「读取音频」权限（Android 13+ 为 `READ_MEDIA_AUDIO`，更低版本为 `READ_EXTERNAL_STORAGE`）；
@@ -60,7 +63,8 @@ adb install -r FangcunMusic-0.10.7-beta.apk
 - **播放队列**：曲库长按任意歌曲可「下一首播放」或「加入队列」，队列页支持排序、单条移除、清空。
 - **本地歌单**：新建 / 改名 / 删除 / 播放全部 / 单条移除；文件已不在的条目会明确标注而不是静默消失。
 - **最近播放 / 最近添加**：曲库两个分区，最近播放起播即记录（最多 200 首），最近添加按入库时间倒序。
-- **在线听歌**：扩展式数据源，当前接入免 key 的 Radio Browser 电台；iTunes 播客 / ccMixter / Jamendo 显示「即将支持」。
+- **在线听歌**：3 个国内数据源共用一套界面 —— 网易云音乐、酷狗音乐、酷我音乐，均免 key、免登录；
+  支持收藏与最近播放，记录只存本机。
 - **自定义字体**：导入本机 TTF / OTF，或一键下载三套 OFL 授权字体（得意黑 / 霞鹜新晰黑 / Space Grotesk），全局生效。
 - **其他**：四种播放模式（顺序 / 列表循环 / 单曲循环 / 随机）、丢失文件自动跳过、外放扬声器保护。
 
@@ -88,26 +92,29 @@ adb install -r FangcunMusic-0.10.7-beta.apk
 | --- | --- | --- |
 | JDK | 21 | Gradle 9.x 要求 |
 | Android SDK | platform 36、build-tools 35+ | `local.properties` 中指定 `sdk.dir` |
-| Gradle | 9.8.2 | 由 wrapper 自动下载，无需预装 |
+| Gradle | 9.8.2 | 本机用 `D:\DevTools\gradle\gradle-9.8.2`；**不要用 wrapper 联网下载**（本机 TLS 吊销检查会失败） |
 | AGP | 9.4.1 | 见 `build.gradle.kts` |
 | Kotlin | 2.4.21 | AGP 9 起 Kotlin 支持内置，**不要再加 `org.jetbrains.kotlin.android` 插件** |
 
 ### 命令
 
-```bash
-# 交付构建（release，含 R8）
-./gradlew assembleRelease        # Windows: gradlew.bat assembleRelease
+**Windows（当前开发机）最省事：双击 `build_release.cmd`**，等价于下面的 PowerShell 命令：
 
-# 日常编译校验（debug）
-./gradlew assembleDebug
+```powershell
+$env:JAVA_HOME='D:\DevTools\jdk\jdk-21'
+$env:GRADLE_USER_HOME='D:\DevTools\caches\gradle-home'
+& 'D:\DevTools\gradle\gradle-9.8.2\bin\gradle.bat' -p D:/MimuMusic assembleRelease --console=plain --offline --build-cache
 ```
+
+> 不要用 `gradlew.bat`：wrapper 会尝试联网下载 Gradle，本机证书链有问题会失败。
+> 构建「看起来卡住」通常是在跑 R8（`minifyReleaseWithR8`），这段时间 Gradle 不输出新行，不是死机。
 
 产物：`app/build/outputs/apk/release/方寸音乐-release.apk`。
 
 首次全量编译约 3–10 分钟（Compose 编译器较慢），增量 1–3 分钟。构建堆内存已按低内存主机调优（见 `gradle.properties`）。
 
-`build_release.cmd` 是 Windows 一键脚本，**不写死任何本机路径**：使用 PATH 里的 `gradle`，
-需要自定义时先设 `JAVA_HOME` / `GRADLE_USER_HOME` 环境变量。
+`build_release.cmd` 是 Windows 一键脚本：优先使用固定路径的 `gradle.bat`，找不到时才回退 PATH 里的 `gradle`；
+`JAVA_HOME` / `GRADLE_USER_HOME` 可用环境变量覆盖。脚本保持 **ASCII**（cmd 用 OEM 代码页读 UTF-8 中文注释会解析失败）。
 
 ### 签名配置
 
@@ -140,11 +147,11 @@ fangcun.release.keyPassword=<key 口令>
 | `build.gradle.kts` | 顶层构建文件，只**声明**插件版本（AGP 9.4.1、Kotlin 2.4.21、Compose 编译器插件），不应用。改版本号在这里。 |
 | `settings.gradle.kts` | 声明仓库顺序（阿里云镜像在前、官方源兜底）与模块列表。**仓库顺序会影响 Gradle 缓存命中**，换机器构建失败时先看这里。 |
 | `gradle.properties` | 构建参数：堆内存（`-Xmx1536m`）、关闭并行、`disableLintVital`。R8 内存不足崩溃时调这里。 |
-| `gradlew` / `gradlew.bat` | Gradle wrapper 启动脚本（Linux/macOS 与 Windows）。用它们而不是系统 `gradle`，版本才能锁定。 |
+| `gradlew` / `gradlew.bat` | Gradle wrapper 启动脚本。**本机不要用**：它会尝试联网下载 Gradle，本机 TLS 证书吊销检查失败；用 `build_release.cmd` 或固定路径的 `gradle.bat`。 |
 | `gradle/wrapper/gradle-wrapper.properties` | 指定 Gradle 版本（`distributionUrl` → 9.8.2）。升级 Gradle 只改这一行。 |
 | `gradle/wrapper/gradle-wrapper.jar` | wrapper 引导 jar，由上面的 properties 驱动下载 Gradle。**不要手改**。 |
 | `docs/` | **官方网站源码**（GitHub Pages 托管）。`index.html` 是落地页，`404.html` 是自定义 404，`.nojekyll` 关闭 Jekyll 处理（否则以 `_` 开头的路径会被忽略）。改完推 main 分支即自动发布到 https://criwoma.github.io/FangcunMusic/ |
-| `build_release.cmd` | Windows 一键 release 脚本：`chcp 65001` 保证中文产物名不乱码 → `gradle --stop` 清残留 daemon → `assembleRelease` → 通配校验产物存在。 |
+| `build_release.cmd` | Windows 一键 release 脚本（ASCII，cmd 安全）：固定 gradle.bat → `assembleRelease --offline --build-cache` → 通配校验产物存在。不再每次 `--stop`，保留热 daemon 以缩短构建时间。 |
 | `local.properties` | **本机私有，不入库**。只放 `sdk.dir` 指向你的 Android SDK。clone 后需自己创建。 |
 | `signing.properties` | **本机私有，不入库**。正式签名口令来源，见上方「签名配置」。 |
 
@@ -174,12 +181,16 @@ fangcun.release.keyPassword=<key 口令>
 | `TrashManager.kt` | 回收站。删除 = 移入 `files/trash/` + 写 `trash_index.json`；恢复 = 移回原路径（目录不存在则重建、重名自动加后缀）；永久删除 = 物理删除。 |
 | `FavoriteStore.kt` | 收藏。用 `SharedPreferences` 的 `StringSet` 存文件路径（路径比 MediaStore id 稳定）。**注意 `getStringSet` 返回内部实例，改前必须复制**。删除歌曲时不清理收藏，便于恢复后自动回来。 |
 | `UpdateChecker.kt` | 检查更新。请求 GitHub Releases 公开 API，比对 `tag_name` 与当前版本。**只读、不上报任何设备信息**。失败静默返回「检查失败」。 |
-| `FontStore.kt` | 自定义字体（0.10.6）。导入的 TTF/OTF 复制到应用私有目录，`SharedPreferences` 记选中的字体；`MimuTheme` 通过 `LocalAppFontFamily` 全局生效。 |
+| `FontStore.kt` | 自定义字体（0.10.6，0.10.8 修复 TTF 校验）。导入/下载的字体复制到应用私有目录，`SharedPreferences` 记选中项；下载源走 jsDelivr CDN，`looksLikeFont()` 校验 SFNT 头 `00 01 00 00` / `OTTO` / `ttcf`。 |
 | `PlaylistStore.kt` | 本地歌单（0.10.6）。歌单结构以 JSON 存在 `player_prefs`，按文件路径引用歌曲。 |
-| `Pinyin.kt` | 拼音工具（0.10.6）。给中文标题取首字母。**注意：A-Z 索引用户明确说不做，这个类目前没有入口在用。** |
-| `online/OnlineProviders.kt` | 在线数据源定义（0.10.6）：Radio Browser / iTunes 播客 / ccMixter / Jamendo，含「是否已支持」标记与请求构造。 |
+| `online/OnlineTrack.kt` | 在线结果统一模型（0.10.8）：标题 / 歌手 / 可播放地址 / 来源 / 附加信息，电台与单曲共用。 |
+| `online/OnlineHttp.kt` | 在线音源共用 GET 请求（0.10.8）：统一超时、UA、断连与失败返回 null。 |
+| `online/OnlineStore.kt` | 在线最近播放 / 收藏（0.10.8），JSON 存 `player_prefs`，去重键为音频地址。 |
+| `online/OnlineProviders.kt` | 在线数据源清单（0.10.8）：网易云音乐 / 酷狗音乐 / 酷我音乐。 |
 | `online/OnlineExtension.kt` | 扩展清单的下载与启用（0.10.6）。从仓库 `docs/extensions/online.json` 取清单，缓存到私有目录；扩展是数据不是代码，不加载外部 dex。 |
-| `online/RadioBrowserApi.kt` | Radio Browser 电台检索（0.10.6）。免 key、公开 API，按名称搜索、取电台流地址。 |
+| `online/NeteaseApi.kt` | 网易云音乐检索（0.10.8）。搜索后用一次批量请求取播放地址，http 直链统一改写为 https。 |
+| `online/KugouApi.kt` | 酷狗音乐检索（0.10.8）。搜索后按 hash 并发解析播放地址，付费 / 无版权条目自动过滤。 |
+| `online/KuwoApi.kt` | 酷我音乐检索（0.10.8）。搜索文本用正则解析，播放地址走 anti.s 直链，同样并发解析。 |
 
 **`player/`** — 播放内核与服务
 
@@ -205,9 +216,9 @@ fangcun.release.keyPassword=<key 口令>
 | `compose/MimuTheme.kt` | MIMUX 主题封装。以 miuix `lightColorScheme()` 为基底，覆盖主色 `#3482FF`、页底 `#F2F3F5`、卡片纯白。**所有 Compose 页面都要包在 `MimuTheme.Wrap { }` 里**，否则配色不对。 |
 | `compose/LibraryScreen.kt` | 「我的音乐」主列表。官方 `SmallTopAppBar` + 播放全部/随机两个快捷行 + 搜索框 + 一个 `Card` 装全部 `SuperArrow` 行；行内可收藏/删除。 |
 | `compose/SearchField.kt` | 搜索框（官方 `InputField`）。过滤逻辑在 MainActivity 的 `matches()`：歌名/艺术家/专辑子串匹配，空查询显示全部。 |
-| `compose/SettingsScreen.kt` | 设置页。`SuperSwitch`（模糊背景 / 断点续播 / 扬声器保护）、`SuperCheckbox`（深浅色）、下拉控件（播放器样式 / 模糊程度 / 睡眠定时 / 音量细度）、`SuperArrow`（回收站 / 检查更新 / 许可 / 指南 / 在线听歌 / 字体）。 |
+| `compose/SettingsScreen.kt` | 设置页。`SuperSwitch`（模糊背景 / 断点续播 / 单曲专辑自动跳下一张 / 扬声器保护）、下拉控件（播放器样式 / 模糊程度 / 睡眠定时 / 音量细度）、`SuperArrow`（回收站 / 检查更新 / 许可 / 指南 / 在线听歌 / 字体）。 |
 | `compose/TrashScreen.kt` | 回收站列表。每行 `SuperArrow`，尾部「恢复 / 永久删除」。 |
-| `compose/OnlineScreen.kt` | 在线听歌页（0.10.6）。两级：数据源列表 → 电台列表；拉到清单前在列表里显示「正在搜索…」，不是空白页。 |
+| `compose/OnlineScreen.kt` | 在线听歌页（0.10.6，0.10.8 多音源）。三级：数据源列表（含最近播放 / 收藏）→ 选中音源的搜索结果；输入防抖 450ms，每行可收藏。 |
 | `compose/FontScreen.kt` | 字体页（0.10.6）。导入 TTF/OTF、下载三套 OFL 字体、应用与恢复默认。 |
 | `compose/QueueScreen.kt` | 播放队列页（0.10.6）。拖动排序、单条移除、清空。 |
 | `compose/PlaylistScreen.kt` | 歌单页（0.10.6）。建 / 改名 / 删 / 播放全部 / 单条移除；失效文件标「文件已不存在」。 |
@@ -216,13 +227,14 @@ fangcun.release.keyPassword=<key 口令>
 | `TrashActivity.kt` | 回收站宿主。读写 `TrashManager`、恢复的写权限补求、确认框。 |
 | `IpodPlayerActivity.kt` | **iPod 播放页**（0.10.5 重写，Compose）。经典白底 + 左图右文 + 细进度条 + 手绘点击转盘（MENU / 上一首 / 下一首 / 播放暂停），沿轮盘拖动调音量；MENU 呼出经典菜单。 |
 | `MimuxPlayerActivity.kt` | **MIMUX 播放页**（0.10.5 新增，Compose）。模糊封面背景、呼吸封面、自绘可拖拽进度条、药丸快捷区（模式 / 倍速 / 倒放 / 歌词）、三行歌词面板。 |
-| `CoverFlowPlayerActivity.kt` | **Cover Flow 播放页**（0.10.7 新增，Compose）。Cover Flow 的交互 + MIMUX 的皮：按专辑 3D 翻页、侧边封面透视倾斜、封面下方倒影与玻璃高光；**点中间封面浮出曲目弹窗**（不是常驻列表），左上角圆形返回按钮，标题居中。 |
+| `CoverFlowPlayerActivity.kt` | **Cover Flow 播放页**（0.10.7 新增，0.10.8 补播放器，Compose）。按专辑 3D 翻页、侧边封面透视倾斜、封面下方倒影与玻璃高光；**点中间封面浮出曲目弹窗**（不是常驻列表）。底部播放器面板：当前曲目/专辑缩略图、可拖进度、上一首/播放/下一首、模式与音量；正在播放的专辑封面带蓝点。单曲专辑可在设置里开启「自动跳下一张」。 |
 | `compose/SpeedSheet.kt` | 倍速弹层（0.10.6）。滑杆 + 可输入数字 + 「还原 1.0×」，范围 0.5×–4×。**这是当前唯一在用的倍速弹层**。 |
-| `SpeedPickerDialog.kt` | 旧倍速弹层（0.10.5）。已被 `SpeedSheet` 取代，**代码保留但不再调用**；若确认无引用可清理。 |
+| `compose/VolumeSheet.kt` | 应用音量弹层（0.10.8）。Compose Dialog + miuix `Slider` / `TextButton`，替换掉旧的系统 SeekBar 弹窗；同时提供 `warnIfMuted()` 给倒放防呆用。 |
+| `compose/MimuxDialog.kt` | 通用 MIMUX 对话框（0.10.8）：确认框、操作菜单、单行输入三种形态，替换全项目残留的 `AlertDialog` / Material3 弹窗。 |
 | `compose/MimuxDropdown.kt` | MIMUX 下拉选择行（0.10.5）。`SuperArrow` 触发行 + 弹层选项列表，带缩放淡入动画。 |
 | `IpodHomeActivity.kt` | iPod 主菜单（音乐 / 正在播放 / 随机 / 设置 / 退出），照经典 iPod 交互。 |
 | `SongDetailsActivity.kt` | 歌曲详情整页。大封面 + 曲库信息卡片 + 文件信息卡片，可滚动。 |
-| `OnlineActivity.kt` | 在线听歌宿主（0.10.6）。扩展清单的下载 / 启用、数据源分发、网络状态提示。 |
+| `OnlineActivity.kt` | 在线听歌宿主（0.10.6，0.10.8 多音源）。扩展清单的下载 / 启用、在线流起播（`ACTION_PLAY_STREAM`）与播放页跳转。 |
 | `FontActivity.kt` | 字体页宿主（0.10.6）。系统文件选择器（SAF）取 TTF/OTF，交给 `FontStore` 落盘。 |
 | `QueueActivity.kt` | 播放队列宿主（0.10.6）。 |
 | `PlaylistActivity.kt` | 歌单宿主（0.10.6）。接收歌单 id 后交给 `PlaylistScreen`。 |
@@ -250,7 +262,6 @@ fangcun.release.keyPassword=<key 口令>
 | `layout/activity_song_details.xml` | 歌曲详情页布局（封面 + 两张信息卡片）。 |
 | `layout/activity_guide.xml` | 向导容器布局（0.10.6 起只剩一个 `ComposeView`，内容全在 `GuideScreen.kt`）。 |
 | `layout/activity_main.xml` | 主界面容器（ComposeView）。 |
-| `layout/dialog_speed.xml` / `dialog_volume.xml` | 旧倍速 / 音量浮层布局（倍速已被 `SpeedSheet` 取代）。 |
 | `layout/activity_ipod_home.xml` | iPod 主菜单布局。 |
 | `layout/item_ipod_song.xml` | iPod 歌曲列表行。 |
 | `values/attrs_skin.xml` | **`skin_*` 语义属性定义**。布局只引用 `?attr/skin_*`，不写死色值；两套主题各自映射到自己的色板。 |

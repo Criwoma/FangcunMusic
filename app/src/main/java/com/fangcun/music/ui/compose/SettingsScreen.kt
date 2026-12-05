@@ -50,8 +50,8 @@ fun SettingsScreen(
     onBackdropRadiusChange: (Int) -> Unit,
     sleepMinutes: Int,
     onSleepMinutesChange: (Int) -> Unit,
-    turboSpeed: Boolean,
-    onTurboSpeedChange: (Boolean) -> Unit,
+    coverFlowSkipSingleAlbum: Boolean,
+    onCoverFlowSkipSingleAlbumChange: (Boolean) -> Unit,
     speakerGuard: Boolean,
     onSpeakerGuardChange: (Boolean) -> Unit,
     volumeStep: Int,
@@ -146,6 +146,13 @@ fun SettingsScreen(
                         summary = "定位到上次曲目与进度，不自动播放",
                         checked = resumeEnabled,
                         onCheckedChange = onResumeChange
+                    )
+                    // 0.10.8：Cover Flow 的单曲专辑切歌（默认开启）
+                    SuperSwitch(
+                        title = "单曲专辑自动跳下一张",
+                        summary = "Cover Flow 里专辑只有一首歌时，下一首会切到相邻专辑",
+                        checked = coverFlowSkipSingleAlbum,
+                        onCheckedChange = onCoverFlowSkipSingleAlbumChange
                     )
                 }
             }

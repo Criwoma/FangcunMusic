@@ -29,6 +29,7 @@ import com.fangcun.music.player.PlayerRouter
 import com.fangcun.music.player.PlaylistManager
 import com.fangcun.music.player.ResumeStore
 import com.fangcun.music.ui.compose.LibraryScreen
+import com.fangcun.music.ui.compose.MimuxDialog
 import com.fangcun.music.ui.compose.MimuTheme
 
 /**
@@ -69,6 +70,9 @@ class MainActivity : AppCompatActivity() {
      * Compose 状态，是为了让扫描逻辑留在 Activity（系统交互），不与 UI 状态耦合。
      */
     private val scanVersion = mutableStateOf(0)
+
+    /** 删除确认弹层（0.10.8：Compose MIMUX 对话框，不再用系统 AlertDialog） */
+    private val deleteConfirm = mutableStateOf<Song?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -161,6 +165,21 @@ class MainActivity : AppCompatActivity() {
                         }
                     }
                 )
+
+                deleteConfirm.value?.let { song ->
+                    val title = song.title.ifEmpty { getString(R.string.unknown_title) }
+                    MimuxDialog(
+                        title = getString(R.string.delete_confirm_title),
+                        message = getString(R.string.delete_confirm_body, title),
+                        confirmText = getString(R.string.menu_delete),
+                        dismissText = getString(android.R.string.cancel),
+                        onDismiss = { deleteConfirm.value = null },
+                        onConfirm = {
+                            deleteConfirm.value = null
+                            deleteSong(song)
+                        }
+                    )
+                }
             }
         }
 
@@ -206,28 +225,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun showDeleteConfirm(song: Song) {
-        val title = song.title.ifEmpty { getString(R.string.unknown_title) }
-        // 完整对话框主题（勿用 ThemeOverlay：缺 alertDialogStyle，show() 会崩 —— 见 0.10.5 修复）
-        val themed = android.view.ContextThemeWrapper(
-            this, R.style.Theme_WatchMusic_Mimux_AlertDialog
-        )
-        androidx.appcompat.app.AlertDialog.Builder(themed)
-            .setTitle(R.string.delete_confirm_title)
-            .setMessage(getString(R.string.delete_confirm_body, title))
-            .setPositiveButton(R.string.menu_delete) { _, _ ->
-                if (PlaylistManager.current?.data == song.data) {
-                    MusicService.send(this, MusicService.ACTION_STOP)
-                }
-                val ok = TrashManager.moveToTrash(this, song)
-                Toast.makeText(
-                    this,
-                    if (ok) R.string.delete_done else R.string.delete_failed,
-                    Toast.LENGTH_SHORT
-                ).show()
-                if (ok) loadSongs()
-            }
-            .setNegativeButton(android.R.string.cancel, null)
-            .show()
+        deleteConfirm.value = song
+    }
+
+    /** 确认后的实际删除：停掉当前播放 → 移入回收站 → 刷新列表 */
+    private fun deleteSong(song: Song) {
+        if (PlaylistManager.current?.data == song.data) {
+            MusicService.send(this, MusicService.ACTION_STOP)
+        }
+        val ok = TrashManager.moveToTrash(this, song)
+        Toast.makeText(
+            this,
+            if (ok) R.string.delete_done else R.string.delete_failed,
+            Toast.LENGTH_SHORT
+        ).show()
+        if (ok) loadSongs()
     }
 
     private fun hasReadPermission(): Boolean =

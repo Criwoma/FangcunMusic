@@ -3,7 +3,6 @@ package com.fangcun.music.data
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
-import android.os.Build
 import android.provider.MediaStore
 import com.fangcun.music.model.Song
 import org.json.JSONArray

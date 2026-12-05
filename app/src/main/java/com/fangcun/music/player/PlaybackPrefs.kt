@@ -54,6 +54,23 @@ object PlaybackPrefs {
         prefs(context).edit().putInt(KEY_SLEEP_MINUTES, minutes).apply()
     }
 
+    // ---------- Cover Flow 切歌（0.10.8） ----------
+
+    private const val KEY_COVERFLOW_SKIP_SINGLE = "coverflow_skip_single_album"
+
+    /**
+     * Cover Flow 里专辑只有一首歌时，下一首 / 上一首是否跳到相邻专辑。
+     *
+     * 默认开启：单曲专辑在普通播放列表里「下一首」永远停在原地，
+     * 用户会以为切歌坏了；开启后按专辑翻页，操作符合 Cover Flow 的语义。
+     */
+    fun isCoverFlowSkipSingleAlbum(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_COVERFLOW_SKIP_SINGLE, true)
+
+    fun setCoverFlowSkipSingleAlbum(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_COVERFLOW_SKIP_SINGLE, enabled).apply()
+    }
+
     // ---------- 已废弃：高倍速开关（0.10.5 引入，0.10.6 起无调用方） ----------
 
     private const val KEY_TURBO_SPEED = "turbo_speed_enabled"
