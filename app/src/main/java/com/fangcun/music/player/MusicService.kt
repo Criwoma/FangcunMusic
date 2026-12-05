@@ -1068,8 +1068,11 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         lyricTimed = false
         lastNotifiedLyric = null
         LyricsLoader.load(song) { data ->
-            lyricLines = data.lines
-            lyricTimed = data.isTimed && data.lines.isNotEmpty()
+            // 歌词请求可能比切歌慢：只接受仍在播放的这首，避免上一首歌词套到下一首
+            if (playingSong?.data == song.data) {
+                lyricLines = data.lines
+                lyricTimed = data.isTimed && data.lines.isNotEmpty()
+            }
         }
     }
 

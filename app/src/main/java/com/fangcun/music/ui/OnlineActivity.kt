@@ -42,13 +42,21 @@ class OnlineActivity : AppCompatActivity() {
         // 三家源的 detail 就是专辑名；只有接口没给专辑时才退回「在线音乐」，
         // 否则详情页会把所有在线歌曲都显示成同一个专辑（用户反馈的问题）。
         val album = track.detail.ifBlank { fallback }
+        // 在线曲目直接用平台 id 取歌词，避免按歌名搜到同名翻唱
+        val lyricSource = when (track.source) {
+            "网易云" -> "netease"
+            "酷狗" -> "kugou"
+            else -> ""
+        }
         val song = Song(
             id = track.url.hashCode().toLong(),
             title = track.title,
             artist = track.artist.ifBlank { track.source.ifBlank { fallback } },
             album = album,
             duration = track.durationMs,
-            data = track.url
+            data = track.url,
+            lyricSource = lyricSource,
+            lyricId = if (lyricSource.isNotEmpty()) track.id else ""
         )
         MusicService.send(this, MusicService.ACTION_PLAY_STREAM) {
             putExtra(MusicService.EXTRA_STREAM_SONG, song)

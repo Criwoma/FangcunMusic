@@ -78,6 +78,7 @@ import com.fangcun.music.model.Song
 import com.fangcun.music.player.MusicService
 import com.fangcun.music.player.PlayMode
 import com.fangcun.music.player.PlaylistManager
+import com.fangcun.music.ui.compose.LyricProgressBar
 import com.fangcun.music.ui.compose.MimuTheme
 import com.fangcun.music.ui.compose.SpeedSheet
 import com.fangcun.music.ui.compose.warnIfMuted
@@ -145,6 +146,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
     var ui by remember { mutableStateOf(IpodUi()) }
     var cover by remember { mutableStateOf<Bitmap?>(null) }
     var lyrics by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
+    var lyricsLoading by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
@@ -205,11 +207,19 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
     LaunchedEffect(ui.song?.data) {
         cover = null
         lyrics = emptyList()
+        lyricsLoading = false
         showLyrics = false
         val song = ui.song ?: return@LaunchedEffect
         lyricOffset = LyricOffsetStore.offset(context, song.data)
         AlbumArtLoader.load(song) { bmp -> cover = bmp }
-        LyricsLoader.load(song) { data -> lyrics = data.lines }
+        lyricsLoading = true
+        LyricsLoader.load(song) { data ->
+            // 只接受当前曲目的结果，避免上一首的迟到回调套到下一首
+            if (ui.song?.data == song.data) {
+                lyrics = data.lines
+                lyricsLoading = false
+            }
+        }
     }
 
     // 歌词「当前行」配色跟随封面（借鉴云腕音乐）：从封面提取主色，太暗 / 太浅时回退 iPod 墨色。
@@ -515,11 +525,22 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                             .fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "未找到歌词\n可将同名 .lrc 放在歌曲同目录，或联网自动查询",
-                            style = MimuTheme.body(12.sp, IpodSecondary),
-                            textAlign = TextAlign.Center
-                        )
+                        if (lyricsLoading) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "正在获取歌词…",
+                                    style = MimuTheme.body(12.sp, IpodSecondary)
+                                )
+                                Spacer(Modifier.height(10.dp))
+                                LyricProgressBar(color = IpodInk)
+                            }
+                        } else {
+                            Text(
+                                text = "未找到歌词\n可将同名 .lrc 放在歌曲同目录，或联网自动查询",
+                                style = MimuTheme.body(12.sp, IpodSecondary),
+                                textAlign = TextAlign.Center
+                            )
+                        }
                     }
                 } else {
                     LazyColumn(

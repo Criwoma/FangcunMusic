@@ -13,5 +13,8 @@ data class Song(
     val album: String,       // 专辑
     val duration: Long,      // 时长（毫秒）
     val data: String,        // 文件绝对路径
-    val albumId: Long = 0    // 所属专辑 ID（MediaStore.ALBUM_ID，可据此加载专辑封面）
+    val albumId: Long = 0,   // 所属专辑 ID（MediaStore.ALBUM_ID，可据此加载专辑封面）
+    // 在线曲目的精确歌词来源（"netease" / "kugou"）；本地歌曲为空，走在线搜索
+    val lyricSource: String = "",
+    val lyricId: String = ""
 ) : Serializable

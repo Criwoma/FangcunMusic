@@ -2,14 +2,17 @@ package com.fangcun.music.data
 
 import android.os.Handler
 import android.os.Looper
+import android.util.Base64
 import com.fangcun.music.model.Song
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.Charset
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
 import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * 一行歌词：timeMs 为 null 表示该行无时间戳（纯文本歌词）。
@@ -45,14 +48,39 @@ object LyricsLoader {
     private const val QQ_SEARCH_API = "https://c.y.qq.com/soso/fcgi-bin/client_search_cp"
     private const val QQ_LYRIC_API = "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg"
 
-    /** 这两个接口要求带浏览器 UA 与 Referer，否则返回 -1310 */
+    /** 这些接口要求带浏览器 UA 与 Referer，否则可能返回 -1310 / 空结果 */
     private const val QQ_UA = "Mozilla/5.0 (Linux; Android 8.1; Watch) AppleWebKit/537.36"
 
-    /** 内存缓存：key = 歌曲文件路径 */
-    private val cache = HashMap<String, LyricsData>()
+    /** 网易云公开搜索 / 歌词接口（0.10.8：新增歌词来源） */
+    private const val NETEASE_SEARCH_API = "https://music.163.com/api/search/get/web"
+    private const val NETEASE_LYRIC_API = "https://music.163.com/api/song/lyric"
 
-    /** 单线程后台执行器：读盘/网络/解析均在此线程，绝不阻塞主线程 */
-    private val executor = Executors.newSingleThreadExecutor()
+    /** 酷狗公开搜索 / 歌词接口（0.10.8：新增歌词来源） */
+    private const val KUGOU_SEARCH_API = "https://mobileservice.kugou.com/api/v3/search/song"
+    private const val KUGOU_LYRIC_SEARCH_API = "https://krcs.kugou.com/search"
+    private const val KUGOU_LYRIC_DOWNLOAD_API = "https://lyrics.kugou.com/download"
+
+    private val NETEASE_HEADERS = mapOf(
+        "User-Agent" to QQ_UA,
+        "Referer" to "https://music.163.com/"
+    )
+    private val KUGOU_HEADERS = mapOf(
+        "User-Agent" to QQ_UA,
+        "Referer" to "https://m.kugou.com/"
+    )
+    private val KUGOU_LYRIC_HEADERS = mapOf(
+        "User-Agent" to QQ_UA,
+        "Referer" to "https://www.kugou.com/"
+    )
+
+    /** 内存缓存：key = 歌曲文件路径。只缓存成功结果，失败下次还能重试 */
+    private val cache = ConcurrentHashMap<String, LyricsData>()
+
+    /**
+     * 后台执行器（2 线程）：读盘/网络/解析都不在主线程。
+     * 用两条线程而不是单线程 —— 快速切歌时，新歌的歌词请求不必排在上一首的超时后面。
+     */
+    private val executor = Executors.newFixedThreadPool(2)
 
     /** 回调统一切回主线程 */
     private val mainHandler = Handler(Looper.getMainLooper())
@@ -65,7 +93,8 @@ object LyricsLoader {
         cache[song.data]?.let { callback(it); return }
         executor.execute {
             val data = parse(song)
-            cache[song.data] = data
+            // 空结果不落缓存：网络抖动 / 超时造成的一次失败，下次播放还能重试
+            if (data.lines.isNotEmpty()) cache[song.data] = data
             mainHandler.post { callback(data) }
         }
     }
@@ -83,21 +112,253 @@ object LyricsLoader {
                 // 读盘/解码失败则继续尝试在线查询
             }
         }
-        // ② 在线歌词：优先 QQ 音乐（目标设备实测可直连、中文曲库全），
-        //    再回退 LRCLIB（海外/西文曲目更全；目标设备上 TLS 可能被重置）。
+        // 在线查询总时长上限：避免某一家持续超时把「正在获取」拖到一分钟以上。
+        // 界面有进度条，25 秒后仍无结果才显示「未找到」。
+        val deadline = System.currentTimeMillis() + 25_000L
+
+        // ② 在线曲目：按平台 id / hash 精确取词（最准，优先于按歌名搜索）
         try {
-            val qq = fetchQqMusic(song)
-            if (qq != null && qq.lines.isNotEmpty()) return qq
+            val direct = fetchDirectLyric(song)
+            if (direct != null && direct.lines.isNotEmpty()) return direct
         } catch (e: Exception) {
-            // 忽略，继续尝试 LRCLIB
+            // 平台接口异常时继续走通用搜索
         }
-        try {
-            val online = fetchLrclib(song)
-            if (online != null && online.lines.isNotEmpty()) return online
-        } catch (e: Exception) {
-            // 网络不可用或接口异常：静默返回“未找到”
+
+        // ③ QQ 音乐（目标设备实测可直连、中文曲库全）
+        if (System.currentTimeMillis() < deadline) {
+            try {
+                val qq = fetchQqMusic(song)
+                if (qq != null && qq.lines.isNotEmpty()) return qq
+            } catch (e: Exception) {
+                // 忽略，继续下一家
+            }
+        }
+
+        // ④ 网易云（0.10.8 新增）
+        if (System.currentTimeMillis() < deadline) {
+            try {
+                val netease = fetchNetease(song)
+                if (netease != null && netease.lines.isNotEmpty()) return netease
+            } catch (e: Exception) {
+                // 忽略，继续下一家
+            }
+        }
+
+        // ⑤ 酷狗（0.10.8 新增）
+        if (System.currentTimeMillis() < deadline) {
+            try {
+                val kugou = fetchKugou(song)
+                if (kugou != null && kugou.lines.isNotEmpty()) return kugou
+            } catch (e: Exception) {
+                // 忽略，继续下一家
+            }
+        }
+
+        // ⑥ LRCLIB（海外 / 西文曲目更全；目标设备上 TLS 可能被重置）
+        if (System.currentTimeMillis() < deadline) {
+            try {
+                val online = fetchLrclib(song)
+                if (online != null && online.lines.isNotEmpty()) return online
+            } catch (e: Exception) {
+                // 网络不可用或接口异常：静默返回“未找到”
+            }
         }
         return LyricsData(emptyList(), false, "")
+    }
+
+    /** 在线曲目：按平台 id / hash 直接取词 */
+    private fun fetchDirectLyric(song: Song): LyricsData? {
+        if (song.lyricId.isBlank()) return null
+        return when (song.lyricSource) {
+            "netease" -> fetchNeteaseLyricById(song.lyricId)
+            "kugou" -> fetchKugouLyricByHash(song.lyricId)
+            else -> null
+        }
+    }
+
+    /** 网易云：按 id 取 LRC */
+    private fun fetchNeteaseLyricById(id: String): LyricsData? {
+        if (id.isBlank()) return null
+        val body = httpGet(
+            "$NETEASE_LYRIC_API?id=${URLEncoder.encode(id, "UTF-8")}&lv=1&kv=1&tv=-1",
+            6000,
+            NETEASE_HEADERS
+        ) ?: return null
+        val jo = JSONObject(body)
+        if (jo.optInt("code", -1) != 200) return null
+        val lyric = jo.optJSONObject("lrc")?.optString("lyric").orEmpty().trim()
+        if (lyric.isBlank()) return null
+        val data = parseLrc(lyric, "网易云（在线）")
+        return if (data.lines.isNotEmpty()) data else null
+    }
+
+    /** 网易云：按歌名搜索 → 匹配歌名/歌手/时长 → 取 LRC */
+    private fun fetchNetease(song: Song): LyricsData? {
+        if (song.title.isBlank()) return null
+        val keyword = URLEncoder.encode(song.title, "UTF-8")
+        val body = httpGet(
+            "$NETEASE_SEARCH_API?csrf_token=&s=$keyword&type=1&offset=0&total=true&limit=10",
+            5000,
+            NETEASE_HEADERS
+        ) ?: return null
+        val list = JSONObject(body)
+            .optJSONObject("result")
+            ?.optJSONArray("songs") ?: return null
+
+        val targetTitle = normalizeForMatch(song.title)
+        val targetArtist = normalizeForMatch(song.artist)
+        var bestId = 0L
+        var bestScore = -1
+        for (i in 0 until list.length()) {
+            val item = list.optJSONObject(i) ?: continue
+            val artistArr = item.optJSONArray("artists")
+            val artist = buildString {
+                if (artistArr != null) {
+                    for (j in 0 until artistArr.length()) {
+                        val name = artistArr.optJSONObject(j)?.optString("name").orEmpty()
+                        if (name.isNotBlank()) {
+                            if (isNotEmpty()) append('/')
+                            append(name)
+                        }
+                    }
+                }
+            }
+            val score = scoreCandidate(
+                targetTitle, targetArtist, song.duration,
+                item.optString("name"), artist, item.optLong("duration", 0L)
+            ) ?: continue
+            if (score > bestScore) {
+                bestScore = score
+                bestId = item.optLong("id", 0L)
+            }
+        }
+        return if (bestId > 0) fetchNeteaseLyricById(bestId.toString()) else null
+    }
+
+    /** 酷狗：按歌名搜索 → 匹配 → 用 hash 取 LRC */
+    private fun fetchKugou(song: Song): LyricsData? {
+        if (song.title.isBlank()) return null
+        val keyword = URLEncoder.encode(song.title, "UTF-8")
+        val body = httpGet(
+            "$KUGOU_SEARCH_API?format=json&keyword=$keyword&page=1&pagesize=10&showtype=1",
+            5000,
+            KUGOU_HEADERS
+        ) ?: return null
+        val list = JSONObject(body)
+            .optJSONObject("data")
+            ?.optJSONArray("info") ?: return null
+
+        val targetTitle = normalizeForMatch(song.title)
+        val targetArtist = normalizeForMatch(song.artist)
+        var bestHash = ""
+        var bestScore = -1
+        for (i in 0 until list.length()) {
+            val item = list.optJSONObject(i) ?: continue
+            val filename = item.optString("filename").trim()
+            val artist = item.optString("singername")
+                .ifBlank { if (filename.contains(" - ")) filename.substringBefore(" - ") else "" }
+            val score = scoreCandidate(
+                targetTitle, targetArtist, song.duration,
+                item.optString("songname"), artist, item.optLong("duration", 0L) * 1000L
+            ) ?: continue
+            if (score > bestScore) {
+                bestScore = score
+                bestHash = item.optString("hash").trim()
+            }
+        }
+        return if (bestHash.isNotBlank()) fetchKugouLyricByHash(bestHash) else null
+    }
+
+    /** 酷狗：hash → 歌词候选 → 下载 base64 LRC */
+    private fun fetchKugouLyricByHash(hash: String): LyricsData? {
+        if (hash.isBlank()) return null
+        val searchBody = httpGet(
+            "$KUGOU_LYRIC_SEARCH_API?ver=1&man=yes&client=mobi&keyword=&duration=" +
+                "&hash=${URLEncoder.encode(hash, "UTF-8")}",
+            6000,
+            KUGOU_LYRIC_HEADERS
+        ) ?: return null
+        val candidates = JSONObject(searchBody).optJSONArray("candidates") ?: return null
+        // content_format = 3 是纯 LRC，优先选它，避免拿到 KRC 后转换失败
+        var candidate: JSONObject? = null
+        for (i in 0 until candidates.length()) {
+            val c = candidates.optJSONObject(i) ?: continue
+            if (candidate == null) candidate = c
+            if (c.optInt("content_format", 0) == 3) {
+                candidate = c
+                break
+            }
+        }
+        val selected = candidate ?: return null
+        val id = selected.optString("id").trim()
+        val accessKey = selected.optString("accesskey").trim()
+        if (id.isEmpty() || accessKey.isEmpty()) return null
+
+        val downloadBody = httpGet(
+            "$KUGOU_LYRIC_DOWNLOAD_API?ver=1&client=pc" +
+                "&id=${URLEncoder.encode(id, "UTF-8")}" +
+                "&accesskey=${URLEncoder.encode(accessKey, "UTF-8")}" +
+                "&fmt=lrc&charset=utf8",
+            6000,
+            KUGOU_LYRIC_HEADERS
+        ) ?: return null
+        val content = JSONObject(downloadBody).optString("content").trim()
+        if (content.isEmpty()) return null
+        val text = decodeBase64(content)
+        if (text.isBlank()) return null
+        val data = parseLrc(text, "酷狗（在线）")
+        return if (data.lines.isNotEmpty()) data else null
+    }
+
+    /** 酷狗歌词接口返回 base64；UTF-8 出现替换符时回退 GBK */
+    private fun decodeBase64(content: String): String {
+        val bytes = try {
+            Base64.decode(content, Base64.DEFAULT)
+        } catch (e: Exception) {
+            return ""
+        }
+        val utf8 = String(bytes, Charset.forName("UTF-8"))
+        return if (utf8.contains('\uFFFD')) String(bytes, Charset.forName("GBK")) else utf8
+    }
+
+    /**
+     * 候选打分：歌名必须相等或互相包含；歌手匹配 +60；时长越接近加分越高。
+     * 歌手对不上且时长差 >5 秒直接丢弃，避免拿到同名翻唱。
+     * @return null = 不采用
+     */
+    private fun scoreCandidate(
+        targetTitleN: String,
+        targetArtistN: String,
+        targetDurationMs: Long,
+        name: String,
+        artist: String,
+        durationMs: Long
+    ): Int? {
+        val nameN = normalizeForMatch(name)
+        if (targetTitleN.isBlank() || nameN.isBlank()) return null
+        if (nameN != targetTitleN &&
+            !nameN.contains(targetTitleN) &&
+            !targetTitleN.contains(nameN)
+        ) return null
+
+        val artistN = normalizeForMatch(artist)
+        val durationDiff = if (targetDurationMs > 0 && durationMs > 0) {
+            kotlin.math.abs(targetDurationMs - durationMs)
+        } else {
+            Long.MAX_VALUE
+        }
+        var score = 100
+        if (nameN == targetTitleN) score += 100
+        val artistMatched = targetArtistN.isNotBlank() &&
+            (artistN.contains(targetArtistN) || targetArtistN.contains(artistN))
+        if (artistMatched) score += 60
+        if (!artistMatched && targetArtistN.isNotBlank() && durationDiff > 5000L) return null
+        score += when {
+            durationDiff <= 3000L -> 40
+            durationDiff <= 10000L -> 20
+            else -> 0
+        }
+        return score
     }
 
     /**

@@ -54,7 +54,8 @@ adb install -r FangcunMusic-0.10.8-beta.apk
 - **搜索**：按歌名 / 艺术家 / 专辑模糊匹配（大小写不敏感），可与「只看收藏」叠加；空查询显示全部。
 - **播放全部 / 随机播放**：列表上方一键开始；「播放全部」会先切顺序模式，避免在随机模式下得到乱序。
 - **收藏与筛选**：歌曲行内直接收藏 / 删除，「只看收藏」一键筛选；收藏按文件路径持久化，回收站恢复后收藏自动回来。
-- **歌词**：本地 `.lrc` → [LRCLIB](https://lrclib.net) 在线查询两级来源，逐行主色高亮自动滚动；点击歌名即可打开。
+- **歌词**：本地 `.lrc` → 平台精确歌词（网易云 / 酷狗）→ QQ 音乐 → 网易云 → 酷狗 → [LRCLIB](https://lrclib.net) 多级回退；
+  获取期间显示「正在获取歌词…」和进度条，逐行主色高亮自动滚动；点击歌名即可打开。
 - **歌曲详情**：独立整页，专辑 / 年份 / 艺人 / 封面，数据来自 [MusicBrainz](https://musicbrainz.org) 与 [Cover Art Archive](https://coverartarchive.org) 开放 API（带缓存）。
 - **回收站**：删除的歌移入应用私有目录（`files/trash/` + `trash_index.json` 索引），可恢复或永久删除。
 - **检查更新**：通过 GitHub Releases 公开 API 比对版本（只读，不上报任何设备信息）。
@@ -176,7 +177,7 @@ fangcun.release.keyPassword=<key 口令>
 | 文件 | 作用 |
 | --- | --- |
 | `MusicRepository.kt` | MediaStore 扫描。`scanSongsWithReport()` 返回 `(歌曲列表, 跳过数)`——扫描时用 `File.canRead()` 过滤已删除/不可访问的条目，避免播放到坏文件才报错。 |
-| `LyricsLoader.kt` | 歌词两级来源：先找歌曲同目录同名 `.lrc`，未找到再查 LRCLIB 在线库。返回带时间戳的行列表。 |
+| `LyricsLoader.kt` | 歌词多级来源：同目录 `.lrc` → 平台精确歌词（网易云/酷狗）→ QQ 音乐 → 网易云 → 酷狗 → LRCLIB。空结果不缓存，切歌时丢弃上一首的迟到回调。返回带时间戳的行列表。 |
 | `MusicBrainzClient.kt` | 歌曲详情补全：MusicBrainz 查专辑/年份/艺人，Cover Art Archive 取封面。带内存缓存，结果回调在主线程。 |
 | `TrashManager.kt` | 回收站。删除 = 移入 `files/trash/` + 写 `trash_index.json`；恢复 = 移回原路径（目录不存在则重建、重名自动加后缀）；永久删除 = 物理删除。 |
 | `FavoriteStore.kt` | 收藏。用 `SharedPreferences` 的 `StringSet` 存文件路径（路径比 MediaStore id 稳定）。**注意 `getStringSet` 返回内部实例，改前必须复制**。删除歌曲时不清理收藏，便于恢复后自动回来。 |
@@ -319,6 +320,7 @@ fangcun.release.keyPassword=<key 口令>
 - **[Gradle](https://gradle.org) / Android Gradle Plugin** — 构建系统（Apache-2.0）
 - **MediaPlayer · MediaStore** — 系统播放内核与本地音乐扫描（Android 开源项目）
 - **[LRCLIB](https://lrclib.net)** — 开源歌词库，在线歌词查询
+- **QQ 音乐 / 网易云音乐 / 酷狗音乐** — 公开接口，在线歌词来源
 - **[MusicBrainz](https://musicbrainz.org)** — 开放音乐数据库（元数据 CC0）
 - **[Cover Art Archive](https://coverartarchive.org)** — 开放封面库（图片 CC-BY-SA，仅在线查询展示，不随应用分发）
 

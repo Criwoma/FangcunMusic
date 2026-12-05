@@ -80,6 +80,7 @@ import com.fangcun.music.model.Song
 import com.fangcun.music.player.MusicService
 import com.fangcun.music.player.PlayMode
 import com.fangcun.music.player.PlaylistManager
+import com.fangcun.music.ui.compose.LyricProgressBar
 import com.fangcun.music.ui.compose.MimuTheme
 import com.fangcun.music.ui.compose.SpeedSheet
 import com.fangcun.music.ui.compose.VolumeSheet
@@ -133,6 +134,7 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
     var cover by remember { mutableStateOf<Bitmap?>(null) }
     var backdrop by remember { mutableStateOf<Bitmap?>(null) }
     var lyrics by remember { mutableStateOf<List<LyricLine>>(emptyList()) }
+    var lyricsLoading by remember { mutableStateOf(false) }
     var showLyrics by remember { mutableStateOf(false) }
     var showSpeed by remember { mutableStateOf(false) }
     var showVolume by remember { mutableStateOf(false) }
@@ -201,12 +203,20 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
         cover = null
         backdrop = null
         lyrics = emptyList()
+        lyricsLoading = false
         showLyrics = false
         val song = ui.song ?: return@LaunchedEffect
         lyricOffset = LyricOffsetStore.offset(context, song.data)
         AlbumArtLoader.load(song) { bmp -> cover = bmp }
         BlurBackdropLoader.load(song, 12) { bmp -> backdrop = bmp }
-        LyricsLoader.load(song) { data -> lyrics = data.lines }
+        lyricsLoading = true
+        LyricsLoader.load(song) { data ->
+            // 上一首的请求可能更晚返回：只接受当前曲目的结果，避免串词
+            if (ui.song?.data == song.data) {
+                lyrics = data.lines
+                lyricsLoading = false
+            }
+        }
     }
 
     // 歌词「当前行」配色跟随封面（借鉴云腕音乐）：从封面提取主色，太暗 / 太浅时回退 MIMUX 主色。
@@ -560,11 +570,23 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                                 .fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(
-                                text = "未找到歌词\n可将同名 .lrc 放在歌曲同目录，或联网自动查询",
-                                style = MimuTheme.body(12.sp, MimuTheme.TextSecondary),
-                                textAlign = TextAlign.Center
-                            )
+                            if (lyricsLoading) {
+                                // 在线歌词要依次尝试多家，先明确告诉用户「正在获取」
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        text = "正在获取歌词…",
+                                        style = MimuTheme.body(12.sp, MimuTheme.TextSecondary)
+                                    )
+                                    Spacer(Modifier.height(10.dp))
+                                    LyricProgressBar()
+                                }
+                            } else {
+                                Text(
+                                    text = "未找到歌词\n可将同名 .lrc 放在歌曲同目录，或联网自动查询",
+                                    style = MimuTheme.body(12.sp, MimuTheme.TextSecondary),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     } else {
                         LazyColumn(
