@@ -6,12 +6,12 @@
 
 - **应用名**：方寸音乐
 - **包名**：`com.fangcun.music`
-- **当前版本**：0.10.9-beta（versionCode 25）
+- **当前版本**：0.10.10-beta（versionCode 26）
 - **技术栈**：Kotlin · Jetpack Compose + MIMUX 官方控件 · 系统 `MediaPlayer` 内核
 - **许可证**：GPL-3.0（附禁止商用条款）
 - **官网**：https://criwoma.github.io/FangcunMusic/
 
-![版本](https://img.shields.io/badge/version-0.10.9--beta-blue)
+![版本](https://img.shields.io/badge/version-0.10.10--beta-blue)
 ![平台](https://img.shields.io/badge/Android-8.0%2B%20(API%2023%2B)-green)
 ![许可](https://img.shields.io/badge/license-GPL--3.0%20non--commercial-orange)
 
@@ -37,7 +37,7 @@
 # 本机构建产物（文件名由 base.archivesName 决定）
 adb install -r "app/build/outputs/apk/release/方寸音乐-release.apk"
 # 从 Releases 下载时按实际文件名安装，例如：
-adb install -r FangcunMusic-0.10.9-beta.apk
+adb install -r FangcunMusic-0.10.10-beta.apk
 ```
 
 首次启动会请求「读取音频」权限（Android 13+ 为 `READ_MEDIA_AUDIO`，更低版本为 `READ_EXTERNAL_STORAGE`）；
@@ -45,8 +45,8 @@ adb install -r FangcunMusic-0.10.9-beta.apk
 
 ## 功能特性
 
-- **本地播放**：MediaStore 扫描本机音乐，前台服务持续播放 + 通知栏控制（上一首 / 播放暂停 / 下一首 / 播放模式 / 倒放 / 睡眠定时），蓝牙 AVRCP 控制、拔耳机自动暂停。
-- **三种播放页**：MIMUX 播放页（呼吸封面、可拖拽进度、药丸快捷区，默认）、经典 iPod 点击转盘（封面 / 转盘 / 歌词三页，右滑切换，轮盘拖动调音量）、以及 **Cover Flow**（按专辑 3D 翻页，点封面浮出曲目弹窗）。设置页用下拉切换。
+- **本地播放**：MediaStore 扫描本机音乐，前台服务持续播放 + 通知栏控制（封面 / 歌名 / 歌词 / 进度 / 上一首 / 播放暂停 / 下一首 / 播放模式 / 倒放 / 睡眠定时），蓝牙 AVRCP 控制、拔耳机自动暂停。
+- **三种播放页**：MIMUX 播放页（呼吸封面、可拖拽进度、药丸快捷区，默认）、经典 iPod 点击转盘（封面 / 转盘 / 歌词三页，左滑切换，轮盘拖动调音量）、以及 **Cover Flow**（按专辑 3D 翻页，点封面浮出曲目弹窗）。设置页用下拉切换。
 - **倒放**：`ReversePlayer` 软件倒放引擎——MediaExtractor + MediaCodec 解码为 PCM 缓存后用 AudioTrack 反向播放，**不依赖系统负倍速能力**（展锐 8541E / Android 8.1 硬件解码器不支持负倍速）。支持解码进度显示、中途取消、退出恢复正向。
 - **睡眠定时**：5–90 分钟多档，到点自动**暂停**（保留进度）；倒计时在 Service 内，锁屏继续计时。
 - **断点续播**：再次进入自动定位到上次曲目与进度（不自动播放），可关闭。

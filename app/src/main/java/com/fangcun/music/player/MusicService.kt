@@ -10,18 +10,22 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
+import android.graphics.Bitmap
 import com.fangcun.music.data.LyricLine
 import com.fangcun.music.data.LyricsLoader
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.support.v4.media.MediaMetadataCompat
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
+import androidx.media.app.NotificationCompat.MediaStyle
 import com.fangcun.music.R
 import com.fangcun.music.model.Song
+import com.fangcun.music.ui.AlbumArtLoader
 
 /**
  * 播放状态快照：Activity 进入播放页时可立即读取渲染，无需等待下一次广播。
@@ -190,6 +194,13 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
     private var lyricTimed = false
     private var lastNotifiedLyric: String? = null
     private var lastNotifiedProgressBucket = -1
+
+    /** 通知栏封面（0.10.10）：按歌曲路径缓存，避免每 5 秒刷新通知时重复解码 */
+    private var notificationCover: Bitmap? = null
+    private var notificationCoverPath: String? = null
+
+    /** 服务是否存活：封面异步回调可能在 onDestroy 之后才到，避免再发通知 */
+    private var serviceAlive = true
 
     /** 耳机/蓝牙断开（AUDIO_BECOMING_NOISY）时自动暂停 */
     private val noisyReceiver = object : BroadcastReceiver() {
@@ -1331,6 +1342,40 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         val progress = if (duration > 0) (position * 1000 / duration).coerceIn(0, 1000) else 0
         val lyric = activeLyricLine(position)
 
+        // 封面（0.10.10）：通知大图标 + 锁屏媒体卡片。每首歌只解析一次，
+        // 结果回来后再刷一次通知；在线流没有本地内嵌图，跳过。
+        if (song.data != notificationCoverPath) {
+            notificationCoverPath = song.data
+            notificationCover = null
+            if (!isStreamUrl(song.data)) {
+                AlbumArtLoader.load(song) { bmp ->
+                    if (!serviceAlive) return@load
+                    if (notificationCoverPath == song.data) {
+                        notificationCover = bmp
+                        PlaylistManager.current
+                            ?.takeIf { it.data == song.data }
+                            ?.let { showNotification(it) }
+                    }
+                }
+            }
+        }
+        // 系统锁屏 / 蓝牙媒体卡片读的是 MediaSession 元数据，不只是通知本身
+        if (::mediaSession.isInitialized) {
+            mediaSession.setMetadata(
+                MediaMetadataCompat.Builder()
+                    .putString(MediaMetadataCompat.METADATA_KEY_TITLE, song.title)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ARTIST, song.artist)
+                    .putString(MediaMetadataCompat.METADATA_KEY_ALBUM, song.album)
+                    .putLong(MediaMetadataCompat.METADATA_KEY_DURATION, duration.toLong())
+                    .apply {
+                        notificationCover?.let {
+                            putBitmap(MediaMetadataCompat.METADATA_KEY_ALBUM_ART, it)
+                        }
+                    }
+                    .build()
+            )
+        }
+
         // 模式与倒放的当前状态直接写进 action 标题，用户不用猜
         val modeLabel = getString(PlaylistManager.mode.labelRes())
         val reverseLabel = if (isReversing) getString(R.string.reverse_on) else getString(R.string.reverse_off)
@@ -1341,12 +1386,19 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             .setContentTitle(song.title)
             // 有歌词行就显示歌词，否则退化为艺术家
             .setContentText(lyric ?: song.artist)
-            .setSubText(song.artist)
+            // 副标题直接给「已播 / 总长」，配合进度条能一眼看到播放到哪
+            .setSubText(
+                if (duration > 0) "${formatTime(position)} / ${formatTime(duration)} · ${song.artist}"
+                else song.artist
+            )
             .setProgress(1000, progress, false)
             .setContentIntent(openApp)
             .setOngoing(isPlaying)
             .setOnlyAlertOnce(true)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            // 媒体通知：系统按 MediaStyle 渲染，折叠时也保留前三个控制键
+            .setCategory(NotificationCompat.CATEGORY_TRANSPORT)
+            .setShowWhen(false)
             // 核心三键：锁屏折叠时也能用
             .addAction(controlAction(ACTION_PREV, getString(R.string.action_previous), android.R.drawable.ic_media_previous))
             .addAction(
@@ -1376,14 +1428,34 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
                     android.R.drawable.ic_lock_idle_alarm
                 )
             )
+            .apply {
+                // 封面作为通知大图标（右侧缩略图），锁屏媒体卡片也会显示
+                notificationCover?.let { setLargeIcon(it) }
+                // MediaStyle 让通知与 MediaSession 绑定：系统控制中心 / 锁屏 / 蓝牙都能读到
+                // 歌名、进度与上一首 / 暂停 / 下一首，不受展开状态影响
+                if (::mediaSession.isInitialized) {
+                    setStyle(
+                        MediaStyle()
+                            .setMediaSession(mediaSession.sessionToken)
+                            .setShowActionsInCompactView(0, 1, 2)
+                    )
+                }
+            }
             .build()
         // 保持前台服务存活（Android 8+ 要求 startForegroundService 后必须转前台）
         startForeground(1, notification)
     }
 
+    /** 通知栏时间格式：m:ss（不足一小时不补零，和播放页一致） */
+    private fun formatTime(ms: Int): String {
+        val totalSec = (ms / 1000).coerceAtLeast(0)
+        return String.format(java.util.Locale.US, "%d:%02d", totalSec / 60, totalSec % 60)
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        serviceAlive = false
         stopTicker()
         // 睡眠定时器持有 Service 引用（主线程 Handler），必须显式取消，
         // 否则销毁后仍可能触发回调
