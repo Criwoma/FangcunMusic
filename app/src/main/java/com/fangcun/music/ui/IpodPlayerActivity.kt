@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.graphics.Bitmap
 import android.media.AudioManager
+import android.os.BatteryManager
 import android.os.Bundle
 import android.os.SystemClock
 import androidx.activity.compose.setContent
@@ -17,6 +18,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -56,7 +58,9 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -64,6 +68,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -161,6 +166,8 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
     var volumeAcc by remember { mutableFloatStateOf(0f) }
     var showVolume by remember { mutableStateOf(false) }
     var volumeTick by remember { mutableIntStateOf(0) }
+    // 顶栏电池跟随系统电量
+    var batteryPercent by remember { mutableIntStateOf(100) }
 
     // 进入页面先立即渲染
     LaunchedEffect(Unit) {
@@ -189,6 +196,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                         )
                     }
                     MusicService.BROADCAST_GLOBAL_STOP -> ui = ui.copy(playing = false)
+                    Intent.ACTION_BATTERY_CHANGED -> batteryPercent = readBatteryPercent(intent)
                 }
             }
         }
@@ -198,6 +206,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
             IntentFilter().apply {
                 addAction(MusicService.BROADCAST_STATE)
                 addAction(MusicService.BROADCAST_GLOBAL_STOP)
+                addAction(Intent.ACTION_BATTERY_CHANGED)
             },
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
@@ -264,22 +273,20 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
             .fillMaxSize()
             .background(Color.White)
     ) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 8.dp)
-                .graphicsLayer {
-                    alpha = enter.value
-                    translationY = (1f - enter.value) * 18f
-                }
-        ) {
-            // ── 经典顶栏：iPod + 电池 ──
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("iPod", style = MimuTheme.body(12.sp, IpodInk))
-                Spacer(Modifier.weight(1f))
-                Text("|||", style = MimuTheme.body(8.sp, IpodTertiary))
-            }
+        Column(Modifier.fillMaxSize()) {
+            // ── 经典 Now Playing 顶栏：播放状态 + 标题 + 电池 ──
+            IpodStatusBar(playing = ui.playing, batteryPercent = batteryPercent)
 
+            Column(
+                Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .graphicsLayer {
+                        alpha = enter.value
+                        translationY = (1f - enter.value) * 18f
+                    }
+            ) {
             // ── 封面与歌曲信息居中（0.10.6：与 iPod 一致，不再左图右文）──
             Column(
                 Modifier
@@ -289,10 +296,11 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
             ) {
                 Box(
                     Modifier
-                        .size(72.dp)
-                        .shadow(1.dp, RoundedCornerShape(4.dp))
-                        .clip(RoundedCornerShape(4.dp))
-                        .background(Color(0xFFEDEDF0))
+                        .size(120.dp)
+                        .shadow(3.dp, RoundedCornerShape(5.dp))
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(Color(0xFFF1F1F4))
+                        .border(1.dp, Color(0xFFE3E3E8), RoundedCornerShape(5.dp))
                         // 0.10.6：封面手势（借鉴 Spotify 手表版）—— 单击播放暂停、双击下一首、
                         // 长按进歌曲详情（原来点封面进详情的行为移到长按）。
                         // 这里只用一个 combinedClickable，不再叠 clickable，避免两套点击手势打架。
@@ -322,18 +330,32 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                         Icon(
                             painter = painterResource(R.drawable.ic_cover_note),
                             contentDescription = null,
-                            modifier = Modifier.size(28.dp),
+                            modifier = Modifier.size(38.dp),
                             tint = IpodTertiary
                         )
                     }
                 }
-                Spacer(Modifier.height(5.dp))
+                // 封面下缘的淡淡倒影：iPod.js 一类开源播放器的经典处理，只要一点点
+                Box(
+                    Modifier
+                        .padding(top = 2.dp)
+                        .width(98.dp)
+                        .height(7.dp)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color(0x14000000), Color.Transparent)
+                            ),
+                            RoundedCornerShape(0.dp, 0.dp, 4.dp, 4.dp)
+                        )
+                )
+                Spacer(Modifier.height(4.dp))
                 Text(
                     text = song.title.ifBlank { "未知歌曲" },
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showLyrics = true },
-                    style = MimuTheme.body(14.sp, IpodInk),
+                    style = MimuTheme.body(17.sp, IpodInk)
+                        .copy(fontWeight = FontWeight.SemiBold),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -343,7 +365,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                     modifier = Modifier
                         .fillMaxWidth()
                         .clickable { showLyrics = true },
-                    style = MimuTheme.body(11.sp, IpodSecondary),
+                    style = MimuTheme.body(12.sp, IpodSecondary),
                     textAlign = TextAlign.Center,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -352,7 +374,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                     Text(
                         text = song.album,
                         modifier = Modifier.fillMaxWidth(),
-                        style = MimuTheme.body(9.5.sp, IpodTertiary),
+                        style = MimuTheme.body(10.sp, IpodTertiary),
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -360,8 +382,15 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                 }
             }
 
-            // ── 进度条 ──
-            Box(Modifier.padding(top = 12.dp)) {
+            // ── 分隔线 + 进度条 ──
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 10.dp)
+                    .height(1.dp)
+                    .background(Color(0xFFEDEDF0))
+            )
+            Box(Modifier.padding(top = 5.dp)) {
                 IpodSeekBar(
                     progress = progress,
                     onScrub = { dragProgress = it },
@@ -378,11 +407,18 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(
                     text = formatTime((progress * duration).toInt()),
-                    style = MimuTheme.body(9.5.sp, IpodSecondary)
+                    style = MimuTheme.body(10.sp, IpodSecondary)
                 )
+                // 经典 iPod 的时间显示：左侧已播放，右侧是「剩余时间」（带负号）
                 Text(
-                    text = if (duration > 0) formatTime(duration) else "--:--",
-                    style = MimuTheme.body(9.5.sp, IpodSecondary)
+                    text = if (duration > 0) {
+                        "-" + formatTime(
+                            (duration - (progress * duration).toInt()).coerceAtLeast(0)
+                        )
+                    } else {
+                        "--:--"
+                    },
+                    style = MimuTheme.body(10.sp, IpodSecondary)
                 )
             }
 
@@ -391,7 +427,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
             // ── 点击转盘 ──
             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 ClickWheel(
-                    diameter = 206.dp,
+                    diameter = 186.dp,
                     playing = ui.playing,
                     onMenu = { showMenu = true },
                     onPrev = { MusicService.send(context, MusicService.ACTION_PREV) },
@@ -414,6 +450,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(4.dp))
+            }
         }
 
         // ── 音量提示：居中浮层 + 百分比（0.10.6）──
@@ -632,6 +669,104 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
     }
 }
 
+/** 从电池广播里取百分比；拿不到时按满电显示，避免顶栏出现空电池 */
+private fun readBatteryPercent(intent: Intent?): Int {
+    val level = intent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+    val scale = intent?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
+    return if (level >= 0 && scale > 0) level * 100 / scale else 100
+}
+
+/**
+ * 经典 iPod Now Playing 顶栏（参考 iPod.js / iPod Classic）：
+ * 左侧播放/暂停小图标 + Now Playing，右侧电池，底部分隔线。
+ */
+@Composable
+private fun IpodStatusBar(playing: Boolean, batteryPercent: Int) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(29.dp)
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color(0xFFFBFBFD), Color(0xFFE9E9EE))
+                )
+            )
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Canvas(Modifier.size(9.dp, 10.dp)) {
+            if (playing) {
+                val triangle = Path().apply {
+                    moveTo(size.width * 0.2f, size.height * 0.05f)
+                    lineTo(size.width * 0.9f, size.height * 0.5f)
+                    lineTo(size.width * 0.2f, size.height * 0.95f)
+                    close()
+                }
+                drawPath(triangle, Color(0xFF4A4A50))
+            } else {
+                val barW = size.width * 0.22f
+                drawRoundRect(
+                    Color(0xFF4A4A50),
+                    topLeft = Offset(size.width * 0.28f, 0f),
+                    size = Size(barW, size.height),
+                    cornerRadius = CornerRadius(1f, 1f)
+                )
+                drawRoundRect(
+                    Color(0xFF4A4A50),
+                    topLeft = Offset(size.width * 0.62f, 0f),
+                    size = Size(barW, size.height),
+                    cornerRadius = CornerRadius(1f, 1f)
+                )
+            }
+        }
+        Spacer(Modifier.width(5.dp))
+        Text(
+            text = "Now Playing",
+            style = MimuTheme.body(11.sp, IpodSecondary)
+                .copy(letterSpacing = 0.3.sp)
+        )
+        Spacer(Modifier.weight(1f))
+        BatteryIcon(percent = batteryPercent)
+    }
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .background(Color(0xFFD6D6DC))
+    )
+}
+
+/** 顶栏电池：外框 + 80% 电量 + 右侧正极 */
+@Composable
+private fun BatteryIcon(percent: Int) {
+    Canvas(Modifier.size(26.dp, 13.dp)) {
+        val ratio = (percent.coerceIn(0, 100) / 100f).coerceAtLeast(0.04f)
+        val stroke = 1.dp.toPx()
+        val bodyW = size.width - 2.5.dp.toPx()
+        val top = 1.5.dp.toPx()
+        val bodyH = size.height - 3.dp.toPx()
+        drawRoundRect(
+            color = Color(0x66000000),
+            topLeft = Offset(0f, top),
+            size = Size(bodyW, bodyH),
+            cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+            style = Stroke(stroke)
+        )
+        drawRoundRect(
+            color = Color(0xFF4A4A50),
+            topLeft = Offset(stroke * 1.8f, top + stroke * 1.8f),
+            size = Size((bodyW - stroke * 3.6f) * ratio, bodyH - stroke * 3.6f),
+            cornerRadius = CornerRadius(1.dp.toPx(), 1.dp.toPx())
+        )
+        drawRoundRect(
+            color = Color(0x66000000),
+            topLeft = Offset(bodyW + 0.6.dp.toPx(), size.height * 0.33f),
+            size = Size(1.8.dp.toPx(), size.height * 0.34f),
+            cornerRadius = CornerRadius(0.9.dp.toPx(), 0.9.dp.toPx())
+        )
+    }
+}
+
 /** 经典点击转盘：上 MENU / 右下一首 / 左上一首 / 下播放暂停；沿环拖动调音量 */
 @Composable
 private fun ClickWheel(
@@ -683,17 +818,33 @@ private fun ClickWheel(
         Canvas(Modifier.fillMaxSize()) {
             val r = size.minDimension / 2f
             drawCircle(Color(0x14000000), r * 0.99f, center + Offset(0f, 2f.dp.toPx()))
-            drawCircle(IpodWheel, r * 0.99f)
-            drawCircle(IpodWheelLine, r * 0.99f, style = Stroke(1.2.dp.toPx()))
-            drawCircle(Color.White, r * 0.35f)
-            drawCircle(IpodWheelLine, r * 0.35f, style = Stroke(1.2.dp.toPx()))
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    listOf(Color(0xFFFFFFFF), Color(0xFFE9E9EF)),
+                    startY = center.y - r,
+                    endY = center.y + r
+                ),
+                radius = r * 0.99f
+            )
+            drawCircle(IpodWheelLine, r * 0.99f, style = Stroke(1.dp.toPx()))
+            val inner = r * 0.34f
+            drawCircle(
+                brush = Brush.verticalGradient(
+                    listOf(Color(0xFFFFFFFF), Color(0xFFF0F0F4)),
+                    startY = center.y - inner,
+                    endY = center.y + inner
+                ),
+                radius = inner
+            )
+            drawCircle(IpodWheelLine, inner, style = Stroke(1.dp.toPx()))
         }
         Text(
             "MENU",
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .padding(top = diameter * 0.07f),
-            style = MimuTheme.body(10.sp, IpodSecondary)
+            style = MimuTheme.body(11.sp, IpodSecondary)
+                .copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp)
         )
         Icon(
             painter = painterResource(R.drawable.ic_prev),
@@ -701,7 +852,7 @@ private fun ClickWheel(
             modifier = Modifier
                 .align(Alignment.CenterStart)
                 .padding(start = diameter * 0.075f)
-                .size(19.dp),
+                .size(22.dp),
             tint = IpodSecondary
         )
         Icon(
@@ -710,7 +861,7 @@ private fun ClickWheel(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
                 .padding(end = diameter * 0.075f)
-                .size(19.dp),
+                .size(22.dp),
             tint = IpodSecondary
         )
         Icon(
@@ -719,7 +870,7 @@ private fun ClickWheel(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = diameter * 0.06f)
-                .size(19.dp),
+                .size(21.dp),
             tint = IpodSecondary
         )
         Icon(
@@ -727,7 +878,7 @@ private fun ClickWheel(
             contentDescription = null,
             modifier = Modifier
                 .align(Alignment.Center)
-                .size(22.dp),
+                .size(26.dp),
             tint = IpodInk
         )
     }

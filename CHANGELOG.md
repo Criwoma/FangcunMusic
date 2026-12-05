@@ -51,6 +51,11 @@
 
 ### 改进
 
+- **iPod 播放页重新绘制**（参考 iPod.js / iPod Classic 的 Now Playing）：
+  - 新增经典顶栏：播放/暂停状态图标 +「Now Playing」+ 实时系统电量电池。
+  - 封面从 72dp 放大到 120dp，加细边框与下缘淡倒影；歌名 17sp、歌手 12sp、专辑 10sp，整体字号放大。
+  - 进度条上方加细分隔线，右侧时间改为经典的「剩余时间」负号样式。
+  - 转盘改为银灰竖向渐变 + 中心按键渐变，MENU 文字 11sp，方向/播放图标放大到 21–26dp。
 - **在线音源代码拆分**：`OnlineTrack` 统一模型 + `OnlineHttp` 统一 HTTP + 各源独立 Api 文件；
   `OnlineScreen` 只负责界面，不再硬编码某一个音源。
 - **清理死代码**：删除 `SpeedPickerDialog` / `dialog_speed.xml`、`SongAdapter` / `item_song.xml`、`Pinyin.kt`，
