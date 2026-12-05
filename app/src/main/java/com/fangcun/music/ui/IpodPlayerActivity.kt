@@ -169,14 +169,17 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
     // 顶栏电池跟随系统电量
     var batteryPercent by remember { mutableIntStateOf(100) }
 
-    // 进入页面先立即渲染
+    // 进入页面先立即渲染；只有快照就是当前曲目时才套用，避免刚切歌时显示上一首
     LaunchedEffect(Unit) {
-        PlaylistManager.current?.let { s ->
+        val current = PlaylistManager.current
+        current?.let { s ->
             ui = ui.copy(song = s, duration = s.duration.toInt())
         }
-        MusicService.lastSnapshot?.let { snap ->
-            ui = IpodUi(snap.song, snap.playing, snap.position, snap.duration, snap.mode, snap.speed)
-        }
+        MusicService.lastSnapshot
+            ?.takeIf { current != null && it.song.data == current.data }
+            ?.let { snap ->
+                ui = IpodUi(snap.song, snap.playing, snap.position, snap.duration, snap.mode, snap.speed)
+            }
     }
 
     DisposableEffect(Unit) {
@@ -275,7 +278,11 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
     ) {
         Column(Modifier.fillMaxSize()) {
             // ── 经典 Now Playing 顶栏：播放状态 + 标题 + 电池 ──
-            IpodStatusBar(playing = ui.playing, batteryPercent = batteryPercent)
+            IpodStatusBar(
+                playing = ui.playing,
+                batteryPercent = batteryPercent,
+                onLyrics = { showLyrics = true }
+            )
 
             Column(
                 Modifier
@@ -681,7 +688,11 @@ private fun readBatteryPercent(intent: Intent?): Int {
  * 左侧播放/暂停小图标 + Now Playing，右侧电池，底部分隔线。
  */
 @Composable
-private fun IpodStatusBar(playing: Boolean, batteryPercent: Int) {
+private fun IpodStatusBar(
+    playing: Boolean,
+    batteryPercent: Int,
+    onLyrics: (() -> Unit)? = null
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -726,6 +737,17 @@ private fun IpodStatusBar(playing: Boolean, batteryPercent: Int) {
                 .copy(letterSpacing = 0.3.sp)
         )
         Spacer(Modifier.weight(1f))
+        if (onLyrics != null) {
+            Text(
+                text = "歌词",
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onLyrics)
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                style = MimuTheme.body(10.sp, IpodBlue)
+            )
+            Spacer(Modifier.width(4.dp))
+        }
         BatteryIcon(percent = batteryPercent)
     }
     Box(
@@ -800,18 +822,26 @@ private fun ClickWheel(
             }
             .pointerInput(Unit) {
                 var last = 0f
+                // 从中心确认键开始的拖动不调音量，避免「点播放」时误触音量
+                var fromCenter = false
                 detectDragGestures(
                     onDragStart = { off ->
+                        fromCenter = (off - Offset(size.width / 2f, size.height / 2f))
+                            .getDistance() < size.width * 0.19f
                         last = angleOf(off, size.width.toFloat())
                     },
                     onDrag = { change, _ ->
-                        val a = angleOf(change.position, size.width.toFloat())
-                        var delta = a - last
-                        if (delta > 180f) delta -= 360f
-                        if (delta < -180f) delta += 360f
-                        last = a
-                        onVolume(delta)
-                    }
+                        if (!fromCenter) {
+                            val a = angleOf(change.position, size.width.toFloat())
+                            var delta = a - last
+                            if (delta > 180f) delta -= 360f
+                            if (delta < -180f) delta += 360f
+                            last = a
+                            onVolume(delta)
+                        }
+                    },
+                    onDragEnd = { fromCenter = false },
+                    onDragCancel = { fromCenter = false }
                 )
             }
     ) {
@@ -1048,7 +1078,7 @@ private fun IpodSeekBar(
     Box(
         Modifier
             .fillMaxWidth()
-            .height(18.dp)
+            .height(24.dp)
             .pointerInput(Unit) {
                 detectDragGestures(
                     onDragStart = { off ->
@@ -1069,7 +1099,7 @@ private fun IpodSeekBar(
         Canvas(Modifier.fillMaxSize()) {
             widthPx = size.width
             val cy = size.height / 2f
-            val h = 3.dp.toPx()
+            val h = 4.dp.toPx()
             drawRoundRect(
                 color = Color(0xFFDCDCE1),
                 topLeft = Offset(0f, cy - h / 2f),
@@ -1082,9 +1112,10 @@ private fun IpodSeekBar(
                 size = Size(size.width * progress.coerceIn(0f, 1f), h),
                 cornerRadius = CornerRadius(h / 2f, h / 2f)
             )
-            val x = (size.width * progress.coerceIn(0f, 1f)).coerceIn(3.dp.toPx(), size.width - 3.dp.toPx())
-            drawCircle(Color.White, 3.dp.toPx(), Offset(x, cy))
-            drawCircle(IpodInk, 3.dp.toPx(), Offset(x, cy), style = Stroke(1.6.dp.toPx()))
+            val thumb = 4.5.dp.toPx()
+            val x = (size.width * progress.coerceIn(0f, 1f)).coerceIn(thumb, size.width - thumb)
+            drawCircle(Color.White, thumb, Offset(x, cy))
+            drawCircle(IpodInk, thumb, Offset(x, cy), style = Stroke(2.dp.toPx()))
         }
     }
 }
