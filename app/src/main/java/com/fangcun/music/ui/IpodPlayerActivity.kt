@@ -12,9 +12,21 @@ import android.os.SystemClock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -320,6 +332,20 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                         translationY = (1f - enter.value) * 18f
                     }
             ) { page ->
+                // 翻页视差：当前页 0，两侧按偏移淡出并轻微缩放，滑动时更有层次
+                val pageOffset = (pagerState.currentPage - page) + pagerState.currentPageOffsetFraction
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            val a = kotlin.math.abs(pageOffset).coerceIn(0f, 1f)
+                            alpha = 1f - a * 0.30f
+                            translationX = pageOffset * 12.dp.toPx()
+                            val s = 1f - a * 0.035f
+                            scaleX = s
+                            scaleY = s
+                        }
+                ) {
                 when (page) {
                     // ── 封面（第一页，初始页）──
                     0 -> Column(
@@ -329,9 +355,25 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                         horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Spacer(Modifier.weight(0.35f))
+                        // 播放时封面轻微呼吸（0.10.13），与 MIMUX 页保持一致的观感
+                        val breath = rememberInfiniteTransition(label = "ipodBreath")
+                        val breathScale by breath.animateFloat(
+                            initialValue = 0.994f,
+                            targetValue = 1.012f,
+                            animationSpec = infiniteRepeatable(
+                                animation = tween(3200, easing = FastOutSlowInEasing),
+                                repeatMode = RepeatMode.Reverse
+                            ),
+                            label = "ipodCoverScale"
+                        )
+                        val coverBreath = if (ui.playing) breathScale else 1f
                         Box(
                             Modifier
                                 .size(280.dp)
+                                .graphicsLayer {
+                                    scaleX = coverBreath
+                                    scaleY = coverBreath
+                                }
                                 .shadow(4.dp, RoundedCornerShape(6.dp))
                                 .clip(RoundedCornerShape(6.dp))
                                 .background(Color(0xFFF1F1F4))
@@ -349,21 +391,27 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
-                            val bmp = cover
-                            if (bmp != null) {
-                                Image(
-                                    bitmap = bmp.asImageBitmap(),
-                                    contentDescription = null,
-                                    modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
-                                )
-                            } else {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_cover_note),
-                                    contentDescription = null,
-                                    modifier = Modifier.size(64.dp),
-                                    tint = IpodTertiary
-                                )
+                            // 换歌时封面异步加载：淡入新图，避免占位图硬切
+                            Crossfade(
+                                targetState = cover,
+                                animationSpec = tween(320),
+                                label = "ipodCover"
+                            ) { bmp ->
+                                if (bmp != null) {
+                                    Image(
+                                        bitmap = bmp.asImageBitmap(),
+                                        contentDescription = null,
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Crop
+                                    )
+                                } else {
+                                    Icon(
+                                        painter = painterResource(R.drawable.ic_cover_note),
+                                        contentDescription = null,
+                                        modifier = Modifier.size(64.dp),
+                                        tint = IpodTertiary
+                                    )
+                                }
                             }
                         }
                         Box(
@@ -651,6 +699,7 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                         }
                     }
                 }
+                }
             }
 
             // 页码点：从左到右 = 封面 / 播放器 / 歌词
@@ -664,6 +713,17 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                 for (i in 0 until pageCount) {
                     val active = i == pagerState.currentPage
                     // 页码点可点：直接跳到对应页（点击区域 18dp，避免小点难点中）
+                    // 激活点用 220ms 缓动放大 / 变色，翻页时更顺滑
+                    val dotSize by animateDpAsState(
+                        targetValue = if (active) 7.dp else 4.dp,
+                        animationSpec = tween(220),
+                        label = "dotSize$i"
+                    )
+                    val dotColor by animateColorAsState(
+                        targetValue = if (active) IpodInk else IpodWheelLine,
+                        animationSpec = tween(220),
+                        label = "dotColor$i"
+                    )
                     Box(
                         Modifier
                             .padding(horizontal = 2.dp)
@@ -674,17 +734,21 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                     ) {
                         Box(
                             Modifier
-                                .size(if (active) 7.dp else 4.dp)
+                                .size(dotSize)
                                 .clip(CircleShape)
-                                .background(if (active) IpodInk else IpodWheelLine)
+                                .background(dotColor)
                         )
                     }
                 }
             }
         }
 
-        // ── 音量提示：居中浮层 + 百分比（0.10.6）──
-        if (showVolume) {
+        // ── 音量提示：居中浮层 + 百分比（0.10.6；0.10.13 淡入淡出）──
+        AnimatedVisibility(
+            visible = showVolume,
+            enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.92f, animationSpec = tween(160)),
+            exit = fadeOut(tween(160)) + scaleOut(targetScale = 0.96f, animationSpec = tween(160))
+        ) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(
                     Modifier
@@ -1018,15 +1082,22 @@ private fun ClickWheel(
                 .size(22.dp),
             tint = IpodSecondary
         )
-        Icon(
-            painter = painterResource(if (playing) R.drawable.ic_pause else R.drawable.ic_play),
-            contentDescription = if (playing) "暂停" else "播放",
+        // 播放/暂停图标 180ms 交叉淡化，避免点击时硬切
+        Crossfade(
+            targetState = playing,
+            animationSpec = tween(180),
+            label = "wheelPlay",
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(bottom = diameter * 0.06f)
-                .size(21.dp),
-            tint = IpodSecondary
-        )
+        ) { p ->
+            Icon(
+                painter = painterResource(if (p) R.drawable.ic_pause else R.drawable.ic_play),
+                contentDescription = if (p) "暂停" else "播放",
+                modifier = Modifier.size(21.dp),
+                tint = IpodSecondary
+            )
+        }
         // 中心键保持空白（经典 iPod 的 Select），不放第二个播放图标：
         // 之前中心 + 环底部各有一个播放键，看起来像「下面还有一个播放键」。
     }

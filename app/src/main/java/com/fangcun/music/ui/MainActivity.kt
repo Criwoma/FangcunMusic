@@ -1,13 +1,17 @@
 package com.fangcun.music.ui
 
 import android.Manifest
+import android.content.BroadcastReceiver
+import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -25,6 +29,7 @@ import com.fangcun.music.data.MusicRepository
 import com.fangcun.music.data.TrashManager
 import com.fangcun.music.model.Song
 import com.fangcun.music.player.MusicService
+import com.fangcun.music.player.PlaybackSnapshot
 import com.fangcun.music.player.PlayerRouter
 import com.fangcun.music.player.PlaylistManager
 import com.fangcun.music.player.ResumeStore
@@ -86,6 +91,46 @@ class MainActivity : AppCompatActivity() {
                 // 搜索查询（0.10.4）：与「只看收藏」是「与」关系
                 var query by remember { mutableStateOf("") }
 
+                // 曲库底部迷你播放条（0.10.13）：监听服务广播，拿到当前曲目与进度
+                var nowPlaying by remember { mutableStateOf(MusicService.lastSnapshot) }
+                DisposableEffect(Unit) {
+                    val receiver = object : BroadcastReceiver() {
+                        override fun onReceive(c: Context?, intent: Intent?) {
+                            when (intent?.action) {
+                                MusicService.BROADCAST_STATE -> {
+                                    val song = intent.getSerializableExtra(MusicService.EXTRA_SONG) as? Song
+                                    if (song != null) {
+                                        nowPlaying = PlaybackSnapshot(
+                                            song = song,
+                                            playing = intent.getBooleanExtra(MusicService.EXTRA_PLAYING, false),
+                                            position = intent.getIntExtra(MusicService.EXTRA_POSITION, 0),
+                                            duration = intent.getIntExtra(MusicService.EXTRA_DURATION, 0),
+                                            mode = com.fangcun.music.player.PlayMode.fromName(
+                                                intent.getStringExtra(MusicService.EXTRA_MODE)
+                                            ),
+                                            speed = intent.getFloatExtra(MusicService.EXTRA_SPEED, 1f),
+                                            sessionId = intent.getIntExtra(MusicService.EXTRA_SESSION_ID, 0),
+                                            sleepMinutes = intent.getIntExtra(MusicService.EXTRA_SLEEP_MINUTES, 0)
+                                        )
+                                    }
+                                }
+                                MusicService.BROADCAST_GLOBAL_STOP ->
+                                    nowPlaying = nowPlaying?.copy(playing = false)
+                            }
+                        }
+                    }
+                    ContextCompat.registerReceiver(
+                        this@MainActivity,
+                        receiver,
+                        IntentFilter().apply {
+                            addAction(MusicService.BROADCAST_STATE)
+                            addAction(MusicService.BROADCAST_GLOBAL_STOP)
+                        },
+                        ContextCompat.RECEIVER_NOT_EXPORTED
+                    )
+                    onDispose { this@MainActivity.unregisterReceiver(receiver) }
+                }
+
                 // 扫描版本变化 → 同步到 Compose 状态（含收藏集合，可能在别处被改动）
                 val version = scanVersion.value
                 LaunchedEffect(version) {
@@ -115,7 +160,8 @@ class MainActivity : AppCompatActivity() {
                     songs = shown,
                     favoriteIds = favorites,
                     favoriteOnly = favoriteOnly,
-                    currentPath = PlaylistManager.current?.data,
+                    currentPath = nowPlaying?.song?.data ?: PlaylistManager.current?.data,
+                    nowPlaying = nowPlaying,
                     query = query,
                     onQueryChange = { query = it },
                     onSongClick = { index ->
@@ -144,6 +190,9 @@ class MainActivity : AppCompatActivity() {
                     },
                     onOpenPlayer = {
                         startActivity(PlayerRouter.intent(this@MainActivity))
+                    },
+                    onTogglePlay = {
+                        MusicService.send(this@MainActivity, MusicService.ACTION_TOGGLE)
                     },
                     onPlayAll = {
                         // 从第一首开始顺序播放：先设为顺序模式再播，

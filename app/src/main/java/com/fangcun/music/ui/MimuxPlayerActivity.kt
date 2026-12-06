@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -361,21 +362,27 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    val bmp = cover
-                    if (bmp != null) {
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Icon(
-                            painter = painterResource(R.drawable.ic_cover_note),
-                            contentDescription = null,
-                            modifier = Modifier.size(52.dp),
-                            tint = Color(0xFFB9C2CF)
-                        )
+                    // 换歌时封面异步加载：Crossfade 避免从占位图硬切到新封面
+                    Crossfade(
+                        targetState = cover,
+                        animationSpec = tween(320),
+                        label = "coverFade"
+                    ) { bmp ->
+                        if (bmp != null) {
+                            Image(
+                                bitmap = bmp.asImageBitmap(),
+                                contentDescription = null,
+                                modifier = Modifier.fillMaxSize(),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_cover_note),
+                                contentDescription = null,
+                                modifier = Modifier.size(52.dp),
+                                tint = Color(0xFFB9C2CF)
+                            )
+                        }
                     }
                 }
             }

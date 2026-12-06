@@ -39,8 +39,8 @@ android {
         // 提高下限不影响实际交付，反而让「声明支持」与「真实支持」一致。
         minSdk = 23
         targetSdk = 33
-        versionCode = 28
-        versionName = "0.10.12-beta"
+        versionCode = 29
+        versionName = "0.10.13-beta"
 
         // 展锐 8541E 是 ARM64 架构（64 位）；按用户要求 0.6.0 起切换 arm64-v8a 64 位单 ABI，
         // 性能与内存优先（勿再使用 armeabi-v7a）
@@ -73,9 +73,7 @@ android {
             // 已核对：全库无反射调用（ReversePlayer 走 MediaCodec/MediaExtractor/AudioTrack
             // 直接 API）；proguard-rules.pro 已修正 model 包名 keep 规则，混淆不影响
             // 倒放/换肤/歌词三个易碎功能。
-            // 临时关闭 R8：本机内存不足时 R8 会以 native OOM 崩掉 daemon。
-            // 0.10.0 也这样处理过；内存充足后改回 true 重新构建。
-            isMinifyEnabled = false
+            isMinifyEnabled = true
             isShrinkResources = false
             signingConfig = if (hasReleaseSigning) signingConfigs.getByName("release")
                 else signingConfigs.getByName("debug")

@@ -1,5 +1,13 @@
 package com.fangcun.music.ui.compose
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,7 +36,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -40,8 +51,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import com.fangcun.music.player.MusicService
 import android.content.Context
+import android.graphics.Bitmap
 import android.provider.MediaStore
+import com.fangcun.music.player.PlaybackSnapshot
 import com.fangcun.music.player.PlayHistory
+import com.fangcun.music.ui.AlbumArtLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -73,6 +87,7 @@ fun LibraryScreen(
     favoriteIds: Set<String>,
     favoriteOnly: Boolean,
     currentPath: String?,
+    nowPlaying: PlaybackSnapshot?,
     query: String,
     onQueryChange: (String) -> Unit,
     onSongClick: (Int) -> Unit,
@@ -81,6 +96,7 @@ fun LibraryScreen(
     onToggleFavoriteOnly: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenPlayer: () -> Unit,
+    onTogglePlay: () -> Unit,
     onPlayAll: () -> Unit,
     onShuffleAll: () -> Unit
 ) {
@@ -247,7 +263,9 @@ fun LibraryScreen(
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 14.dp)
         ) {
             if (!favoriteOnly && query.isEmpty() && recentlyPlayed.isNotEmpty()) {
@@ -320,6 +338,141 @@ fun LibraryScreen(
                     }
                 }
             }
+        }
+
+        // ── 底部迷你播放条（0.10.13）：当前曲目 + 进度线 + 播放暂停，点击进播放页 ──
+        MiniPlayerBar(
+            snapshot = nowPlaying,
+            onOpen = onOpenPlayer,
+            onTogglePlay = onTogglePlay
+        )
+    }
+}
+
+/**
+ * 底部迷你播放条：从下方滑入；封面按歌曲缓存，进度线用 600ms 缓动跟随。
+ * 只在有当前曲目时显示，避免曲库为空时占一条空条。
+ */
+@Composable
+private fun MiniPlayerBar(
+    snapshot: PlaybackSnapshot?,
+    onOpen: () -> Unit,
+    onTogglePlay: () -> Unit
+) {
+    val c = MiuixTheme.colorScheme
+    AnimatedVisibility(
+        visible = snapshot != null,
+        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
+    ) {
+        val snap = snapshot ?: return@AnimatedVisibility
+        val fraction by animateFloatAsState(
+            targetValue = if (snap.duration > 0) {
+                (snap.position.toFloat() / snap.duration).coerceIn(0f, 1f)
+            } else 0f,
+            animationSpec = tween(600),
+            label = "miniProgress"
+        )
+        // 顶部圆角 + 轻阴影，让迷你条像从内容区「浮」起来
+        val shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(50.dp)
+                .shadow(10.dp, shape)
+                .clip(shape)
+                .background(c.background)
+                .clickable(onClick = onOpen)
+        ) {
+            // 顶部 2dp 进度线：底轨 + 已播部分
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(c.onBackground.copy(alpha = 0.08f))
+            )
+            Box(
+                Modifier
+                    .fillMaxWidth(fraction)
+                    .height(2.dp)
+                    .background(c.primary)
+            )
+            Row(
+                Modifier
+                    .fillMaxSize()
+                    .padding(start = 10.dp, end = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                MiniCover(snap.song)
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .padding(horizontal = 8.dp)
+                ) {
+                    Text(
+                        text = snap.song.title.ifBlank { "未知歌曲" },
+                        color = c.onBackground,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = snap.song.artist.ifBlank { "未知艺术家" },
+                        color = c.onBackgroundVariant,
+                        fontSize = 10.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                IconButton(onClick = onTogglePlay) {
+                    Crossfade(
+                        targetState = snap.playing,
+                        animationSpec = tween(180),
+                        label = "miniPlay"
+                    ) { playing ->
+                        Icon(
+                            painter = painterResource(
+                                if (playing) R.drawable.ic_pause else R.drawable.ic_play
+                            ),
+                            contentDescription = if (playing) "暂停" else "播放",
+                            modifier = Modifier.size(20.dp),
+                            tint = c.primary
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** 迷你条封面：36dp 圆角，缺封面时回退音符图标 */
+@Composable
+private fun MiniCover(song: Song) {
+    var bitmap by remember(song.data) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(song.data) { AlbumArtLoader.load(song) { bitmap = it } }
+    Box(
+        Modifier
+            .size(36.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFFE7EBF1)),
+        contentAlignment = Alignment.Center
+    ) {
+        val bmp = bitmap
+        if (bmp != null) {
+            Image(
+                bitmap = bmp.asImageBitmap(),
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            Icon(
+                painter = painterResource(R.drawable.ic_cover_note),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = Color(0xFFB9C2CF)
+            )
         }
     }
 }
