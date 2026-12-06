@@ -10,6 +10,7 @@ import android.os.Bundle
 import androidx.activity.compose.setContent
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -593,6 +594,17 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                         ) {
                             itemsIndexed(lyrics) { index, line ->
                                 val isCurrent = index == lyricIndex
+                                // 当前行切换时字号与颜色缓动，避免逐行「跳变」
+                                val lyricSize by animateFloatAsState(
+                                    targetValue = if (isCurrent) 16f else 12f,
+                                    animationSpec = tween(220),
+                                    label = "lyricSize$index"
+                                )
+                                val lyricColor by animateColorAsState(
+                                    targetValue = if (isCurrent) lyricAccent else Color(0xFF9AA0AA),
+                                    animationSpec = tween(260),
+                                    label = "lyricColor$index"
+                                )
                                 Text(
                                     text = line.text.ifBlank { " " },
                                     modifier = Modifier
@@ -611,9 +623,9 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                                         )
                                         .padding(horizontal = 8.dp, vertical = 6.dp),
                                     style = MimuTheme.body(
-                                        if (isCurrent) 16.sp else 12.sp,
+                                        lyricSize.sp,
                                         // 当前行用封面主色（没有封面 / 太暗太浅时是 MIMUX 主色）
-                                        if (isCurrent) lyricAccent else Color(0xFF9AA0AA)
+                                        lyricColor
                                     ),
                                     textAlign = TextAlign.Center,
                                     maxLines = if (isCurrent) 3 else 2,

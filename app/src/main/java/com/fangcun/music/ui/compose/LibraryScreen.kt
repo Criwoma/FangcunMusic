@@ -2,8 +2,10 @@ package com.fangcun.music.ui.compose
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.animateFloatAsState
@@ -204,8 +206,12 @@ fun LibraryScreen(
             )
         }
 
-        // ── 紧凑搜索（点放大镜才出现）──
-        if (searchOpen) {
+        // ── 紧凑搜索（点放大镜才出现，0.10.14 展开/收起带动画）──
+        AnimatedVisibility(
+            visible = searchOpen,
+            enter = expandVertically(animationSpec = tween(220)) + fadeIn(tween(180)),
+            exit = shrinkVertically(animationSpec = tween(200)) + fadeOut(tween(140))
+        ) {
             SearchField(
                 query = query,
                 onQueryChange = onQueryChange,

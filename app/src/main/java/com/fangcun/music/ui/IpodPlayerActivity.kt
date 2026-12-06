@@ -20,6 +20,7 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -637,6 +638,17 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                                 ) {
                                     itemsIndexed(lyrics) { index, line ->
                                         val isCurrent = index == cur
+                                        // 当前行字号 / 颜色缓动，滚动时歌词不再一格格跳
+                                        val lineSize by animateFloatAsState(
+                                            targetValue = if (isCurrent) 16f else 12f,
+                                            animationSpec = tween(220),
+                                            label = "ipodLyricSize$index"
+                                        )
+                                        val lineColor by animateColorAsState(
+                                            targetValue = if (isCurrent) lyricAccent else IpodTertiary,
+                                            animationSpec = tween(260),
+                                            label = "ipodLyricColor$index"
+                                        )
                                         Text(
                                             text = line.text.ifBlank { " " },
                                             modifier = Modifier
@@ -655,8 +667,8 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                                                 )
                                                 .padding(horizontal = 8.dp, vertical = 6.dp),
                                             style = MimuTheme.body(
-                                                if (isCurrent) 16.sp else 12.sp,
-                                                if (isCurrent) lyricAccent else IpodTertiary
+                                                lineSize.sp,
+                                                lineColor
                                             ),
                                             textAlign = TextAlign.Center,
                                             maxLines = if (isCurrent) 3 else 2,
