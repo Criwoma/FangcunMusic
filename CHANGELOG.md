@@ -2,6 +2,15 @@
 
 所有对用户可见的重要变更都记录在本文件。格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循语义化版本（项目实际使用 `x.y.z-beta` 后缀表示测试版）。
 
+## 0.10.12-beta (versionCode 28)
+
+### 修复
+
+- **状态栏看不到媒体通知**：通知渠道原来是 `IMPORTANCE_LOW`，部分手表 ROM 会把它归入「静默」分类，
+  下拉通知栏里根本不显示。新渠道改为 `IMPORTANCE_HIGH`（无声音、无振动），切换歌曲时媒体通知会正常弹出，
+  封面 / 歌名 / 进度 / 上一首 / 暂停 / 下一首保持可用。媒体通知仍基于 AndroidX Media
+  （`androidx.media:media` + `MediaSessionCompat`），没有引入额外三方库。
+
 ## 0.10.11-beta (versionCode 27)
 
 ### 新增

@@ -55,7 +55,9 @@ data class PlaybackSnapshot(
 class MusicService : Service(), MediaPlayer.OnCompletionListener {
 
     companion object {
-        const val CHANNEL_ID = "watch_music_playback"
+        // 0.10.12：渠道 id 升到 v2。部分手表 ROM 会把 IMPORTANCE_LOW 的常驻通知收进
+        // 「静默」分类，下拉通知栏根本看不到；新渠道用 HIGH + 无声音，保证媒体通知会弹出。
+        const val CHANNEL_ID = "watch_music_playback_v2"
 
         // 控制指令 action
         const val ACTION_PLAY = "com.fangcun.music.action.PLAY"
@@ -1299,8 +1301,14 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 getString(R.string.notification_channel_name),
-                NotificationManager.IMPORTANCE_LOW
-            ).apply { description = getString(R.string.notification_channel_desc) }
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = getString(R.string.notification_channel_desc)
+                // 只用来让通知可见/可弹出，不要每次播放都响一声
+                setSound(null, null)
+                enableVibration(false)
+                lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
+            }
             getSystemService(NotificationManager::class.java)?.createNotificationChannel(channel)
         }
     }
