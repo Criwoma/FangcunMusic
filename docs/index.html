@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>方寸音乐 · 方寸之间，装下一整张唱片</title>
-<meta name="description" content="方寸音乐（FangcunMusic）：为 368×448 方屏智能手表打造的本地音乐播放器。三种播放页、软件倒放、模糊封面、睡眠定时、断点续播；不联网也能完整使用，无广告、无统计、不收集任何数据。">
+<meta name="description" content="方寸音乐（FangcunMusic）：为 368×448 方屏智能手表打造的本地音乐播放器。三种播放页、状态栏媒体通知、软件倒放、睡眠定时、断点续播；不联网也能完整使用，无广告、无统计、不收集任何数据。">
 <meta name="theme-color" content="#F3F5F8">
 <meta property="og:title" content="方寸音乐 · FangcunMusic">
-<meta property="og:description" content="为方屏智能手表打造的本地音乐播放器。三种播放页、软件倒放、模糊封面；无广告、无统计、不收集数据。">
+<meta property="og:description" content="为方屏智能手表打造的本地音乐播放器。三种播放页、状态栏媒体通知、软件倒放；无广告、无统计、不收集数据。">
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Crect width='108' height='108' rx='24' fill='%233482FF'/%3E%3Cpath d='M48 73V40l30-6v33' stroke='%23fff' stroke-width='7.5' stroke-linecap='round' stroke-linejoin='round' fill='none'/%3E%3Cellipse cx='39' cy='73' rx='9' ry='7.6' fill='%23fff'/%3E%3Cellipse cx='69' cy='67' rx='9' ry='7.6' fill='%23fff'/%3E%3C/svg%3E">
 <style>
@@ -288,7 +288,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
   <section class="hero">
     <div class="wrap hero-grid">
       <div>
-        <span class="badge reveal"><i></i>v0.10.10-beta · 开源 · GPL-3.0</span>
+        <span class="badge reveal"><i></i>v0.10.11-beta · 开源 · GPL-3.0</span>
         <h1 class="display reveal d1">
           <span class="line">方寸之间</span>
           <span class="line em">装下一整张唱片</span>
@@ -357,8 +357,8 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
 
   <div class="marquee" aria-hidden="true">
     <div class="track">
-      <span>本地播放</span><span>软件倒放</span><span>模糊封面</span><span>睡眠定时</span><span>断点续播</span><span>搜索</span><span>收藏</span><span>歌词校正</span><span>回收站</span><span>Cover Flow</span><span>三种播放页</span>
-      <span>本地播放</span><span>软件倒放</span><span>模糊封面</span><span>睡眠定时</span><span>断点续播</span><span>搜索</span><span>收藏</span><span>歌词校正</span><span>回收站</span><span>Cover Flow</span><span>三种播放页</span>
+      <span>本地播放</span><span>软件倒放</span><span>状态栏媒体通知</span><span>睡眠定时</span><span>断点续播</span><span>搜索</span><span>收藏</span><span>歌词校正</span><span>回收站</span><span>Cover Flow</span><span>三种播放页</span>
+      <span>本地播放</span><span>软件倒放</span><span>状态栏媒体通知</span><span>睡眠定时</span><span>断点续播</span><span>搜索</span><span>收藏</span><span>歌词校正</span><span>回收站</span><span>Cover Flow</span><span>三种播放页</span>
     </div>
   </div>
 
@@ -370,13 +370,13 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
       <div class="grid">
         <article class="card reveal d1"><div class="k">◉</div><h3>本地优先</h3><p>MediaStore 扫描本机音乐，前台服务持续播放，通知栏、蓝牙 AVRCP、拔耳机暂停全部打通。</p></article>
         <article class="card reveal d2"><div class="k">↺</div><h3>软件倒放</h3><p>不依赖硬件负倍速：MediaCodec 解码为 PCM 后用 AudioTrack 反向播放，随时进入、随时退出。</p></article>
-        <article class="card reveal d3"><div class="k">◐</div><h3>模糊封面</h3><p>用当前封面程序化模糊成背景。API 27 上没有系统模糊，于是自己写了 CPU 版 Stack Blur。</p></article>
+        <article class="card reveal d3"><div class="k">◐</div><h3>状态栏媒体通知</h3><p>通知栏与锁屏直接显示封面、歌名、歌词、进度和「已播 / 总长」，上一首 / 暂停 / 下一首随手可点，MediaSession 同步给蓝牙。</p></article>
         <article class="card reveal d1"><div class="k">☾</div><h3>睡眠定时</h3><p>到点自动暂停并保留进度；倒计时活在服务里，锁屏、退出设置页都继续计时。</p></article>
         <article class="card reveal d2"><div class="k">⏱</div><h3>断点续播</h3><p>再进来就停在昨天的那一句。只恢复位置，不自动出声；进度 5 秒粒度落盘，不磨闪存。</p></article>
         <article class="card reveal d3"><div class="k">⌕</div><h3>搜索与收藏</h3><p>按歌名、艺术家、专辑实时过滤，可与「只看收藏」叠加；收藏按文件路径持久化。</p></article>
         <article class="card reveal d1"><div class="k">☰</div><h3>队列与歌单</h3><p>长按任意歌曲「下一首播放」或「加入队列」；歌单可建、可改名、可播全部，文件失效会明确标注。</p></article>
         <article class="card reveal d2"><div class="k">◈</div><h3>自定义字体</h3><p>导入本机 TTF / OTF，或一键下载三套 OFL 开源字体；选中后全局生效，列表、设置、播放页一起换。</p></article>
-        <article class="card reveal d3"><div class="k">≈</div><h3>在线听歌</h3><p>可选扩展，默认不启用。当前接入免 key 的 Radio Browser 公开电台目录，其余数据源陆续接入。</p></article>
+        <article class="card reveal d3"><div class="k">≈</div><h3>在线听歌</h3><p>可选扩展，默认不启用。网易云音乐 / 酷狗音乐 / 酷我音乐三家聚合搜索与推荐，免 key、免登录，付费与无版权条目自动过滤。</p></article>
       </div>
     </div>
   </section>
@@ -388,7 +388,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
       <p class="lead reveal d1">设置页用下拉控件切换；所有入口（列表、通知栏、蓝牙）统一走路由，不会再出现「选了却进不去」。WMD3 弧形页已整页下线。</p>
       <div class="players">
         <div class="tabs reveal d1">
-          <button class="tab on" data-tab="0"><b>MIMUX 播放器</b><i>模糊封面 · 呼吸封面 · 药丸快捷区</i></button>
+          <button class="tab on" data-tab="0"><b>MIMUX 播放器</b><i>呼吸封面 · 药丸快捷区 · 音量弹层</i></button>
           <button class="tab" data-tab="2"><b>iPod 转盘</b><i>经典点击转盘 · 轮盘拖动调音量</i></button>
           <button class="tab" data-tab="4"><b>Cover Flow</b><i>iOS 6 同款 · 3D 封面墙翻专辑</i></button>
         </div>
@@ -401,8 +401,8 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
           </div>
           <div class="pv-item" data-pv="2">
             <h4>iPod 转盘</h4>
-            <p>照经典 iPod Now Playing 重做：白底、左图右文、细进度条、手绘点击转盘。</p>
-            <ul><li>上方 MENU、左右上一首/下一首、下方播放暂停</li><li>沿轮盘拖动调音量，右上角出现分段音量条</li><li>MENU 呼出经典菜单：模式 / 倍速 / 倒放 / 歌词 / 歌曲详情</li></ul>
+            <p>照经典 iPod Now Playing 重做：白底、细进度条、手绘点击转盘。封面 / 转盘 / 歌词三页，左滑前进，页码点可直接跳页。</p>
+            <ul><li>上方 MENU、左右上一首/下一首、下方播放暂停；转盘按屏幕高度自适应，不会被裁掉</li><li>沿轮盘拖动调音量，中央浮层显示百分比</li><li>轻点 MENU 呼出经典菜单，长按 MENU 直接返回列表</li><li>菜单包含：模式 / 倍速 / 倒放 / 歌词 / 歌曲详情 / 返回列表</li></ul>
             <div class="pv-shot"></div>
           </div>
           <div class="pv-item" data-pv="4">
@@ -450,7 +450,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
         <div class="step reveal d3"><span class="n">3</span><div><h3>安装并授予读取音频</h3><p>首次启动会请求「读取音频」；删除到回收站时会单独请求写权限，不授予也不影响播放。</p></div></div>
       </div>
       <pre class="reveal d4"><button class="copy" data-copy="#cmd1">复制</button><code id="cmd1"><span class="c"># 或用 adb 直接装（需要手表已开 USB 调试）</span>
-adb install -r FangcunMusic-0.10.10-beta.apk</code></pre>
+adb install -r FangcunMusic-0.10.11-beta.apk</code></pre>
     </div>
   </section>
 
@@ -459,9 +459,9 @@ adb install -r FangcunMusic-0.10.10-beta.apk</code></pre>
       <span class="eyebrow reveal">Releases</span>
       <h2 class="reveal">更新节奏，<span class="em">看得见</span></h2>
       <div class="releases">
-        <a class="release reveal d1" href="https://github.com/Criwoma/FangcunMusic/releases/tag/v0.10.10-beta" target="_blank" rel="noreferrer">
-          <span class="tag">v0.10.10</span>
-          <span class="m">状态栏媒体通知：封面 · 进度 · 上一首 / 暂停 / 下一首<small>versionCode 26 · 最新</small></span>
+        <a class="release reveal d1" href="https://github.com/Criwoma/FangcunMusic/releases/tag/v0.10.11-beta" target="_blank" rel="noreferrer">
+          <span class="tag">v0.10.11</span>
+          <span class="m">iPod 转盘自适应高度 · 页码点跳页 · 长按 MENU 返回列表<small>versionCode 27 · 最新</small></span>
           <span class="go">→</span>
         </a>
         <a class="release reveal d2" href="https://github.com/Criwoma/FangcunMusic/releases/tag/v0.10.4-beta" target="_blank" rel="noreferrer">

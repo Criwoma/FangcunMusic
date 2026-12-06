@@ -27,6 +27,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.lazy.LazyColumn
@@ -492,12 +493,22 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                                 style = MimuTheme.body(10.sp, IpodSecondary)
                             )
                         }
-                        Spacer(Modifier.weight(1f))
-                        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        // 轮盘按可用高度自适应：固定 238dp 在 368×448 方屏上会被底部页码点裁掉，
+                        // 连底部的播放/暂停键都会点不到。这里用剩余高度做上限。
+                        BoxWithConstraints(
+                            Modifier
+                                .weight(1f)
+                                .fillMaxWidth()
+                                .padding(top = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            val wheelSize = if (maxHeight < 238.dp) maxHeight else 238.dp
                             ClickWheel(
-                                diameter = 238.dp,
+                                diameter = wheelSize,
                                 playing = ui.playing,
                                 onMenu = { showMenu = true },
+                                // 长按 MENU = 直接返回歌曲列表（菜单里也有「返回列表」）
+                                onMenuLongPress = onExit,
                                 onPrev = { MusicService.send(context, MusicService.ACTION_PREV) },
                                 onNext = { MusicService.send(context, MusicService.ACTION_NEXT) },
                                 onPlayPause = { MusicService.send(context, MusicService.ACTION_TOGGLE) },
@@ -517,7 +528,6 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                                 }
                             )
                         }
-                        Spacer(Modifier.height(2.dp))
                     }
 
                     // ── 歌词（第三页，索引 2）──
@@ -653,13 +663,22 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
             ) {
                 for (i in 0 until pageCount) {
                     val active = i == pagerState.currentPage
+                    // 页码点可点：直接跳到对应页（点击区域 18dp，避免小点难点中）
                     Box(
                         Modifier
-                            .padding(horizontal = 3.dp)
-                            .size(if (active) 7.dp else 4.dp)
+                            .padding(horizontal = 2.dp)
+                            .size(18.dp)
                             .clip(CircleShape)
-                            .background(if (active) IpodInk else IpodWheelLine)
-                    )
+                            .clickable { goToPage(i) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Box(
+                            Modifier
+                                .size(if (active) 7.dp else 4.dp)
+                                .clip(CircleShape)
+                                .background(if (active) IpodInk else IpodWheelLine)
+                        )
+                    }
                 }
             }
         }
@@ -871,6 +890,7 @@ private fun ClickWheel(
     diameter: Dp,
     playing: Boolean,
     onMenu: () -> Unit,
+    onMenuLongPress: () -> Unit,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onPlayPause: () -> Unit,
@@ -885,6 +905,7 @@ private fun ClickWheel(
                 // 纵向 / 绕环拖动才消费，避免转盘把翻页手势吃掉。
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false)
+                    val downTime = SystemClock.elapsedRealtime()
                     val side = size.width.toFloat()
                     val center = Offset(side / 2f, side / 2f)
                     val downVec = down.position - center
@@ -935,7 +956,12 @@ private fun ClickWheel(
                                     deg < 45f || deg >= 315f -> onNext()      // 右
                                     deg < 135f -> onPlayPause()               // 下
                                     deg < 225f -> onPrev()                    // 左
-                                    else -> onMenu()                          // 上
+                                    // 上：轻点开菜单，长按（≥600ms）直接返回歌曲列表
+                                    else -> if (SystemClock.elapsedRealtime() - downTime >= 600L) {
+                                        onMenuLongPress()
+                                    } else {
+                                        onMenu()
+                                    }
                                 }
                             }
                         }
