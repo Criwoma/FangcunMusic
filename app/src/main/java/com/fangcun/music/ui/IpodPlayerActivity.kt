@@ -876,15 +876,47 @@ private fun IpodStatusBar(
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // 顶栏状态图标：播放中显示三根动态音柱（0.10.16），暂停时仍画暂停双竖条
+        val statusEq = rememberInfiniteTransition(label = "statusEq")
+        val eq1 by statusEq.animateFloat(
+            initialValue = 0.35f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                tween(520, easing = FastOutSlowInEasing),
+                RepeatMode.Reverse
+            ),
+            label = "eq1"
+        )
+        val eq2 by statusEq.animateFloat(
+            initialValue = 0.6f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                tween(430, easing = FastOutSlowInEasing),
+                RepeatMode.Reverse
+            ),
+            label = "eq2"
+        )
+        val eq3 by statusEq.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                tween(610, easing = FastOutSlowInEasing),
+                RepeatMode.Reverse
+            ),
+            label = "eq3"
+        )
         Canvas(Modifier.size(9.dp, 10.dp)) {
             if (playing) {
-                val triangle = Path().apply {
-                    moveTo(size.width * 0.2f, size.height * 0.05f)
-                    lineTo(size.width * 0.9f, size.height * 0.5f)
-                    lineTo(size.width * 0.2f, size.height * 0.95f)
-                    close()
+                val barW = size.width * 0.2f
+                for ((i, hgt) in listOf(eq1, eq2, eq3).withIndex()) {
+                    val barH = (size.height * hgt).coerceAtLeast(size.height * 0.12f)
+                    drawRoundRect(
+                        Color(0xFF4A4A50),
+                        topLeft = Offset(size.width * (0.12f + i * 0.3f), size.height - barH),
+                        size = Size(barW, barH),
+                        cornerRadius = CornerRadius(0.8.dp.toPx(), 0.8.dp.toPx())
+                    )
                 }
-                drawPath(triangle, Color(0xFF4A4A50))
             } else {
                 val barW = size.width * 0.22f
                 drawRoundRect(

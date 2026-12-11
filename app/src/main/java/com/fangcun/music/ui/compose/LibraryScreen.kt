@@ -366,12 +366,15 @@ private fun MiniPlayerBar(
     onTogglePlay: () -> Unit
 ) {
     val c = MiuixTheme.colorScheme
+    // 退出动画需要最后一次快照：snapshot 变 null 时如果直接用 null，内容会先消失、只剩空滑出
+    var lastSnapshot by remember { mutableStateOf<PlaybackSnapshot?>(snapshot) }
+    LaunchedEffect(snapshot) { if (snapshot != null) lastSnapshot = snapshot }
     AnimatedVisibility(
         visible = snapshot != null,
         enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
         exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
     ) {
-        val snap = snapshot ?: return@AnimatedVisibility
+        val snap = lastSnapshot ?: return@AnimatedVisibility
         val fraction by animateFloatAsState(
             targetValue = if (snap.duration > 0) {
                 (snap.position.toFloat() / snap.duration).coerceIn(0f, 1f)
@@ -415,14 +418,22 @@ private fun MiniPlayerBar(
                         .weight(1f)
                         .padding(horizontal = 8.dp)
                 ) {
-                    Text(
-                        text = snap.song.title.ifBlank { "未知歌曲" },
-                        color = c.onBackground,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        // 播放中的动态音柱，暂停时隐藏
+                        if (snap.playing) {
+                            MiniPlayingBars(color = c.primary)
+                            Spacer(Modifier.width(5.dp))
+                        }
+                        Text(
+                            text = snap.song.title.ifBlank { "未知歌曲" },
+                            modifier = Modifier.weight(1f),
+                            color = c.onBackground,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     Text(
                         text = snap.song.artist.ifBlank { "未知艺术家" },
                         color = c.onBackgroundVariant,
@@ -464,20 +475,58 @@ private fun MiniCover(song: Song) {
             .background(Color(0xFFE7EBF1)),
         contentAlignment = Alignment.Center
     ) {
-        val bmp = bitmap
-        if (bmp != null) {
-            Image(
-                bitmap = bmp.asImageBitmap(),
-                contentDescription = null,
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop
-            )
-        } else {
-            Icon(
-                painter = painterResource(R.drawable.ic_cover_note),
-                contentDescription = null,
-                modifier = Modifier.size(16.dp),
-                tint = Color(0xFFB9C2CF)
+        // 封面异步到达时淡入，避免占位音符硬切
+        Crossfade(targetState = bitmap, animationSpec = tween(260), label = "miniCover") { bmp ->
+            if (bmp != null) {
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = null,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Icon(
+                    painter = painterResource(R.drawable.ic_cover_note),
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                    tint = Color(0xFFB9C2CF)
+                )
+            }
+        }
+    }
+}
+
+/** 迷你条播放中音柱：三根不同相位的竖条，复用列表行的动画原语 */
+@Composable
+private fun MiniPlayingBars(color: Color) {
+    val transition = rememberInfiniteTransition(label = "miniBars")
+    val h1 by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(520, easing = LinearEasing), RepeatMode.Reverse),
+        label = "miniBar1"
+    )
+    val h2 by transition.animateFloat(
+        initialValue = 0.6f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(430, easing = LinearEasing), RepeatMode.Reverse),
+        label = "miniBar2"
+    )
+    val h3 by transition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(610, easing = LinearEasing), RepeatMode.Reverse),
+        label = "miniBar3"
+    )
+    Row(Modifier.height(12.dp), verticalAlignment = Alignment.Bottom) {
+        for ((i, h) in listOf(h1, h2, h3).withIndex()) {
+            Box(
+                Modifier
+                    .padding(end = if (i < 2) 1.5.dp else 0.dp)
+                    .width(2.dp)
+                    .height((10f * h).dp)
+                    .clip(RoundedCornerShape(1.dp))
+                    .background(color)
             )
         }
     }
