@@ -38,7 +38,8 @@ data class PlaybackSnapshot(
     val mode: PlayMode,
     val speed: Float,     // 当前倍速；负值表示倒放中
     val sessionId: Int,   // 播放器音频会话 ID（真实频谱可视化用）
-    val sleepMinutes: Int = 0  // 睡眠定时剩余档位（0 = 未启用；0.10.3）
+    val sleepMinutes: Int = 0, // 睡眠定时剩余档位（0 = 未启用；0.10.3）
+    val sleepRemainingMs: Long = 0 // 睡眠定时剩余毫秒（0.10.17，给迷你播放条显示倒计时）
 )
 
 /**
@@ -118,6 +119,8 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         /** 睡眠定时档位（分钟），0 = 关闭；供设置页与播放页共用 */
         const val ACTION_SLEEP_TIMER = "com.fangcun.music.action.SLEEP_TIMER"
         const val EXTRA_SLEEP_MINUTES = "extra_sleep_minutes"
+        /** 睡眠定时剩余毫秒（0.10.17）：迷你播放条显示倒计时用 */
+        const val EXTRA_SLEEP_REMAINING_MS = "extra_sleep_remaining_ms"
 
         /** 可循环的倍速档位（点击倍速按钮按此顺序切换） */
         /**
@@ -1236,7 +1239,12 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         val preparePercent = if (isReversing && reversePlayer?.isPreparing == true)
             reversePreparePercent.coerceIn(0, 100) else -1
         val sessionId = if (loadedPath != null) (mediaPlayer?.audioSessionId ?: 0) else 0
-        lastSnapshot = PlaybackSnapshot(song, playingNow, position, duration, PlaylistManager.mode, currentSpeed, sessionId, sleepTimer.minutes)
+        // 睡眠定时剩余毫秒：SleepTimer 每 30 秒回调一次 onTick → broadcastState，足够 UI 显示倒计时
+        val sleepRemainingMs = sleepTimer.remainingMs()
+        lastSnapshot = PlaybackSnapshot(
+            song, playingNow, position, duration, PlaylistManager.mode, currentSpeed,
+            sessionId, sleepTimer.minutes, sleepRemainingMs
+        )
         Intent(BROADCAST_STATE).apply {
             putExtra(EXTRA_SONG, song)
             putExtra(EXTRA_PLAYING, playingNow)
@@ -1247,6 +1255,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             putExtra(EXTRA_SESSION_ID, sessionId)
             putExtra(EXTRA_REVERSE_PREPARE, preparePercent)
             putExtra(EXTRA_SLEEP_MINUTES, sleepTimer.minutes)
+            putExtra(EXTRA_SLEEP_REMAINING_MS, sleepRemainingMs)
             setPackage(packageName)
         }.also { sendBroadcast(it) }
         // 断点续播：每次广播状态时顺手落盘（进度按 5 秒粒度取整，避免无意义写盘）

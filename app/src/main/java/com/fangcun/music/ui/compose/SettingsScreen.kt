@@ -56,6 +56,7 @@ fun SettingsScreen(
     onResumeChange: (Boolean) -> Unit,
     trashCount: Int,
     onOpenTrash: () -> Unit,
+    onlineSummary: String,
     onOpenOnline: () -> Unit,
     onOpenFonts: () -> Unit,
     versionName: String,
@@ -160,7 +161,7 @@ fun SettingsScreen(
                 Card(Modifier.fillMaxWidth()) {
                     SuperArrow(
                         title = "在线听歌",
-                        summary = "网络电台 · Radio Browser（扩展）",
+                        summary = onlineSummary,
                         onClick = onOpenOnline
                     )
                     SuperArrow(

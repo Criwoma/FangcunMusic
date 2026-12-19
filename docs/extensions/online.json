@@ -1,6 +1,14 @@
 {
-  "schema": 1,
-  "updated": "2026-12-05",
+  "schema": 2,
+  "updated": "2026-12-19",
+  "extension": {
+    "version": 1,
+    "url": "https://github.com/Criwoma/FangcunMusic/releases/download/online-ext-v1/online-ext-v1.dex",
+    "sha256": "8cbf3ecc7231cfa1c6b740fe8789098ee337dd848d2c1c2460e4d1627d8c4bbb",
+    "size": 35932,
+    "entry": "com.fangcun.music.onlineext.OnlineBridgeImpl",
+    "notes": "首个扩展版本：网易云 / 酷狗 / 酷我 三家音源"
+  },
   "providers": [
     {
       "id": "netease",

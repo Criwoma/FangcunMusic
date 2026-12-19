@@ -288,7 +288,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
   <section class="hero">
     <div class="wrap hero-grid">
       <div>
-        <span class="badge reveal"><i></i>v0.10.16-beta · 开源 · GPL-3.0</span>
+        <span class="badge reveal"><i></i>v0.11.0-beta · 开源 · GPL-3.0</span>
         <h1 class="display reveal d1">
           <span class="line">方寸之间</span>
           <span class="line em">装下一整张唱片</span>
@@ -376,7 +376,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
         <article class="card reveal d3"><div class="k">⌕</div><h3>搜索与收藏</h3><p>按歌名、艺术家、专辑实时过滤，可与「只看收藏」叠加；收藏按文件路径持久化。</p></article>
         <article class="card reveal d1"><div class="k">☰</div><h3>队列与歌单</h3><p>长按任意歌曲「下一首播放」或「加入队列」；歌单可建、可改名、可播全部，文件失效会明确标注。</p></article>
         <article class="card reveal d2"><div class="k">◈</div><h3>自定义字体</h3><p>导入本机 TTF / OTF，或一键下载三套 OFL 开源字体；选中后全局生效，列表、设置、播放页一起换。</p></article>
-        <article class="card reveal d3"><div class="k">≈</div><h3>在线听歌</h3><p>可选扩展，默认不启用。网易云音乐 / 酷狗音乐 / 酷我音乐三家聚合搜索与推荐，免 key、免登录，付费与无版权条目自动过滤。</p></article>
+        <article class="card reveal d3"><div class="k">≈</div><h3>在线听歌</h3><p>可选扩展，安装包内不含音源代码。点「下载并启用」后真实下载扩展 dex 并加载，随后可聚合搜索网易云 / 酷狗 / 酷我；随时卸载，本地音乐不受影响。</p></article>
       </div>
     </div>
   </section>
@@ -450,7 +450,7 @@ footer{border-top:1px solid var(--line);padding:34px 0;background:rgba(255,255,2
         <div class="step reveal d3"><span class="n">3</span><div><h3>安装并授予读取音频</h3><p>首次启动会请求「读取音频」；删除到回收站时会单独请求写权限，不授予也不影响播放。</p></div></div>
       </div>
       <pre class="reveal d4"><button class="copy" data-copy="#cmd1">复制</button><code id="cmd1"><span class="c"># 或用 adb 直接装（需要手表已开 USB 调试）</span>
-adb install -r FangcunMusic-0.10.16-beta.apk</code></pre>
+adb install -r FangcunMusic-0.11.0-beta.apk</code></pre>
     </div>
   </section>
 
@@ -459,9 +459,9 @@ adb install -r FangcunMusic-0.10.16-beta.apk</code></pre>
       <span class="eyebrow reveal">Releases</span>
       <h2 class="reveal">更新节奏，<span class="em">看得见</span></h2>
       <div class="releases">
-        <a class="release reveal d1" href="https://github.com/Criwoma/FangcunMusic/releases/tag/v0.10.16-beta" target="_blank" rel="noreferrer">
-          <span class="tag">v0.10.16</span>
-          <span class="m">iPod 顶栏动态音柱 · 迷你条音柱 · 持续打磨动效<small>versionCode 32 · 最新</small></span>
+        <a class="release reveal d1" href="https://github.com/Criwoma/FangcunMusic/releases/tag/v0.11.0-beta" target="_blank" rel="noreferrer">
+          <span class="tag">v0.11.0</span>
+          <span class="m">在线听歌改为真实下载扩展 · 迷你条睡眠倒计时<small>versionCode 33 · 最新</small></span>
           <span class="go">→</span>
         </a>
         <a class="release reveal d2" href="https://github.com/Criwoma/FangcunMusic/releases/tag/v0.10.4-beta" target="_blank" rel="noreferrer">
@@ -495,7 +495,7 @@ adb install -r FangcunMusic-0.10.16-beta.apk</code></pre>
           <li>无统计 SDK、无广告、无内购</li>
           <li>音乐信息只来自本机 MediaStore，不上传</li>
           <li>在线请求仅到 LRCLIB / MusicBrainz / GitHub</li>
-          <li>在线听歌为可选扩展，默认不启用；启用后只访问 Radio Browser 公开电台目录</li>
+          <li>在线听歌扩展需手动下载；启用后只访问所选音源的公开接口</li>
           <li>下载字体时访问 GitHub / jsDelivr 的公开资源</li>
           <li>回收站在应用私有目录，卸载即清空</li>
         </ul>

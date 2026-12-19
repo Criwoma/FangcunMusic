@@ -43,6 +43,14 @@ class SettingsActivity : AppCompatActivity() {
     private val updateDialog = mutableStateOf<UpdateChecker.Result?>(null)
     private val licenseDialog = mutableStateOf(false)
 
+    /** 在线扩展版本（0.11.0）：从在线听歌页返回后要刷新，因此在 onResume 里更新 */
+    private val onlineVersion = mutableIntStateOf(0)
+
+    override fun onResume() {
+        super.onResume()
+        onlineVersion.intValue = com.fangcun.music.data.online.OnlineRuntime.status(this).version
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -110,6 +118,11 @@ class SettingsActivity : AppCompatActivity() {
                     },
                     trashCount = TrashManager.count(this),
                     onOpenTrash = { startActivity(android.content.Intent(this, TrashActivity::class.java)) },
+                    onlineSummary = if (onlineVersion.intValue > 0) {
+                        "扩展 v${onlineVersion.intValue} 已安装 · 点击管理"
+                    } else {
+                        "需下载扩展 · 点击进入下载"
+                    },
                     onOpenOnline = { startActivity(android.content.Intent(this, OnlineActivity::class.java)) },
                     onOpenFonts = { startActivity(android.content.Intent(this, FontActivity::class.java)) },
                     versionName = BuildConfig.VERSION_NAME,

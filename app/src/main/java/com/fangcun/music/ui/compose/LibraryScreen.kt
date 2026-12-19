@@ -434,13 +434,42 @@ private fun MiniPlayerBar(
                             overflow = TextOverflow.Ellipsis
                         )
                     }
-                    Text(
-                        text = snap.song.artist.ifBlank { "未知艺术家" },
-                        color = c.onBackgroundVariant,
-                        fontSize = 10.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = snap.song.artist.ifBlank { "未知艺术家" },
+                            modifier = Modifier.weight(1f, fill = false),
+                            color = c.onBackgroundVariant,
+                            fontSize = 10.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        // 睡眠定时（0.10.17）：开启时在艺术家后显示剩余分钟，随广播每 30s 更新
+                        val sleepLabel = if (snap.sleepMinutes > 0) {
+                            // 优先用剩余毫秒；老广播没带该字段时退回档位分钟数，避免显示成 1 分
+                            val minutes = if (snap.sleepRemainingMs > 0) {
+                                ((snap.sleepRemainingMs + 59_999L) / 60_000L)
+                                    .toInt()
+                                    .coerceAtLeast(1)
+                            } else {
+                                snap.sleepMinutes
+                            }
+                            " · 睡眠 $minutes 分"
+                        } else {
+                            ""
+                        }
+                        AnimatedVisibility(
+                            visible = sleepLabel.isNotEmpty(),
+                            enter = fadeIn(tween(200)),
+                            exit = fadeOut(tween(150))
+                        ) {
+                            Text(
+                                text = sleepLabel,
+                                color = c.primary,
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
                 IconButton(onClick = onTogglePlay) {
                     Crossfade(

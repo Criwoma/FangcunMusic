@@ -6,12 +6,12 @@
 
 - **应用名**：方寸音乐
 - **包名**：`com.fangcun.music`
-- **当前版本**：0.10.16-beta（versionCode 32）
+- **当前版本**：0.11.0-beta（versionCode 33）
 - **技术栈**：Kotlin · Jetpack Compose + MIMUX 官方控件 · 系统 `MediaPlayer` 内核
 - **许可证**：GPL-3.0（附禁止商用条款）
 - **官网**：https://criwoma.github.io/FangcunMusic/
 
-![版本](https://img.shields.io/badge/version-0.10.16--beta-blue)
+![版本](https://img.shields.io/badge/version-0.11.0--beta-blue)
 ![平台](https://img.shields.io/badge/Android-8.0%2B%20(API%2023%2B)-green)
 ![许可](https://img.shields.io/badge/license-GPL--3.0%20non--commercial-orange)
 
@@ -37,7 +37,7 @@
 # 本机构建产物（文件名由 base.archivesName 决定）
 adb install -r "app/build/outputs/apk/release/方寸音乐-release.apk"
 # 从 Releases 下载时按实际文件名安装，例如：
-adb install -r FangcunMusic-0.10.16-beta.apk
+adb install -r FangcunMusic-0.11.0-beta.apk
 ```
 
 首次启动会请求「读取音频」权限（Android 13+ 为 `READ_MEDIA_AUDIO`，更低版本为 `READ_EXTERNAL_STORAGE`）；
@@ -63,8 +63,10 @@ adb install -r FangcunMusic-0.10.16-beta.apk
 - **播放队列**：曲库长按任意歌曲可「下一首播放」或「加入队列」，队列页支持排序、单条移除、清空。
 - **本地歌单**：新建 / 改名 / 删除 / 播放全部 / 单条移除；文件已不在的条目会明确标注而不是静默消失。
 - **最近播放 / 最近添加**：曲库两个分区，最近播放起播即记录（最多 200 首），最近添加按入库时间倒序。
-- **在线听歌**：网易云音乐、酷狗音乐、酷我音乐，均免 key、免登录。首页直接展示三家网页端推荐，
-  可筛选「全部 / 网易云 / 酷狗 / 酷我」后聚合搜索；支持收藏与最近播放，记录只存本机。
+- **在线听歌（可下载扩展）**：安装包内不含在线音源代码。进入页面点「下载并启用」后，
+  从 GitHub Release 真实下载扩展 dex（校验体积 / dex 魔数 / sha256），再用 DexClassLoader 加载；
+  随后可筛选「全部 / 网易云 / 酷狗 / 酷我」聚合搜索，支持收藏与最近播放，记录只存本机。
+  页面底部可随时卸载扩展，卸载后在线功能立即消失，本地音乐不受影响。
 - **自定义字体**：导入本机 TTF / OTF，或一键下载三套 OFL 授权字体（得意黑 / 霞鹜新晰黑 / Space Grotesk），全局生效。
 - **其他**：四种播放模式（顺序 / 列表循环 / 单曲循环 / 随机）、丢失文件自动跳过、外放扬声器保护。
 
@@ -184,14 +186,15 @@ fangcun.release.keyPassword=<key 口令>
 | `FontStore.kt` | 自定义字体（0.10.6，0.10.8 修复 TTF 校验）。导入/下载的字体复制到应用私有目录，`SharedPreferences` 记选中项；下载源走 jsDelivr CDN，`looksLikeFont()` 校验 SFNT 头 `00 01 00 00` / `OTTO` / `ttcf`。 |
 | `PlaylistStore.kt` | 本地歌单（0.10.6）。歌单结构以 JSON 存在 `player_prefs`，按文件路径引用歌曲。 |
 | `online/OnlineTrack.kt` | 在线结果统一模型（0.10.8）：标题 / 歌手 / 可播放地址 / 来源 / 附加信息，电台与单曲共用。 |
-| `online/OnlineHttp.kt` | 在线音源共用 GET 请求（0.10.8）：统一超时、UA、断连与失败返回 null。 |
+| `online/OnlineBridge.kt` | 扩展契约（0.11.0）：`OnlineBridge` + `OnlineCallback` + `OnlineProviderInfo`。主程序只认接口，不依赖任何音源实现。 |
+| `online/OnlineRuntime.kt` | 扩展运行时（0.11.0）：拉清单 → 真实下载 dex（字节级进度）→ 校验（体积 / `dex\n` 魔数 / sha256）→ `DexClassLoader` 加载 → 反射实例化；另含卸载与版本目录清理。 |
 | `online/OnlineStore.kt` | 在线最近播放 / 收藏（0.10.8），JSON 存 `player_prefs`，去重键为音频地址。 |
-| `online/OnlineProviders.kt` | 在线数据源清单（0.10.8）：网易云音乐 / 酷狗音乐 / 酷我音乐。 |
-| `online/OnlineAggregator.kt` | 三家源的搜索 / 推荐聚合（0.10.8）：并发请求、轮询混排、跨源按歌名+歌手去重。 |
-| `online/OnlineExtension.kt` | 扩展清单的下载与启用（0.10.6）。从仓库 `docs/extensions/online.json` 取清单，缓存到私有目录；扩展是数据不是代码，不加载外部 dex。 |
-| `online/NeteaseApi.kt` | 网易云音乐检索（0.10.8）。搜索后用一次批量请求取播放地址，http 直链统一改写为 https。 |
-| `online/KugouApi.kt` | 酷狗音乐检索（0.10.8）。搜索后按 hash 并发解析播放地址，付费 / 无版权条目自动过滤。 |
-| `online/KuwoApi.kt` | 酷我音乐检索（0.10.8）。搜索文本用正则解析，播放地址走 anti.s 直链，同样并发解析。 |
+| `online-extension/` | **扩展源码（不参与 APK 构建）**：Kotlin 实现三家音源 + `OnlineBridgeImpl`，`build.ps1` 用 kotlinc + d8 产出独立 dex，作为 Release 附件分发。 |
+| `online-extension/build.ps1` | 扩展构建脚本：从 Gradle 缓存找 kotlinc，编译扩展与 app 契约源码，再用 d8（min-api 23）产出独立 dex，并打印 sha256 / size 供回填清单。 |
+| `online-extension/src/` | 扩展 Kotlin 源码：`Http` + 三家音源 + `OnlineBridgeImpl`；编译时直接复用 app 的 `OnlineBridge.kt` / `OnlineTrack.kt`，不维护重复 stub。 |
+| `online-extension/src/NeteaseApi.kt` | 网易云检索（迁出主程序）：搜索后用一次批量请求取播放地址，http 直链改写为 https。 |
+| `online-extension/src/KugouApi.kt` | 酷狗检索（迁出主程序）：按 hash 并发解析播放地址，付费 / 无版权条目自动过滤。 |
+| `online-extension/src/KuwoApi.kt` | 酷我检索（迁出主程序）：正则解析单引号文本，播放地址走 anti.s 直链。 |
 
 **`player/`** — 播放内核与服务
 
@@ -219,7 +222,7 @@ fangcun.release.keyPassword=<key 口令>
 | `compose/SearchField.kt` | 搜索框（官方 `InputField`）。过滤逻辑在 MainActivity 的 `matches()`：歌名/艺术家/专辑子串匹配，空查询显示全部。 |
 | `compose/SettingsScreen.kt` | 设置页。`SuperSwitch`（断点续播 / 单曲专辑自动跳下一张 / 扬声器保护）、下拉控件（播放器样式 / 睡眠定时 / 音量细度）、`SuperArrow`（回收站 / 检查更新 / 许可 / 指南 / 在线听歌 / 字体）。 |
 | `compose/TrashScreen.kt` | 回收站列表。每行 `SuperArrow`，尾部「恢复 / 永久删除」。 |
-| `compose/OnlineScreen.kt` | 在线听歌页（0.10.6，0.10.8 多音源）。三级：数据源列表（含最近播放 / 收藏）→ 选中音源的搜索结果；输入防抖 450ms，每行可收藏。 |
+| `compose/OnlineScreen.kt` | 在线听歌页（0.11.0 改为扩展制）。未安装：说明 + 音源预览 + 真实下载进度；已安装：筛选 / 搜索 / 推荐 / 收藏，底部可卸载扩展。 |
 | `compose/FontScreen.kt` | 字体页（0.10.6）。导入 TTF/OTF、下载三套 OFL 字体、应用与恢复默认。 |
 | `compose/QueueScreen.kt` | 播放队列页（0.10.6）。拖动排序、单条移除、清空。 |
 | `compose/PlaylistScreen.kt` | 歌单页（0.10.6）。建 / 改名 / 删 / 播放全部 / 单条移除；失效文件标「文件已不存在」。 |

@@ -110,7 +110,10 @@ class MainActivity : AppCompatActivity() {
                                             ),
                                             speed = intent.getFloatExtra(MusicService.EXTRA_SPEED, 1f),
                                             sessionId = intent.getIntExtra(MusicService.EXTRA_SESSION_ID, 0),
-                                            sleepMinutes = intent.getIntExtra(MusicService.EXTRA_SLEEP_MINUTES, 0)
+                                            sleepMinutes = intent.getIntExtra(MusicService.EXTRA_SLEEP_MINUTES, 0),
+                                            sleepRemainingMs = intent.getLongExtra(
+                                                MusicService.EXTRA_SLEEP_REMAINING_MS, 0L
+                                            )
                                         )
                                     }
                                 }
