@@ -26,11 +26,16 @@ import com.fangcun.music.ui.compose.MimuTheme
  * 不指定会继承应用主题，进页瞬间闪一下旧底色）。
  */
 class GuideActivity : AppCompatActivity() {
+    override fun finish() {
+        super.finish()
+        exitAnim()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 必须在 super.onCreate 之前：窗口底色在 Activity 创建时就已确定
         setTheme(R.style.Theme_WatchMusic_Mimux_Window)
         super.onCreate(savedInstanceState)
+        enterAnim()
 
         val activity = this
         val initialStyle = ThemeManager.getPlayerStyle(activity)

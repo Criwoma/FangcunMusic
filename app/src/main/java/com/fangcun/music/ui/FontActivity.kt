@@ -32,6 +32,10 @@ import com.fangcun.music.ui.compose.MimuTheme
  *             android:theme="@style/Theme.WatchMusic.Mimux.Window" />
  */
 class FontActivity : AppCompatActivity() {
+    override fun finish() {
+        super.finish()
+        exitAnim()
+    }
 
     /** 本机字体（已下载 + 已导入） */
     private val installedState = mutableStateOf<List<FontStore.LocalFont>>(emptyList())
@@ -59,6 +63,7 @@ class FontActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enterAnim()
 
         refreshCurrent()
         refreshInstalled()

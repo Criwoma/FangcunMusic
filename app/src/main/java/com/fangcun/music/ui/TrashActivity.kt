@@ -30,6 +30,10 @@ import com.fangcun.music.ui.compose.TrashScreen
  * 权限逻辑保持不变：恢复需要写共享存储（API ≤32），永久删除只动应用私有目录。
  */
 class TrashActivity : AppCompatActivity() {
+    override fun finish() {
+        super.finish()
+        exitAnim()
+    }
 
     companion object {
         private const val REQ_WRITE = 2001
@@ -47,6 +51,7 @@ class TrashActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enterAnim()
 
         setContent {
             MimuTheme.Wrap {

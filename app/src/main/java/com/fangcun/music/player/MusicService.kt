@@ -11,6 +11,7 @@ import android.media.MediaPlayer
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.graphics.Bitmap
+import com.fangcun.music.data.FavoriteStore
 import com.fangcun.music.data.LyricLine
 import com.fangcun.music.data.LyricsLoader
 import android.os.Build
@@ -71,6 +72,9 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         const val ACTION_MODE = "com.fangcun.music.action.MODE"     // 切换播放模式
         const val ACTION_SPEED = "com.fangcun.music.action.SPEED"   // 切换倍速档位
         const val ACTION_REVERSE = "com.fangcun.music.action.REVERSE" // 倒放开/关
+
+        /** 通知栏收藏开关（0.11.1）：切换当前曲目的收藏状态并立刻刷新通知 */
+        const val ACTION_FAVORITE = "com.fangcun.music.action.FAVORITE"
 
         /**
          * 在线电台播放（0.10.6 新增）：外部把待播的网络流曲目经 [EXTRA_STREAM_SONG] 传入，
@@ -417,6 +421,14 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
                 // 档位落盘：设置页跨进程读取它渲染（Service 拿不到实例，只能靠偏好共享）
                 PlaybackPrefs.setSleepMinutes(this, sleepTimer.minutes)
                 broadcastState()
+            }
+            // 通知栏收藏：只改偏好并刷新通知，列表页下次进入时自然读到新状态
+            ACTION_FAVORITE -> {
+                val target = PlaylistManager.current
+                if (target != null) {
+                    FavoriteStore.toggle(this, target.data)
+                    showNotification(target)
+                }
             }
             null -> {
                 // 服务被系统重启但无指令：若已有列表则恢复播放当前曲目
@@ -1396,7 +1408,16 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         // 模式与倒放的当前状态直接写进 action 标题，用户不用猜
         val modeLabel = getString(PlaylistManager.mode.labelRes())
         val reverseLabel = if (isReversing) getString(R.string.reverse_on) else getString(R.string.reverse_off)
-        val sleepActive = PlaybackPrefs.sleepMinutes(this) > 0
+        // 睡眠定时：标题带上剩余分钟，不用点开应用就能看到还剩多久
+        val sleepRemaining = sleepTimer.remainingMs()
+        val sleepActive = sleepRemaining > 0
+        val sleepLabel = if (sleepActive) {
+            val minutesLeft = ((sleepRemaining + 59_999L) / 60_000L).toInt().coerceAtLeast(1)
+            getString(R.string.sleep_timer_cancel) + " · " + minutesLeft + "分"
+        } else {
+            getString(R.string.sleep_timer_quick)
+        }
+        val favorite = FavoriteStore.isFavorite(this, song.data)
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_launcher_foreground)
@@ -1441,8 +1462,16 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             .addAction(
                 controlAction(
                     ACTION_SLEEP_TIMER,
-                    if (sleepActive) getString(R.string.sleep_timer_cancel) else getString(R.string.sleep_timer_quick),
+                    sleepLabel,
                     android.R.drawable.ic_lock_idle_alarm
+                )
+            )
+            // 收藏：标题即当前状态，点了立刻刷新通知
+            .addAction(
+                controlAction(
+                    ACTION_FAVORITE,
+                    getString(if (favorite) R.string.action_favorited else R.string.action_favorite),
+                    if (favorite) android.R.drawable.btn_star_big_on else android.R.drawable.btn_star_big_off
                 )
             )
             .apply {

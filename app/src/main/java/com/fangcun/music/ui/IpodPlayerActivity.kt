@@ -128,6 +128,10 @@ import kotlinx.coroutines.launch
  * ★ 封面手势（0.10.6，借鉴 Spotify 手表版）：单击播放暂停、双击下一首、长按进歌曲详情。
  */
 class IpodPlayerActivity : AppCompatActivity() {
+    override fun finish() {
+        super.finish()
+        exitAnim()
+    }
 
     companion object {
         /** iPod 主菜单用它关闭本页（IpodHomeActivity 里有引用） */
@@ -136,6 +140,7 @@ class IpodPlayerActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enterAnim()
         instance = this
         setContent {
             IpodPlayerScreen(onExit = { finish() })

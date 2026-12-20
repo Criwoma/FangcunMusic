@@ -18,10 +18,15 @@ import com.fangcun.music.ui.compose.OnlineScreen
  * 这里仍显式 setTheme 一次，保证被外部直接拉起时也不会闪一下深色底。
  */
 class OnlineActivity : AppCompatActivity() {
+    override fun finish() {
+        super.finish()
+        exitAnim()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         setTheme(R.style.Theme_WatchMusic_Mimux_Window)
         super.onCreate(savedInstanceState)
+        enterAnim()
 
         setContent {
             MimuTheme.Wrap {

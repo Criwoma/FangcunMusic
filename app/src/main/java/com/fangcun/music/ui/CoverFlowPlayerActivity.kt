@@ -114,9 +114,14 @@ import kotlin.math.roundToInt
  *   让中心封面天然压在最上层，不用额外 zIndex。
  */
 class CoverFlowPlayerActivity : AppCompatActivity() {
+    override fun finish() {
+        super.finish()
+        exitAnim()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enterAnim()
         setContent {
             MimuTheme.Wrap {
                 CoverFlowScreen(onExit = { finish() })

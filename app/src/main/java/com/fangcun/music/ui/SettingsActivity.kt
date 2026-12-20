@@ -38,6 +38,10 @@ import com.fangcun.music.ui.compose.SettingsScreen
  * - 回收站入口、使用指南、版本号。
  */
 class SettingsActivity : AppCompatActivity() {
+    override fun finish() {
+        super.finish()
+        exitAnim()
+    }
 
     /** 更新说明 / 许可说明弹层（0.10.8：Compose MIMUX，不再用系统 AlertDialog） */
     private val updateDialog = mutableStateOf<UpdateChecker.Result?>(null)
@@ -53,6 +57,7 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enterAnim()
 
         setContent {
             MimuTheme.Wrap {

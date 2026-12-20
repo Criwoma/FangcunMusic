@@ -48,6 +48,10 @@ import com.fangcun.music.ui.compose.MimuTheme
  * 回收站删除、断点续播、通过 [MusicService] 指令控制播放、[PlayerRouter] 路由。
  */
 class MainActivity : AppCompatActivity() {
+    override fun finish() {
+        super.finish()
+        exitAnim()
+    }
 
     companion object {
         private const val REQ_PERMISSION = 1001
@@ -81,6 +85,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enterAnim()
         repository = MusicRepository(this)
 
         setContent {

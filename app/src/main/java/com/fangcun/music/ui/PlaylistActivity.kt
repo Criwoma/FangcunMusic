@@ -20,11 +20,16 @@ import com.fangcun.music.ui.compose.PlaylistScreen
  * 清单里需要注册（待接线）：android:theme="@style/Theme.WatchMusic.Mimux.Window"。
  */
 class PlaylistActivity : AppCompatActivity() {
+    override fun finish() {
+        super.finish()
+        exitAnim()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // 先换主题再 super.onCreate：窗口背景从第一帧起就是 MIMUX 浅色，避免进页黑屏
         setTheme(R.style.Theme_WatchMusic_Mimux_Window)
         super.onCreate(savedInstanceState)
+        enterAnim()
 
         setContent {
             MimuTheme.Wrap {

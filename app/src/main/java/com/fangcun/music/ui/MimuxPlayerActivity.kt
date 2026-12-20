@@ -105,9 +105,14 @@ import java.util.Locale
  * ★ 封面手势（0.10.6，借鉴 Spotify 手表版）：单击播放暂停、双击下一首、长按进歌曲详情。
  */
 class MimuxPlayerActivity : AppCompatActivity() {
+    override fun finish() {
+        super.finish()
+        exitAnim()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enterAnim()
         setContent {
             MimuTheme.Wrap {
                 MimuxPlayerScreen(onBack = { finish() })

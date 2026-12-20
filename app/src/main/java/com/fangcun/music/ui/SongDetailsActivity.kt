@@ -68,6 +68,10 @@ import java.util.Locale
  * 失败显示「未查询到」，不阻塞页面。
  */
 class SongDetailsActivity : AppCompatActivity() {
+    override fun finish() {
+        super.finish()
+        exitAnim()
+    }
 
     companion object {
         /** 外部传入曲目路径；不传则取当前播放曲目 */
@@ -76,6 +80,7 @@ class SongDetailsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enterAnim()
         // 整页固定 MIMUX（与列表 / 设置同一观感）
         setTheme(R.style.Theme_WatchMusic_Mimux_Window)
 

@@ -36,6 +36,10 @@ import com.fangcun.music.player.PlaylistManager
  *   首行「‹ 返回」回主菜单（本页无转盘，用列表行导航）。
  */
 class IpodHomeActivity : AppCompatActivity() {
+    override fun finish() {
+        super.finish()
+        exitAnim()
+    }
 
     companion object {
         /** 静态引用：供「退出 iPod」统一关闭两个 iPod 页面（finishAll 惯用法） */
@@ -56,6 +60,7 @@ class IpodHomeActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enterAnim()
         instance = this
         setContentView(R.layout.activity_ipod_home)
 

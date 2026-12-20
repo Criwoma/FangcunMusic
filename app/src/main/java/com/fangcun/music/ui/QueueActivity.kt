@@ -31,6 +31,10 @@ import com.fangcun.music.ui.compose.QueueScreen
  * 队列页本身不直接改队列，保证「谁播放谁改队列」。
  */
 class QueueActivity : AppCompatActivity() {
+    override fun finish() {
+        super.finish()
+        exitAnim()
+    }
 
     /** 队列版本号：PlayQueue 每次变化 +1，用它驱动 Compose 重新取快照 */
     private val queueVersion = mutableIntStateOf(PlayQueue.version)
@@ -55,6 +59,7 @@ class QueueActivity : AppCompatActivity() {
         // 先换主题再 super.onCreate：窗口背景从第一帧起就是 MIMUX 浅色，避免进页黑屏一下
         setTheme(R.style.Theme_WatchMusic_Mimux_Window)
         super.onCreate(savedInstanceState)
+        enterAnim()
 
         setContent {
             MimuTheme.Wrap {
