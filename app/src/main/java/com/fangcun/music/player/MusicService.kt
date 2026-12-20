@@ -11,6 +11,8 @@ import android.media.MediaPlayer
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.graphics.Bitmap
+import android.media.audiofx.Equalizer
+import com.fangcun.music.data.EqPrefs
 import com.fangcun.music.data.FavoriteStore
 import com.fangcun.music.data.LyricLine
 import com.fangcun.music.data.LyricsLoader
@@ -75,6 +77,15 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
 
         /** 通知栏收藏开关（0.11.1）：切换当前曲目的收藏状态并立刻刷新通知 */
         const val ACTION_FAVORITE = "com.fangcun.music.action.FAVORITE"
+
+        // 均衡器（0.11.3）：界面改设置、Service 落盘并下发到当前音频会话
+        const val ACTION_EQ_TOGGLE = "com.fangcun.music.action.EQ_TOGGLE"
+        const val ACTION_EQ_RESET = "com.fangcun.music.action.EQ_RESET"
+        const val ACTION_EQ_PRESET = "com.fangcun.music.action.EQ_PRESET"
+        const val EXTRA_EQ_PRESET = "extra_eq_preset"
+        const val ACTION_EQ_SET = "com.fangcun.music.action.EQ_SET"
+        const val EXTRA_EQ_BAND = "extra_eq_band"
+        const val EXTRA_EQ_LEVEL = "extra_eq_level"
 
         /**
          * 在线电台播放（0.10.6 新增）：外部把待播的网络流曲目经 [EXTRA_STREAM_SONG] 传入，
@@ -220,6 +231,10 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
 
     /** 当前正向倍速（正数；倒放时对播放器应用其相反数） */
     private var speed: Float = 1.0f
+
+    /** 均衡器实例与它绑定的音频会话（切歌会换会话，需要重新挂载） */
+    private var equalizer: Equalizer? = null
+    private var eqSessionId: Int = 0
 
     /** 是否处于倒放状态（0.9.0 起改为软件倒放：PCM 反向 + AudioTrack，不再依赖系统负倍速） */
     private var isReversing = false
@@ -429,6 +444,27 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
                     FavoriteStore.toggle(this, target.data)
                     showNotification(target)
                 }
+            }
+            // 均衡器（0.11.3）：界面只发指令，实际落盘与下发都在这里
+            ACTION_EQ_TOGGLE -> {
+                EqPrefs.setEnabled(this, !EqPrefs.enabled(this))
+                applyEqualizer()
+            }
+            ACTION_EQ_RESET -> {
+                EqPrefs.reset(this)
+                applyEqualizer()
+            }
+            ACTION_EQ_PRESET -> {
+                EqPrefs.applyPreset(this, intent.getIntExtra(EXTRA_EQ_PRESET, 0))
+                applyEqualizer()
+            }
+            ACTION_EQ_SET -> {
+                EqPrefs.setLevel(
+                    this,
+                    intent.getIntExtra(EXTRA_EQ_BAND, -1),
+                    intent.getIntExtra(EXTRA_EQ_LEVEL, 0)
+                )
+                applyEqualizer()
             }
             null -> {
                 // 服务被系统重启但无指令：若已有列表则恢复播放当前曲目
@@ -740,6 +776,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
                         loadedPath = song.data
                         isReversing = false
                         applyGain(mp)
+                        attachEqualizer(mp.audioSessionId)
                         onSongStarted(song)
                     } catch (e: Exception) {
                         handlePlaybackFailure(song, gen)
@@ -764,6 +801,8 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             isReversing = false   // 切歌永远回到正向播放
             // 软件增益：每次起播后套用应用音量（MediaPlayer.setVolume(g, g)）
             applyGain(player)
+            // 新播放器 = 新音频会话，均衡器要重新挂上去
+            attachEqualizer(player.audioSessionId)
         } catch (e: Exception) {
             // 同步失败（文件被删/无权限）：提示后走统一的跳曲逻辑
             Toast.makeText(this, R.string.playback_file_missing, Toast.LENGTH_SHORT).show()
@@ -1506,6 +1545,56 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         return String.format(java.util.Locale.US, "%d:%02d", totalSec / 60, totalSec % 60)
     }
 
+    // ── 均衡器（0.11.3）──
+
+    /**
+     * 把均衡器挂到当前播放器的音频会话上。
+     *
+     * 每次切歌都会新建 MediaPlayer，会话 id 随之改变；同一个会话重复调用只刷新电平，
+     * 换会话则释放旧实例再挂新的。设备不支持（部分 ROM 会直接抛异常）时静默降级。
+     */
+    private fun attachEqualizer(sessionId: Int) {
+        if (sessionId <= 0) return
+        if (equalizer != null && eqSessionId == sessionId) {
+            applyEqualizer()
+            return
+        }
+        releaseEqualizer()
+        try {
+            equalizer = Equalizer(0, sessionId)
+            eqSessionId = sessionId
+        } catch (e: Exception) {
+            equalizer = null
+            eqSessionId = 0
+        }
+        applyEqualizer()
+    }
+
+    /** 按偏好刷新开关与各频段电平；会话已失效时静默忽略 */
+    private fun applyEqualizer() {
+        val eq = equalizer ?: return
+        try {
+            eq.enabled = EqPrefs.enabled(this)
+            val levels = EqPrefs.levels(this)
+            val bands = eq.numberOfBands.toInt()
+            for (i in 0 until bands) {
+                if (i < levels.size) eq.setBandLevel(i.toShort(), levels[i].toShort())
+            }
+        } catch (e: Exception) {
+            // 会话已销毁 / 设备不支持：保持播放，不因音效失败中断
+        }
+    }
+
+    private fun releaseEqualizer() {
+        try {
+            equalizer?.release()
+        } catch (e: Exception) {
+            // 忽略
+        }
+        equalizer = null
+        eqSessionId = 0
+    }
+
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
@@ -1523,6 +1612,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         unregisterReceiver(noisyReceiver)
         mediaPlayer?.release()
         mediaPlayer = null
+        releaseEqualizer()
         if (::mediaSession.isInitialized) {
             mediaSession.isActive = false
             mediaSession.release()

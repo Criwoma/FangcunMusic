@@ -129,6 +129,7 @@ class SettingsActivity : AppCompatActivity() {
                         "需下载扩展 · 点击进入下载"
                     },
                     onOpenOnline = { startActivity(android.content.Intent(this, OnlineActivity::class.java)) },
+                    onOpenEq = { startActivity(android.content.Intent(this, EqActivity::class.java)) },
                     onOpenFonts = { startActivity(android.content.Intent(this, FontActivity::class.java)) },
                     versionName = BuildConfig.VERSION_NAME,
                     updateSummary = updateSummary,

@@ -58,6 +58,7 @@ fun SettingsScreen(
     onOpenTrash: () -> Unit,
     onlineSummary: String,
     onOpenOnline: () -> Unit,
+    onOpenEq: () -> Unit,
     onOpenFonts: () -> Unit,
     versionName: String,
     updateSummary: String,
@@ -163,6 +164,11 @@ fun SettingsScreen(
                         title = "在线听歌",
                         summary = onlineSummary,
                         onClick = onOpenOnline
+                    )
+                    SuperArrow(
+                        title = "均衡器",
+                        summary = "五段调节 · 7 组预设",
+                        onClick = onOpenEq
                     )
                     SuperArrow(
                         title = "字体",

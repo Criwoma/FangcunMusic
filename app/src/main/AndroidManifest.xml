@@ -23,6 +23,8 @@
 
     <!-- 歌词在线查询：LRCLIB 开源歌词库（免费公开 API，离线时自动跳过） -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 均衡器（0.11.3）：AudioEffect 需要该权限，普通权限无需运行时申请 -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <application
         android:allowBackup="true"
@@ -95,6 +97,12 @@
         <!-- 在线电台（扩展）：应用不自带在线源，用户在页内下载扩展后启用 -->
         <activity
             android:name=".ui.OnlineActivity"
+            android:exported="false"
+            android:theme="@style/Theme.WatchMusic.Mimux.Window" />
+
+        <!-- 均衡器：五段调节 + 预设（0.11.3） -->
+        <activity
+            android:name=".ui.EqActivity"
             android:exported="false"
             android:theme="@style/Theme.WatchMusic.Mimux.Window" />
 
