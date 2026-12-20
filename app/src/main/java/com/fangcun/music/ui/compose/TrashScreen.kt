@@ -47,7 +47,7 @@ fun TrashScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.background)
+            .pageBackground()
     ) {
         SmallTopAppBar(
             title = "回收站",

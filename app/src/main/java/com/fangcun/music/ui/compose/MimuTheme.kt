@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -39,6 +40,19 @@ object MimuTheme {
     val PrimaryVariant = Color(0xFF4E93FF)
     val PageBackground = Color(0xFFF2F3F5)
     val CardSurface = Color(0xFFFFFFFF)
+
+    /**
+     * 页面背景渐变（0.11.2）。
+     *
+     * 整屏一块死灰在方屏上会显得很平：顶部略亮、向下过渡到标准页面灰，
+     * 给标题区一点「被照亮」的层次，卡片仍然靠纯白与它拉开对比。
+     */
+    val PageGradient: Brush
+        @Composable get() = Brush.verticalGradient(
+            0f to Color(0xFFFFFFFF),
+            0.32f to Color(0xFFF8F9FB),
+            1f to PageBackground
+        )
     val TextPrimary = Color(0xFF0F0F10)
     val TextSecondary = Color(0xFF3C3C43)
 

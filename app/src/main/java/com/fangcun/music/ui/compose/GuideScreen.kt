@@ -102,7 +102,7 @@ fun GuideScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.background)
+            .pageBackground()
             .padding(start = 12.dp, end = 12.dp, top = 2.dp, bottom = 6.dp)
     ) {
         // ── 顶部：跳过（左）+ 步骤计数（右）──

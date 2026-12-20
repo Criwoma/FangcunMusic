@@ -71,7 +71,7 @@ fun SettingsScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.background)
+            .pageBackground()
     ) {
         SmallTopAppBar(
             title = "设置",

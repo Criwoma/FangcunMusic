@@ -49,7 +49,7 @@ fun QueueScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.background)
+            .pageBackground()
     ) {
         SmallTopAppBar(
             title = stringResource(R.string.queue_title),

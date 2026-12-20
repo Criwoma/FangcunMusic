@@ -229,7 +229,7 @@ fun PlaylistScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.background)
+            .pageBackground()
     ) {
         SmallTopAppBar(
             title = opened ?: stringResource(R.string.pl_title),

@@ -11,6 +11,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -107,7 +108,7 @@ fun LibraryScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.background)
+            .pageBackground()
     ) {
         // 0.10.6：搜索收进标题左侧的放大镜，点一下才展开输入框
         val ctx = androidx.compose.ui.platform.LocalContext.current
@@ -138,9 +139,9 @@ fun LibraryScreen(
             }
             Text(
                 text = "我的音乐",
+                // 强调靠字号与颜色，不靠字重：500/700 会让 CJK 回退成方块（见 MimuTheme）
                 color = c.onBackground,
-                fontSize = 17.sp,
-                fontWeight = FontWeight.Medium
+                fontSize = 18.sp
             )
             Spacer(Modifier.weight(1f))
             IconButton(onClick = {
@@ -390,7 +391,8 @@ private fun MiniPlayerBar(
                 .height(50.dp)
                 .shadow(10.dp, shape)
                 .clip(shape)
-                .background(c.background)
+                // 纯白卡片 + 阴影：与下方列表拉开层次，比跟随页面底色更立体
+                .background(c.surface)
                 .clickable(onClick = onOpen)
         ) {
             // 顶部 2dp 进度线：底轨 + 已播部分
@@ -428,8 +430,7 @@ private fun MiniPlayerBar(
                             text = snap.song.title.ifBlank { "未知歌曲" },
                             modifier = Modifier.weight(1f),
                             color = c.onBackground,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontSize = 13.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -644,12 +645,29 @@ private fun SongRow(
         Modifier
             .fillMaxWidth()
             .padding(bottom = 5.dp)
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (playing) c.primary.copy(alpha = 0.10f) else c.secondaryContainer.copy(alpha = 0.55f))
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (playing) c.primary.copy(alpha = 0.12f) else c.secondaryContainer.copy(alpha = 0.55f))
+            // 极淡描边：非播放态给卡片一点边界，播放态用主色描边强调
+            .border(
+                width = 1.dp,
+                color = if (playing) c.primary.copy(alpha = 0.24f) else c.onBackground.copy(alpha = 0.05f),
+                shape = RoundedCornerShape(12.dp)
+            )
             .combinedClickable(onClick = onClick, onLongClick = { showMenu = true })
             .padding(start = 8.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // 正在播放：左侧主色竖条作为视觉锚点，一眼找到当前曲目
+        if (playing) {
+            Box(
+                Modifier
+                    .width(3.dp)
+                    .height(24.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(c.primary)
+            )
+            Spacer(Modifier.width(6.dp))
+        }
         // 封面块（官网 .scr-art 的对应物）
         Box(
             Modifier

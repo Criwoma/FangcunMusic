@@ -74,7 +74,7 @@ fun FontScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.background)
+            .pageBackground()
     ) {
         SmallTopAppBar(
             title = stringResource(R.string.font_page_title),

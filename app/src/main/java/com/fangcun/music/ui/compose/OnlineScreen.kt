@@ -132,7 +132,7 @@ fun OnlineScreen(
     Column(
         Modifier
             .fillMaxSize()
-            .background(c.background)
+            .pageBackground()
     ) {
         SmallTopAppBar(
             title = stringResource(R.string.online_title),
@@ -216,7 +216,6 @@ private fun SetupContent(
                     Text(
                         text = stringResource(R.string.online_ext_title),
                         fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
                         color = c.onBackground
                     )
                     Text(
