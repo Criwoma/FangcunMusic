@@ -231,6 +231,16 @@ fun LibraryScreen(
             recentlyAdded = withContext(Dispatchers.IO) { queryRecentlyAdded(ctx, songs) }
         }
 
+        // 排序（0.11.3）：只在展示层重排，点击时仍按原始索引播放
+        var sortMode by remember { mutableStateOf(SortMode.DEFAULT) }
+        val displaySongs = remember(songs, sortMode) {
+            when (sortMode) {
+                SortMode.NAME -> songs.sortedBy { it.title.lowercase() }
+                SortMode.DURATION -> songs.sortedByDescending { it.duration }
+                SortMode.DEFAULT -> songs
+            }
+        }
+
         // ── 列表：数量并入标题行，省掉一个独立分区标题的高度 ──
         Row(
             Modifier
@@ -254,6 +264,18 @@ fun LibraryScreen(
                 text = "${songs.size} 首",
                 fontSize = 11.sp,
                 color = c.onBackgroundVariant
+            )
+            Spacer(Modifier.weight(1f))
+            // 排序切换：点一下换一种顺序，当前方式直接写在标签上
+            Text(
+                text = "排序 · " + sortMode.label,
+                fontSize = 11.sp,
+                color = c.onBackgroundVariant,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(c.secondaryContainer.copy(alpha = 0.7f))
+                    .clickable { sortMode = sortMode.next() }
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
             )
         }
 
@@ -332,12 +354,13 @@ fun LibraryScreen(
             item {
                 Card(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(5.dp)) {
-                        songs.forEachIndexed { index, song ->
+                        displaySongs.forEach { song ->
+                            val idx = songs.indexOfFirst { it.data == song.data }.coerceAtLeast(0)
                             SongRow(
                                 song = song,
                                 favorite = favoriteIds.contains(song.data),
                                 playing = song.data == currentPath,
-                                onClick = { onSongClick(index) },
+                                onClick = { onSongClick(idx) },
                                 onToggleFavorite = { onToggleFavorite(song) },
                                 onDelete = { onDelete(song) }
                             )
@@ -811,6 +834,19 @@ private fun EmptyState(text: String, modifier: Modifier = Modifier) {
         )
         Spacer(Modifier.height(8.dp))
         Text(text, fontSize = 12.5.sp, color = c.onBackgroundVariant)
+    }
+}
+
+/** 曲库排序方式（0.11.3）：点标题行右侧的标签循环切换 */
+private enum class SortMode(val label: String) {
+    DEFAULT("默认"),
+    NAME("名称"),
+    DURATION("时长");
+
+    fun next(): SortMode = when (this) {
+        DEFAULT -> NAME
+        NAME -> DURATION
+        DURATION -> DEFAULT
     }
 }
 

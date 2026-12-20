@@ -1474,6 +1474,14 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
                     if (favorite) android.R.drawable.btn_star_big_on else android.R.drawable.btn_star_big_off
                 )
             )
+            // 倍速：标题即当前倍速，点击循环切换档位（与播放页共用同一套档位）
+            .addAction(
+                controlAction(
+                    ACTION_SPEED,
+                    String.format(java.util.Locale.US, "%.2fx", speed),
+                    android.R.drawable.ic_menu_zoom
+                )
+            )
             .apply {
                 // 封面作为通知大图标（右侧缩略图），锁屏媒体卡片也会显示
                 notificationCover?.let { setLargeIcon(it) }
