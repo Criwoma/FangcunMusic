@@ -619,19 +619,21 @@ private fun CompactAction(
             color = c.secondaryContainer,
             contentColor = c.onBackground
         ),
-        insideMargin = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
+        insideMargin = PaddingValues(horizontal = 4.dp, vertical = 4.dp)
     ) {
         Icon(
             painterResource(iconRes),
             contentDescription = null,
-            modifier = Modifier.size(14.dp),
+            modifier = Modifier.size(13.dp),
             tint = c.primary
         )
-        Spacer(Modifier.width(5.dp))
+        Spacer(Modifier.width(3.dp))
         Text(
             text,
-            fontSize = 12.sp,
-            color = c.onBackground
+            fontSize = 11.sp,
+            color = c.onBackground,
+            maxLines = 1,
+            softWrap = false
         )
     }
 }
