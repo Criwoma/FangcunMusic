@@ -322,26 +322,6 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
                     style = MimuTheme.body(12.sp, MimuTheme.TextSecondary),
                     textAlign = TextAlign.Center
                 )
-                // 0.11.4：设置入口（MIMUX 样式之前得先退回曲库才找得到设置）
-                val settingsContext = androidx.compose.ui.platform.LocalContext.current
-                Box(
-                    Modifier
-                        .size(34.dp)
-                        .clip(CircleShape)
-                        .clickable {
-                            settingsContext.startActivity(
-                                android.content.Intent(settingsContext, SettingsActivity::class.java)
-                            )
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_settings),
-                        contentDescription = "设置",
-                        modifier = Modifier.size(18.dp),
-                        tint = MimuTheme.TextPrimary
-                    )
-                }
                 // 0.10.5：右上角三个点 → 应用音量浮层（0.10.8 改为 MIMUX 控件）
                 Box(
                     Modifier

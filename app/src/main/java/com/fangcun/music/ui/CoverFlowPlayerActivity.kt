@@ -372,31 +372,6 @@ private fun CoverFlowScreen(onExit: () -> Unit) {
                         )
                     }
                 }
-
-                // 0.11.4：设置入口（Cover Flow 样式之前没有任何入口能进设置 / 均衡器）
-                val settingsContext = androidx.compose.ui.platform.LocalContext.current
-                Box(
-                    Modifier
-                        .align(Alignment.CenterEnd)
-                        .padding(end = 6.dp)
-                        .size(32.dp)
-                        .shadow(2.dp, CircleShape)
-                        .clip(CircleShape)
-                        .background(MimuTheme.CardSurface)
-                        .clickable {
-                            settingsContext.startActivity(
-                                android.content.Intent(settingsContext, SettingsActivity::class.java)
-                            )
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.ic_settings),
-                        contentDescription = "设置",
-                        modifier = Modifier.size(16.dp),
-                        colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(MimuTheme.TextPrimary)
-                    )
-                }
             }
 
             // ── 3D 封面墙：占满剩余高度，这是整页的主角 ──

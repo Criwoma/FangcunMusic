@@ -108,9 +108,14 @@ class SettingsActivity : AppCompatActivity() {
                     onPlayerStyleChange = { style ->
                         ThemeManager.setPlayerStyle(this, style)
                         playerStyle = style
-                        // 0.11.6：播放页若还压在栈里，收到广播立刻按新样式重开，
-                        // 不用再退回主界面重新点进来
+                        // 0.11.8：先让栈里的旧播放页关掉自己，再由**前台**的设置页启动新样式播放页。
+                        // 不能让播放页自己重开——它在后台时启动 Activity 会被 Android 8.1 拦截，
+                        // 表现就是「黑屏但音乐还在放」。
+                        val hadPlayer = com.fangcun.music.player.PlayerRouter.activePlayers > 0
                         com.fangcun.music.player.PlayerRouter.notifyStyleChanged(this)
+                        if (hadPlayer) {
+                            startActivity(com.fangcun.music.player.PlayerRouter.intent(this))
+                        }
                         toast(getString(R.string.style_applied, styleName(style)))
                     },
                     sleepMinutes = sleepMinutes,

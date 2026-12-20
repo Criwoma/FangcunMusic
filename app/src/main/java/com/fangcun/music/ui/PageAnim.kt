@@ -23,20 +23,25 @@ fun Activity.exitAnim() {
 }
 
 /**
- * 样式切换后强制刷新播放页（0.11.6）。
+ * 样式切换后让播放页自行关闭（0.11.8 修正）。
  *
- * 此前在设置里换播放器样式只是写偏好，必须退回到主界面再点进播放页才生效；
- * 如果播放页还压在栈里，用户看到的就是「切了没反应」。
- * 播放页在 onCreate 里调用本方法注册监听，收到
- * [com.fangcun.music.player.PlayerRouter.ACTION_STYLE_CHANGED] 后
- * 立刻按新样式重开一页并关掉自己。
+ * 0.11.6 的做法是播放页收到广播后「自己重开一页再关自己」，
+ * 但切换样式时播放页通常在后台，Android 8.1 会拦截后台启动 Activity：
+ * 旧页已经 finish、新页又没起来，结果就是**黑屏但音乐还在放**。
+ *
+ * 现在播放页只负责关自己，新样式的播放页由**前台**的设置页启动
+ * （见 SettingsActivity 的 onPlayerStyleChange），启动一定成功。
+ *
+ * 同时维护 [com.fangcun.music.player.PlayerRouter.activePlayers]，
+ * 设置页据此判断栈里到底有没有播放页需要重开。
  *
  * 接收器随 Activity 销毁自动注销，避免 Activity 泄漏与重复注册。
  */
 fun Activity.installStyleReload() {
+    com.fangcun.music.player.PlayerRouter.activePlayers++
     val receiver = object : android.content.BroadcastReceiver() {
         override fun onReceive(context: android.content.Context?, intent: android.content.Intent?) {
-            startActivity(com.fangcun.music.player.PlayerRouter.intent(this@installStyleReload))
+            // 只关自己，不在这里重开（后台启动 Activity 会被系统拦截）
             finish()
         }
     }
@@ -49,6 +54,7 @@ fun Activity.installStyleReload() {
     (this as? androidx.lifecycle.LifecycleOwner)?.lifecycle?.addObserver(
         object : androidx.lifecycle.DefaultLifecycleObserver {
             override fun onDestroy(owner: androidx.lifecycle.LifecycleOwner) {
+                com.fangcun.music.player.PlayerRouter.activePlayers--
                 try {
                     unregisterReceiver(receiver)
                 } catch (_: Exception) {
