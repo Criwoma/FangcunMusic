@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  应用图标底：HyperOS 蓝渐变（左上亮 → 右下深）。
-  自适应图标底会被启动器裁成圆形/方形/水滴，因此画满 108×108 即可；
-  渐变只在 API 26+ 的 adaptive-icon 里用，低版本走 drawable/ic_launcher.xml 的纯色兜底。
+  应用图标底（0.11.4 重做）：三段蓝紫渐变 + 右上角柔和高光。
+  自适应图标底会被启动器裁成圆形 / 方形 / 水滴，所以渐变画满 108×108，
+  高光只是一层很淡的白色圆，用来打破整块纯色的“塑料感”。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
@@ -18,9 +18,14 @@
                 android:startY="0"
                 android:endX="108"
                 android:endY="108">
-                <item android:color="#FF5B9BFF" android:offset="0" />
-                <item android:color="#FF2A6FE8" android:offset="1" />
+                <item android:color="#FF74AEFF" android:offset="0" />
+                <item android:color="#FF3D6BFF" android:offset="0.55" />
+                <item android:color="#FF5A4BFF" android:offset="1" />
             </gradient>
         </aapt:attr>
     </path>
+    <!-- 右上角高光：alpha 约 13%，只在强光下才明显 -->
+    <path
+        android:fillColor="#22FFFFFF"
+        android:pathData="M50,12 a46,46 0 1,0 92,0 a46,46 0 1,0 -92,0" />
 </vector>

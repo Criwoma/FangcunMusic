@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  通知栏小图标（0.11.4）：纯白音符。
+  状态栏小图标会被系统按 alpha 通道单色化，所以不能带颜色与底板，
+  单独拆一个纯白版本，避免拿带底板的应用图标前景去当通知图标。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M10,17 L10,6 C13,6 15,7.5 15.5,10" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5.5,17 a3.2,2.8 0 1,0 6.4,0 a3.2,2.8 0 1,0 -6.4,0" />
+</vector>

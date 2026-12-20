@@ -816,6 +816,14 @@ private fun IpodPlayerScreen(onExit: () -> Unit) {
                         MusicService.send(context, MusicService.ACTION_REVERSE)
                     }
                 },
+                onEq = {
+                    showMenu = false
+                    context.startActivity(android.content.Intent(context, EqActivity::class.java))
+                },
+                onSettings = {
+                    showMenu = false
+                    context.startActivity(android.content.Intent(context, SettingsActivity::class.java))
+                },
                 onLyrics = {
                     showMenu = false
                     goToPage(2)
@@ -1256,6 +1264,8 @@ private fun ClassicMenu(
     onReverse: () -> Unit,
     onLyrics: () -> Unit,
     onDetails: () -> Unit,
+    onEq: () -> Unit,
+    onSettings: () -> Unit,
     onExit: () -> Unit
 ) {
     val enter = remember { Animatable(0f) }
@@ -1280,6 +1290,9 @@ private fun ClassicMenu(
         IpodMenuRow("倒放", if (ui.speed < 0f) "已开启" else "关闭", onReverse)
         IpodMenuRow("歌词", "", onLyrics)
         IpodMenuRow("歌曲详情", "", onDetails)
+        // 0.11.4：iPod 样式下原本没有任何入口能进设置 / 均衡器，这里补上
+        IpodMenuRow("均衡器", "", onEq)
+        IpodMenuRow("设置", "", onSettings)
         IpodMenuRow("返回列表", "", onExit)
     }
 }

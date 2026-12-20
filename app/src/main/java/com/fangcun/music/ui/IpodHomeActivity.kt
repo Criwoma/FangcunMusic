@@ -99,6 +99,10 @@ class IpodHomeActivity : AppCompatActivity() {
         addRow(getString(R.string.ipod_menu_shuffle), chevron = true) { enableShuffle() }
         // 设置
         addRow(getString(R.string.ipod_menu_settings), chevron = true) { openSettings() }
+        // 0.11.4：均衡器直达，免得多绕一层
+        addRow("均衡器", chevron = true) {
+            startActivity(Intent(this, EqActivity::class.java))
+        }
         // 退出 iPod
         addRow(getString(R.string.ipod_menu_exit), chevron = false) { exitToWmd3() }
     }

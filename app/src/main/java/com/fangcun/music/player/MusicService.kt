@@ -1347,7 +1347,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(getString(R.string.app_name))
             .setContentText(getString(R.string.now_playing))
             .setContentIntent(openApp)
@@ -1459,7 +1459,7 @@ class MusicService : Service(), MediaPlayer.OnCompletionListener {
         val favorite = FavoriteStore.isFavorite(this, song.data)
 
         val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(song.title)
             // 有歌词行就显示歌词，否则退化为艺术家
             .setContentText(lyric ?: song.artist)

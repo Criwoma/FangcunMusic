@@ -1,24 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  应用图标前景：白色双八分音符（符杠 + 两根符干 + 两个符头）。
-  内容控制在 108×108 的中间安全区（约 30..87），任何裁切形状下都不会被切到。
-  符杠/符干用描边（圆头圆角），符头用填充椭圆 —— 小尺寸下边缘更干净。
+  应用图标前景（0.11.4 重做）：白色圆角卡片 + 品牌蓝音符。
+  与旧版“蓝底上直接摆白音符”相比，多了一层白卡做对比，
+  在圆形 / 水滴裁切下也依然居中、轮廓清楚。
+  内容全部落在中心安全区（x 26..82 / y 28..80），任何裁切形状都不会被切到。
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+    <!-- 白色圆角卡片 -->
     <path
-        android:strokeColor="#FFFFFFFF"
-        android:strokeWidth="7.5"
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M40,28 h28 a14,14 0 0 1 14,14 v24 a14,14 0 0 1 -14,14 h-28 a14,14 0 0 1 -14,-14 v-24 a14,14 0 0 1 14,-14 z" />
+    <!-- 符干 + 弯旗（圆头描边，小尺寸下边缘更干净） -->
+    <path
+        android:strokeColor="#FF2F5BFF"
+        android:strokeWidth="4"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M48,73 L48,40 L78,34 L78,67" />
+        android:pathData="M52,62 L52,40 C58,40 62,43 63,49" />
+    <!-- 符头 -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M30,73 a9,7.6 0 1,0 18,0 a9,7.6 0 1,0 -18,0" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M60,67 a9,7.6 0 1,0 18,0 a9,7.6 0 1,0 -18,0" />
+        android:fillColor="#FF2F5BFF"
+        android:pathData="M41,62 a6.5,5.6 0 1,0 13,0 a6.5,5.6 0 1,0 -13,0" />
 </vector>
