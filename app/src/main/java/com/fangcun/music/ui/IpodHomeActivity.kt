@@ -153,7 +153,7 @@ class IpodHomeActivity : AppCompatActivity() {
      * （companion 静态引用 finishAll() 惯用法：PlayerActivity 为 singleTask，回到即恢复）
      */
     private fun exitToWmd3() {
-        startActivity(com.fangcun.music.player.PlayerRouter.intent(this))
+        startActivity(com.fangcun.music.player.PlayerRouter.intent(this)); enterAnim()
         finishAll()
     }
 

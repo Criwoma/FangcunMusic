@@ -66,6 +66,6 @@ class OnlineActivity : AppCompatActivity() {
         MusicService.send(this, MusicService.ACTION_PLAY_STREAM) {
             putExtra(MusicService.EXTRA_STREAM_SONG, song)
         }
-        startActivity(PlayerRouter.intent(this))
+        startActivity(PlayerRouter.intent(this)); enterAnim()
     }
 }

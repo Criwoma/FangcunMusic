@@ -36,7 +36,7 @@ class PlaylistActivity : AppCompatActivity() {
                 PlaylistScreen(
                     onBack = { finish() },
                     onOpenPlayer = {
-                        startActivity(PlayerRouter.intent(this@PlaylistActivity))
+                        startActivity(PlayerRouter.intent(this@PlaylistActivity)); enterAnim()
                     }
                 )
             }

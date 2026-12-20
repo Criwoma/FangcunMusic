@@ -7,7 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material3.Icon
+import top.yukonga.miuix.kmp.basic.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
@@ -63,6 +63,7 @@ fun SettingsScreen(
     versionName: String,
     updateSummary: String,
     onCheckUpdate: () -> Unit,
+    onVersionClick: () -> Unit,
     onOpenLicense: () -> Unit,
     onBack: () -> Unit,
     onOpenGuide: () -> Unit
@@ -195,7 +196,8 @@ fun SettingsScreen(
                         summary = updateSummary,
                         onClick = onCheckUpdate
                     )
-                    SuperArrow(title = "版本", summary = versionName, onClick = {})
+                    // 0.11.6：点版本号同样会检查更新，已是最新时弹出更新日志
+                    SuperArrow(title = "版本", summary = versionName, onClick = onVersionClick)
                     SuperArrow(title = "开源许可", summary = "GPL-3.0 · 禁止商用", onClick = onOpenLicense)
                     SuperArrow(title = "使用指南", onClick = onOpenGuide)
                 }

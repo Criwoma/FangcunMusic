@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -32,6 +32,7 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.extra.WindowBottomSheet
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -76,30 +77,63 @@ fun SpeedSheet(
     }
 }
 
-/** 弹层内容（不含开窗）：方便以后换宿主（SuperDialog 等） */
+/**
+ * MIMUX 样式：官方 [WindowBottomSheet] 宿主（0.11.6）。
+ * 窗口级实现，不依赖 Scaffold 的 MiuixPopupHost，播放页可以直接用。
+ */
+@Composable
+fun MimuxSpeedSheet(
+    current: Float,
+    onDismiss: () -> Unit,
+    onApply: (Float) -> Unit
+) {
+    WindowBottomSheet(
+        show = true,
+        title = stringResource(R.string.speed_title),
+        onDismissRequest = onDismiss
+    ) {
+        SpeedSheetBody(
+            current = current,
+            onDismiss = onDismiss,
+            onApply = onApply,
+            inSheet = true
+        )
+    }
+}
+
+/** 弹层内容（不含开窗）：经典弹层与官方底部面板共用 */
 @Composable
 fun SpeedSheetBody(
     current: Float,
     onDismiss: () -> Unit,
-    onApply: (Float) -> Unit
+    onApply: (Float) -> Unit,
+    inSheet: Boolean = false
 ) {
     var speed by remember { mutableFloatStateOf(snapSpeed(current)) }
     var input by remember { mutableStateOf(formatNumber(speed)) }
 
     Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(MimuTheme.CardSurface)
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+        modifier = (
+            if (inSheet) {
+                Modifier.fillMaxWidth()
+            } else {
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(MimuTheme.CardSurface)
+            }
+            ).padding(horizontal = 18.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = stringResource(R.string.speed_title),
-            modifier = Modifier.fillMaxWidth(),
-            style = MimuTheme.body(13.sp, MimuTheme.TextSecondary)
-        )
+        // 底部面板的标题由 WindowBottomSheet 自己画，这里不再重复
+        if (!inSheet) {
+            Text(
+                text = stringResource(R.string.speed_title),
+                modifier = Modifier.fillMaxWidth(),
+                style = MimuTheme.body(13.sp, MimuTheme.TextSecondary)
+            )
+        }
 
         // 大号当前值
         Text(

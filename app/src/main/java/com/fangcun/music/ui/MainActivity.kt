@@ -175,7 +175,7 @@ class MainActivity : AppCompatActivity() {
                     onSongClick = { index ->
                         PlaylistManager.set(shown, index)
                         MusicService.send(this@MainActivity, MusicService.ACTION_PLAY)
-                        startActivity(PlayerRouter.intent(this@MainActivity))
+                        startActivity(PlayerRouter.intent(this@MainActivity)); enterAnim()
                     },
                     onToggleFavorite = { song ->
                         val nowFav = FavoriteStore.toggle(this@MainActivity, song.data)
@@ -197,7 +197,7 @@ class MainActivity : AppCompatActivity() {
                         startActivity(Intent(this@MainActivity, SettingsActivity::class.java))
                     },
                     onOpenPlayer = {
-                        startActivity(PlayerRouter.intent(this@MainActivity))
+                        startActivity(PlayerRouter.intent(this@MainActivity)); enterAnim()
                     },
                     onTogglePlay = {
                         MusicService.send(this@MainActivity, MusicService.ACTION_TOGGLE)
@@ -209,7 +209,7 @@ class MainActivity : AppCompatActivity() {
                             PlaylistManager.set(shown, 0)
                             PlaylistManager.mode = com.fangcun.music.player.PlayMode.ORDER
                             MusicService.send(this@MainActivity, MusicService.ACTION_PLAY)
-                            startActivity(PlayerRouter.intent(this@MainActivity))
+                            startActivity(PlayerRouter.intent(this@MainActivity)); enterAnim()
                         }
                     },
                     onShuffleAll = {
@@ -218,7 +218,7 @@ class MainActivity : AppCompatActivity() {
                             PlaylistManager.set(shown, 0)
                             PlaylistManager.mode = com.fangcun.music.player.PlayMode.SHUFFLE
                             MusicService.send(this@MainActivity, MusicService.ACTION_NEXT)
-                            startActivity(PlayerRouter.intent(this@MainActivity))
+                            startActivity(PlayerRouter.intent(this@MainActivity)); enterAnim()
                         }
                     }
                 )

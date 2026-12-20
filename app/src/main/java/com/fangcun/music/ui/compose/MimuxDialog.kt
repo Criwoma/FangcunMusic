@@ -1,7 +1,5 @@
 package com.fangcun.music.ui.compose
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -12,38 +10,32 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
+import top.yukonga.miuix.kmp.extra.WindowDialog
 
 /**
- * 通用 MIMUX 对话框（0.10.8）。
+ * 通用对话框（0.11.6 起改为 miuix 官方 [WindowDialog]）。
  *
- * 背景：项目里还剩几处 `AlertDialog.Builder`（删除确认 / 清空队列 / 回收站 /
- * 字体删除 / 更新说明 / 许可说明）。它们虽然套了 MIMUX 主题，
- * 但内部仍是系统对话框排版与系统按钮。这里用 Compose Dialog + miuix 控件统一，
- * 与 [SpeedSheet] / [VolumeSheet] 同一套卡片、圆角与按钮语言。
+ * 为什么之前不用官方 SuperDialog：播放页/列表页没有 miuix Scaffold，
+ * 缺少 MiuixPopupHost，SuperDialog 不会显示。0.8.8 提供了窗口级的
+ * [WindowDialog]，不依赖 Scaffold，所以这里可以直接换成官方控件，
+ * 标题排版、圆角、遮罩与进出场动画都由 miuix 统一处理。
  *
- * 为什么不用 miuix SuperDialog：播放页/列表页没有 miuix Scaffold，缺少
- * MiuixPopupHost，SuperDialog 不会显示（交接指南与 SpeedSheet 注释里已记录）。
- *
- * @param message 正文；过长时在卡片内滚动，不会把按钮挤出屏幕
+ * @param message 正文；过长时在弹层内滚动，不会把按钮挤出屏幕
  * @param dismissText 取消按钮文案；传 null 表示只有一个确认按钮
  */
 @Composable
@@ -55,27 +47,13 @@ fun MimuxDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    WindowDialog(
+        show = true,
+        title = title,
+        onDismissRequest = onDismiss
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(MimuTheme.CardSurface)
-                .padding(horizontal = 18.dp, vertical = 16.dp)
-        ) {
-            Text(
-                text = title,
-                modifier = Modifier.fillMaxWidth(),
-                style = MimuTheme.body(16.sp, MimuTheme.TextPrimary),
-                textAlign = TextAlign.Center
-            )
-
+        Column(Modifier.fillMaxWidth()) {
             if (message.isNotBlank()) {
-                Spacer(Modifier.height(8.dp))
                 Text(
                     text = message,
                     modifier = Modifier
@@ -119,7 +97,7 @@ data class MimuxMenuItem(
 )
 
 /**
- * MIMUX 操作菜单（替代 Material3 AlertDialog 拼的列表菜单）。
+ * MIMUX 操作菜单（0.11.6：官方 [WindowDialog] + 官方 [BasicComponent] 行）。
  * 点任意一项或「取消」关闭，具体业务逻辑由 [MimuxMenuItem.onClick] 负责。
  */
 @Composable
@@ -128,42 +106,29 @@ fun MimuxMenuDialog(
     items: List<MimuxMenuItem>,
     onDismiss: () -> Unit
 ) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    WindowDialog(
+        show = true,
+        title = title,
+        onDismissRequest = onDismiss
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(MimuTheme.CardSurface)
-                .padding(horizontal = 14.dp, vertical = 14.dp)
-        ) {
-            Text(
-                text = title,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 6.dp),
-                style = MimuTheme.body(15.sp, MimuTheme.TextPrimary),
-                textAlign = TextAlign.Center
-            )
-            for (item in items) {
-                Text(
-                    text = item.label,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .clickable {
-                            onDismiss()
-                            item.onClick()
-                        }
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
-                    style = MimuTheme.body(
-                        13.sp,
-                        if (item.danger) Color(0xFFE5484D) else MimuTheme.TextPrimary
+        Column(Modifier.fillMaxWidth()) {
+            items.forEach { item ->
+                BasicComponent(
+                    modifier = Modifier.fillMaxWidth(),
+                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 2.dp),
+                    onClick = {
+                        onDismiss()
+                        item.onClick()
+                    }
+                ) {
+                    Text(
+                        text = item.label,
+                        style = MimuTheme.body(
+                            13.sp,
+                            if (item.danger) Color(0xFFE5484D) else MimuTheme.TextPrimary
+                        )
                     )
-                )
+                }
             }
             Spacer(Modifier.height(4.dp))
             TextButton(
@@ -177,7 +142,7 @@ fun MimuxMenuDialog(
 }
 
 /**
- * 单行输入对话框（歌单改名等）。
+ * 单行输入对话框（歌单改名等），0.11.6 起改为官方 [WindowDialog]。
  *
  * @param errorText 校验失败时的红字提示；由调用方在 onConfirm 里设置，弹层保持打开
  * @param onValueChange 每次输入回调，方便调用方同步自己的状态（如 renameText）
@@ -199,31 +164,13 @@ fun MimuxInputDialog(
     // 若把 initial 当 key，输入框状态会被重建，光标会跳。
     var value by remember { mutableStateOf(initial) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
+    WindowDialog(
+        show = true,
+        title = title,
+        summary = message.takeIf { it.isNotBlank() },
+        onDismissRequest = onDismiss
     ) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp)
-                .clip(RoundedCornerShape(22.dp))
-                .background(MimuTheme.CardSurface)
-                .padding(horizontal = 18.dp, vertical = 16.dp)
-        ) {
-            Text(
-                text = title,
-                modifier = Modifier.fillMaxWidth(),
-                style = MimuTheme.body(16.sp, MimuTheme.TextPrimary),
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(6.dp))
-            Text(
-                text = message,
-                modifier = Modifier.fillMaxWidth(),
-                style = MimuTheme.body(11.sp, MimuTheme.TextSecondary)
-            )
-            Spacer(Modifier.height(8.dp))
+        Column(Modifier.fillMaxWidth()) {
             TextField(
                 value = value,
                 onValueChange = {
@@ -237,7 +184,9 @@ fun MimuxInputDialog(
             if (!errorText.isNullOrBlank()) {
                 Text(
                     text = errorText,
-                    modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
                     style = MimuTheme.body(10.sp, Color(0xFFE5484D))
                 )
             }

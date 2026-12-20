@@ -32,4 +32,14 @@ object PlayerRouter {
     /** 构造打开播放页的 Intent（不含 FLAG，由调用方按场景决定） */
     fun intent(context: Context): Intent =
         Intent(context, targetClass(context))
+
+    /**
+     * 播放器样式已切换（0.11.6）。
+     * 设置页写完偏好后发这条广播，压在栈里的播放页收到就立刻按新样式重开。
+     */
+    const val ACTION_STYLE_CHANGED = "com.fangcun.music.action.PLAYER_STYLE_CHANGED"
+
+    fun notifyStyleChanged(context: Context) {
+        context.sendBroadcast(Intent(ACTION_STYLE_CHANGED))
+    }
 }

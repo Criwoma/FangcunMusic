@@ -45,6 +45,9 @@ class SettingsActivity : AppCompatActivity() {
 
     /** 更新说明 / 许可说明弹层（0.10.8：Compose MIMUX，不再用系统 AlertDialog） */
     private val updateDialog = mutableStateOf<UpdateChecker.Result?>(null)
+
+    /** 已是最新版本时弹出的更新日志（0.11.6）：点「版本」触发，可关闭 */
+    private val changelogDialog = mutableStateOf<String?>(null)
     private val licenseDialog = mutableStateOf(false)
 
     /** 在线扩展版本（0.11.0）：从在线听歌页返回后要刷新，因此在 onResume 里更新 */
@@ -77,6 +80,23 @@ class SettingsActivity : AppCompatActivity() {
                 // 检查更新状态：初始为「点击检查」，检查后显示结果
                 var updateSummary by remember { mutableStateOf("点击检查更新") }
 
+                // 0.11.6：检查更新；showChangelog=true（点「版本」）时，已是最新就弹出更新日志
+                val checkUpdate = { showChangelog: Boolean ->
+                    updateSummary = "正在检查…"
+                    UpdateChecker.check(BuildConfig.VERSION_NAME) { r ->
+                        updateSummary = when {
+                            r.error != null -> "检查失败（${r.error}）"
+                            r.hasUpdate -> "发现新版本 ${r.latestVersion}"
+                            else -> "已是最新版本"
+                        }
+                        when {
+                            r.hasUpdate && r.downloadUrl != null -> showUpdateDialog(r)
+                            showChangelog && r.error == null -> changelogDialog.value =
+                                r.releaseNotes?.take(800) ?: "（该版本没有填写更新说明）"
+                        }
+                    }
+                }
+
                 SettingsScreen(
                     themeMode = themeMode,
                     onThemeModeChange = { mode ->
@@ -88,6 +108,9 @@ class SettingsActivity : AppCompatActivity() {
                     onPlayerStyleChange = { style ->
                         ThemeManager.setPlayerStyle(this, style)
                         playerStyle = style
+                        // 0.11.6：播放页若还压在栈里，收到广播立刻按新样式重开，
+                        // 不用再退回主界面重新点进来
+                        com.fangcun.music.player.PlayerRouter.notifyStyleChanged(this)
                         toast(getString(R.string.style_applied, styleName(style)))
                     },
                     sleepMinutes = sleepMinutes,
@@ -133,20 +156,9 @@ class SettingsActivity : AppCompatActivity() {
                     onOpenFonts = { startActivity(android.content.Intent(this, FontActivity::class.java)) },
                     versionName = BuildConfig.VERSION_NAME,
                     updateSummary = updateSummary,
-                    onCheckUpdate = {
-                        updateSummary = "正在检查…"
-                        UpdateChecker.check(BuildConfig.VERSION_NAME) { r ->
-                            updateSummary = when {
-                                r.error != null -> "检查失败（${r.error}）"
-                                r.hasUpdate -> "发现新版本 ${r.latestVersion}"
-                                else -> "已是最新版本"
-                            }
-                            // 有更新时弹详情，让用户能直接去下载
-                            if (r.hasUpdate && r.downloadUrl != null) {
-                                showUpdateDialog(r)
-                            }
-                        }
-                    },
+                    onCheckUpdate = { checkUpdate(false) },
+                    // 0.11.6：点版本号 → 检查更新；已是最新就弹出本版本更新日志
+                    onVersionClick = { checkUpdate(true) },
                     onOpenLicense = { showLicense() },
                     onBack = { finish() },
                     onOpenGuide = { startActivity(android.content.Intent(this, GuideActivity::class.java)) }
@@ -164,6 +176,18 @@ class SettingsActivity : AppCompatActivity() {
                             updateDialog.value = null
                             result.downloadUrl?.let { openDownload(it) }
                         }
+                    )
+                }
+
+                // 0.11.6：已是最新版本时展示的更新日志，点「关闭」即可收起
+                changelogDialog.value?.let { notes ->
+                    MimuxDialog(
+                        title = "更新日志 · ${BuildConfig.VERSION_NAME}",
+                        message = notes,
+                        confirmText = "关闭",
+                        dismissText = "关闭",
+                        onDismiss = { changelogDialog.value = null },
+                        onConfirm = { changelogDialog.value = null }
                     )
                 }
 

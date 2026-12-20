@@ -19,8 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -47,6 +47,7 @@ import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.SmallTopAppBar
 import top.yukonga.miuix.kmp.extra.SuperArrow
+import top.yukonga.miuix.kmp.extra.WindowDropdown
 import top.yukonga.miuix.kmp.extra.SuperSwitch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
@@ -124,31 +125,21 @@ private fun EqScreen(onBack: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             SmallTitle(text = "预设")
 
-            Row(
-                Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                EqPrefs.PRESETS.forEachIndexed { index, item ->
-                    val active = preset == index
-                    Text(
-                        text = item.first,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (active) MimuTheme.Primary else MimuTheme.CardSurface)
-                            .clickable {
-                                preset = index
-                                levels = item.second.copyOf()
-                                EqPrefs.applyPreset(context, index)
-                                MusicService.send(context, MusicService.ACTION_EQ_PRESET) {
-                                    putExtra(MusicService.EXTRA_EQ_PRESET, index)
-                                }
-                            }
-                            .padding(horizontal = 10.dp, vertical = 4.dp),
-                        style = MimuTheme.body(11.sp, if (active) Color.White else MimuTheme.TextSecondary)
-                    )
-                }
+            // 0.11.6：预设从自绘横向标签改成 miuix 官方 WindowDropdown
+            Card(Modifier.fillMaxWidth()) {
+                WindowDropdown(
+                    items = EqPrefs.PRESETS.map { it.first },
+                    selectedIndex = preset,
+                    title = "预设",
+                    onSelectedIndexChange = { index ->
+                        preset = index
+                        levels = EqPrefs.PRESETS[index].second.copyOf()
+                        EqPrefs.applyPreset(context, index)
+                        MusicService.send(context, MusicService.ACTION_EQ_PRESET) {
+                            putExtra(MusicService.EXTRA_EQ_PRESET, index)
+                        }
+                    }
+                )
             }
 
             Spacer(Modifier.height(8.dp))

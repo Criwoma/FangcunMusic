@@ -122,6 +122,8 @@ class CoverFlowPlayerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enterAnim()
+        // 0.11.6：设置里切换播放器样式后，播放页立即按新样式重开
+        installStyleReload()
         setContent {
             MimuTheme.Wrap {
                 CoverFlowScreen(onExit = { finish() })

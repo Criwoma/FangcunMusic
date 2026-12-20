@@ -33,8 +33,8 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +66,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.fangcun.music.R
 import com.fangcun.music.model.Song
+import top.yukonga.miuix.kmp.basic.Button
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -204,6 +206,14 @@ fun LibraryScreen(
                 iconRes = R.drawable.ic_shuffle,
                 modifier = Modifier.weight(1f),
                 onClick = onShuffleAll
+            )
+            // 0.11.5：主界面直接给一个带文字的「设置」入口。
+            // 之前只有右上角的小齿轮，方屏上很容易被忽略，用户反馈「找不到设置」。
+            CompactAction(
+                text = "设置",
+                iconRes = R.drawable.ic_settings,
+                modifier = Modifier.weight(1f),
+                onClick = onOpenSettings
             )
         }
 
@@ -597,14 +607,19 @@ private fun CompactAction(
     onClick: () -> Unit
 ) {
     val c = MiuixTheme.colorScheme
-    Row(
-        modifier
-            .height(36.dp)
-            .clip(RoundedCornerShape(11.dp))
-            .background(c.secondaryContainer)
-            .clickable(onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center
+    // 0.11.6：改用 miuix 官方 Button（自带按压反馈与官方圆角/配色），
+    // 只把最小尺寸压到方屏能并排放下三个按钮
+    Button(
+        onClick = onClick,
+        modifier = modifier,
+        cornerRadius = 11.dp,
+        minWidth = 0.dp,
+        minHeight = 36.dp,
+        colors = ButtonDefaults.buttonColors(
+            color = c.secondaryContainer,
+            contentColor = c.onBackground
+        ),
+        insideMargin = PaddingValues(horizontal = 6.dp, vertical = 6.dp)
     ) {
         Icon(
             painterResource(iconRes),
