@@ -198,7 +198,7 @@ class SettingsActivity : AppCompatActivity() {
 
                 if (licenseDialog.value) {
                     MimuxDialog(
-                        title = "开源许可与致谢",
+                        title = "许可协议与致谢",
                         message = licenseText(),
                         confirmText = "确定",
                         onDismiss = { licenseDialog.value = false },
@@ -250,9 +250,9 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /**
-     * 开源许可说明。
+     * 许可说明。
      *
-     * 为什么要有这一项：项目以 GPL-3.0 开源并附加「禁止商用」条款，
+     * 项目以 MITNC-1.1（MIT + No Capture License 1.1）发布，
      * 用户有权在应用内看到这些约束，而不是只能去仓库翻 LICENSE。
      */
     private fun showLicense() {
@@ -260,13 +260,14 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun licenseText(): String =
-        "本软件以 GNU GPL v3 开源，并依 GPLv3 第 7 条附加「禁止盈利」条款：\n\n" +
-            "· 可自由使用、修改、分发；\n" +
-            "· 分发修改版须同样以 GPL-3.0 开源；\n" +
-            "· 禁止付费销售、广告/内购变现、付费服务捆绑等营利行为；\n" +
+        "本软件采用 MIT + No Capture License 1.1（MITNC-1.1）发布：\n\n" +
+            "· 可自由使用、复制、修改、合并、发布、分发、再许可和销售；\n" +
+            "· 分发修改版须随附完整 LICENSE 与版权声明并保留 SPDX 标识；\n" +
+            "· 非排除方可商业使用；LICENSE 第 2 条定义的排除方不获授权；\n" +
+            "· MITNC-1.1 是源码可用许可（非 OSI 开源），NC 指 No Capture，不是 Creative Commons NonCommercial；\n" +
             "· 软件按现状提供，不附带担保。\n\n" +
             "完整条款见仓库根目录 LICENSE 文件。\n" +
-            "商业授权需另行联系作者。\n\n" +
+            "旧版本已按 GPL-3.0 发布的副本继续适用其原许可。\n\n" +
             "—— 致谢 ——\n" +
             "Kotlin · Jetpack Compose · AndroidX · Miuix 官方控件\n" +
             "Gradle / AGP · Android 开源项目（MediaPlayer / MediaStore）\n" +
