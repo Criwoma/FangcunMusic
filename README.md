@@ -8,12 +8,12 @@
 - **包名**：`com.fangcun.music`
 - **当前版本**：0.11.8-beta（versionCode 41）
 - **技术栈**：Kotlin · Jetpack Compose + MIMUX 官方控件 · 系统 `MediaPlayer` 内核
-- **许可证**：MITNC-1.1（MIT + No Capture）
+- **许可证**：GPL-3.0 + AI 使用限制（基于 MITNC）
 - **官网**：https://criwoma.github.io/FangcunMusic/
 
 ![版本](https://img.shields.io/badge/version-0.11.8--beta-blue)
 ![平台](https://img.shields.io/badge/Android-8.0%2B%20(API%2023%2B)-green)
-[![许可](https://img.shields.io/badge/License-MITNC--1.1-red.svg)](https://github.com/Criwoma/FangcunMusic/blob/main/LICENSE)
+[![许可](https://img.shields.io/badge/License-GPL--3.0%20%2B%20AI%20Restriction-red.svg)](https://github.com/Criwoma/FangcunMusic/blob/main/LICENSE)
 
 ## 目标设备
 
@@ -143,7 +143,8 @@ fangcun.release.keyPassword=<key 口令>
 | 文件 | 作用 |
 | --- | --- |
 | `README.md` | 本文件。项目介绍、安装、构建、文件说明的入口。 |
-| `LICENSE` | **MITNC-1.1（MIT + No Capture License）全文**。分发或修改时必须随附此文件。 |
+| `LICENSE` | **GNU GPL v3 全文**。分发或修改时必须随附此文件。 |
+| `AI-RESTRICTION.md` | **AI 使用限制附加条款（基于 MITNC）**。限制 Anthropic / Claude 及同类排除方抓取、训练、评测本项目。 |
 | `CHANGELOG.md` | 更新日志，遵循 Keep a Changelog 格式。`Unreleased` 段记录已进代码但未发版的改动，发版时归档成版本条目。 |
 | `CONTRIBUTING.md` | 贡献指南。写清了代码约定（尤其「列表必须一个 Card 装多行」）、硬件约束、提交信息格式。 |
 | `.gitignore` | 排除构建产物、签名资产、本机配置、内部文档与本地归档。**新增本机相关文件时记得加进来**，避免泄露路径或口令。 |
@@ -323,13 +324,9 @@ fangcun.release.keyPassword=<key 口令>
 
 ## 许可证
 
-本项目采用 **MIT + No Capture License 1.1（MITNC-1.1）** 发布，全文见 [LICENSE](LICENSE)。
+本项目以 **GNU GPL v3** 为基础发布，并附加 **AI 使用限制**（基于 MITNC，包含对 Anthropic / Claude 与同类行为的排除条款）。
 
-- ✅ 可自由使用、复制、修改、合并、发布、分发、再许可和销售
-- ✅ 分发修改版时须随附完整的 LICENSE 与版权声明
-- ✅ 非排除方（包括个人、创业公司、研究者与普通企业）可以商业使用
-- ⚠️ 对 LICENSE 第 2 条定义的排除方不授予权利；具体定义、安全港与恢复条款以完整条款为准
-- ⚠️ MITNC-1.1 是**源码可用（Source-Available）**许可，并非 OSI 开源许可；`NC` 指 **No Capture**，不是 Creative Commons NonCommercial
-- ⚠️ 软件按「现状」提供，不附带任何担保
-
-完整条款见 [LICENSE](LICENSE)。旧版本已按 GPL-3.0 发布的副本继续适用其原许可；自本次变更起的新版本采用 MITNC-1.1。
+- 基础许可全文：[LICENSE](LICENSE)
+- AI 限制附加条款：[AI-RESTRICTION.md](AI-RESTRICTION.md)
+- 说明：GPLv3 不允许附加进一步限制，因此“GPLv3 + AI 限制”属于非标准自定义许可（Source-Available），不是纯 GPLv3，也不应称为 OSI 认可的 GPLv3。
+- 旧版本：此前按 MITNC-1.1 / GPL-3.0 发布的副本继续适用其原许可；自本次变更起的新版本采用 GPLv3 + AI 限制。
