@@ -252,22 +252,22 @@ class SettingsActivity : AppCompatActivity() {
     /**
      * 许可说明。
      *
-     * 项目以 MITNC-1.1（MIT + No Capture License 1.1）发布，
-     * 用户有权在应用内看到这些约束，而不是只能去仓库翻 LICENSE。
+     * 项目以 GNU GPL v3 为基础发布，并附加基于 MITNC 的 AI 使用限制，
+     * 用户有权在应用内看到这些约束，而不是只能去仓库翻 LICENSE 与 AI-RESTRICTION.md。
      */
     private fun showLicense() {
         licenseDialog.value = true
     }
 
     private fun licenseText(): String =
-        "本软件采用 MIT + No Capture License 1.1（MITNC-1.1）发布：\n\n" +
-            "· 可自由使用、复制、修改、合并、发布、分发、再许可和销售；\n" +
-            "· 分发修改版须随附完整 LICENSE 与版权声明并保留 SPDX 标识；\n" +
-            "· 非排除方可商业使用；LICENSE 第 2 条定义的排除方不获授权；\n" +
-            "· MITNC-1.1 是源码可用许可（非 OSI 开源），NC 指 No Capture，不是 Creative Commons NonCommercial；\n" +
-            "· 软件按现状提供，不附带担保。\n\n" +
-            "完整条款见仓库根目录 LICENSE 文件。\n" +
-            "旧版本已按 GPL-3.0 发布的副本继续适用其原许可。\n\n" +
+        "本软件以 GNU GPL v3 为基础发布，并附加 AI 使用限制（基于 MITNC）：\n\n" +
+            "· 可自由使用、修改、分发，须遵守 GNU GPL v3；\n" +
+            "· 禁止 Anthropic PBC 及其关联方、Claude / Claude Code / ClaudeBot 等产品，\n" +
+            "  以及 AI-RESTRICTION.md 定义的排除方抓取、训练、微调、评测、蒸馏或使用本项目；\n" +
+            "· 普通用户可把本项目用于自己的非排除用途；\n" +
+            "· “GPLv3 + AI 限制”为非标准自定义许可，详见仓库 LICENSE 与 AI-RESTRICTION.md。\n\n" +
+            "完整条款见仓库根目录 LICENSE 与 AI-RESTRICTION.md 文件。\n" +
+            "旧版本已按 MITNC-1.1 / GPL-3.0 发布的副本继续适用其原许可。\n\n" +
             "—— 致谢 ——\n" +
             "Kotlin · Jetpack Compose · AndroidX · Miuix 官方控件\n" +
             "Gradle / AGP · Android 开源项目（MediaPlayer / MediaStore）\n" +
