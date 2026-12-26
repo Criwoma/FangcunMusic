@@ -141,8 +141,6 @@ class IpodPlayerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enterAnim()
-        // 0.11.6：设置里切换播放器样式后，播放页立即按新样式重开
-        installStyleReload()
         instance = this
         setContent {
             IpodPlayerScreen(onExit = { finish() })

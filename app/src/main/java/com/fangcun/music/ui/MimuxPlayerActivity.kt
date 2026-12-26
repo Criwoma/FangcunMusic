@@ -84,8 +84,8 @@ import com.fangcun.music.player.PlayMode
 import com.fangcun.music.player.PlaylistManager
 import com.fangcun.music.ui.compose.LyricProgressBar
 import com.fangcun.music.ui.compose.MimuTheme
-import com.fangcun.music.ui.compose.MimuxSpeedSheet
-import com.fangcun.music.ui.compose.MimuxVolumeSheet
+import com.fangcun.music.ui.compose.SpeedSheet
+import com.fangcun.music.ui.compose.VolumeSheet
 import com.fangcun.music.ui.compose.warnIfMuted
 import java.util.Locale
 
@@ -113,8 +113,6 @@ class MimuxPlayerActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enterAnim()
-        // 0.11.6：设置里切换播放器样式后，播放页立即按新样式重开
-        installStyleReload()
         setContent {
             MimuTheme.Wrap {
                 MimuxPlayerScreen(onBack = { finish() })
@@ -678,14 +676,14 @@ private fun MimuxPlayerScreen(onBack: () -> Unit) {
             }
         }
 
-        // ── 音量弹层（0.11.6：MIMUX 样式改用官方 WindowBottomSheet）──
+        // ── 音量弹层（MIMUX Slider，替代系统 SeekBar）──
         if (showVolume) {
-            MimuxVolumeSheet(onDismiss = { showVolume = false })
+            VolumeSheet(onDismiss = { showVolume = false })
         }
 
-        // ── 倍速弹层（0.11.6：MIMUX 样式改用官方 WindowBottomSheet）──
+        // ── 倍速弹层（Compose 版，替代 View 版 SpeedPickerDialog）──
         if (showSpeed) {
-            MimuxSpeedSheet(
+            SpeedSheet(
                 current = kotlin.math.abs(ui.speed),
                 onDismiss = { showSpeed = false },
                 onApply = { target ->

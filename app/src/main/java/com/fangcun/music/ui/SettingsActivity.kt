@@ -108,14 +108,10 @@ class SettingsActivity : AppCompatActivity() {
                     onPlayerStyleChange = { style ->
                         ThemeManager.setPlayerStyle(this, style)
                         playerStyle = style
-                        // 0.11.8：先让栈里的旧播放页关掉自己，再由**前台**的设置页启动新样式播放页。
-                        // 不能让播放页自己重开——它在后台时启动 Activity 会被 Android 8.1 拦截，
-                        // 表现就是「黑屏但音乐还在放」。
-                        val hadPlayer = com.fangcun.music.player.PlayerRouter.activePlayers > 0
-                        com.fangcun.music.player.PlayerRouter.notifyStyleChanged(this)
-                        if (hadPlayer) {
-                            startActivity(com.fangcun.music.player.PlayerRouter.intent(this))
-                        }
+                        // 0.11.9：样式切换只写偏好，不做任何强制刷新。
+                        // 试过「播放页自己重开」与「广播关页 + 设置页重开」两种做法，
+                        // 在手表上都会导致崩溃 / 黑屏，现已全部移除。
+                        // 下次从主界面点进播放页时自然就是新样式。
                         toast(getString(R.string.style_applied, styleName(style)))
                     },
                     sleepMinutes = sleepMinutes,
@@ -198,7 +194,7 @@ class SettingsActivity : AppCompatActivity() {
 
                 if (licenseDialog.value) {
                     MimuxDialog(
-                        title = "许可协议与致谢",
+                        title = "开源许可与致谢",
                         message = licenseText(),
                         confirmText = "确定",
                         onDismiss = { licenseDialog.value = false },
@@ -250,24 +246,23 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     /**
-     * 许可说明。
+     * 开源许可说明。
      *
-     * 项目以 GNU GPL v3 为基础发布，并附加基于 MITNC 的 AI 使用限制，
-     * 用户有权在应用内看到这些约束，而不是只能去仓库翻 LICENSE 与 AI-RESTRICTION.md。
+     * 为什么要有这一项：项目以 GPL-3.0 开源并附加「禁止商用」条款，
+     * 用户有权在应用内看到这些约束，而不是只能去仓库翻 LICENSE。
      */
     private fun showLicense() {
         licenseDialog.value = true
     }
 
     private fun licenseText(): String =
-        "本软件以 GNU GPL v3 为基础发布，并附加 AI 使用限制（基于 MITNC）：\n\n" +
-            "· 可自由使用、修改、分发，须遵守 GNU GPL v3；\n" +
-            "· 禁止 Anthropic PBC 及其关联方、Claude / Claude Code / ClaudeBot 等产品，\n" +
-            "  以及 AI-RESTRICTION.md 定义的排除方抓取、训练、微调、评测、蒸馏或使用本项目；\n" +
-            "· 普通用户可把本项目用于自己的非排除用途；\n" +
-            "· “GPLv3 + AI 限制”为非标准自定义许可，详见仓库 LICENSE 与 AI-RESTRICTION.md。\n\n" +
-            "完整条款见仓库根目录 LICENSE 与 AI-RESTRICTION.md 文件。\n" +
-            "旧版本已按 MITNC-1.1 / GPL-3.0 发布的副本继续适用其原许可。\n\n" +
+        "本软件以 GNU GPL v3 开源，并依 GPLv3 第 7 条附加「禁止盈利」条款：\n\n" +
+            "· 可自由使用、修改、分发；\n" +
+            "· 分发修改版须同样以 GPL-3.0 开源；\n" +
+            "· 禁止付费销售、广告/内购变现、付费服务捆绑等营利行为；\n" +
+            "· 软件按现状提供，不附带担保。\n\n" +
+            "完整条款见仓库根目录 LICENSE 文件。\n" +
+            "商业授权需另行联系作者。\n\n" +
             "—— 致谢 ——\n" +
             "Kotlin · Jetpack Compose · AndroidX · Miuix 官方控件\n" +
             "Gradle / AGP · Android 开源项目（MediaPlayer / MediaStore）\n" +

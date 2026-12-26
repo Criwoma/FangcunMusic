@@ -32,7 +32,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.extra.WindowBottomSheet
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -78,30 +77,11 @@ fun SpeedSheet(
 }
 
 /**
- * MIMUX 样式：官方 [WindowBottomSheet] 宿主（0.11.6）。
- * 窗口级实现，不依赖 Scaffold 的 MiuixPopupHost，播放页可以直接用。
+ * 0.11.9：曾加过 miuix 官方 WindowBottomSheet 版本（MimuxSpeedSheet），
+ * 但窗口级实现在 Android 8.1 手表上会崩溃，已移除，统一用经典弹层。
  */
-@Composable
-fun MimuxSpeedSheet(
-    current: Float,
-    onDismiss: () -> Unit,
-    onApply: (Float) -> Unit
-) {
-    WindowBottomSheet(
-        show = true,
-        title = stringResource(R.string.speed_title),
-        onDismissRequest = onDismiss
-    ) {
-        SpeedSheetBody(
-            current = current,
-            onDismiss = onDismiss,
-            onApply = onApply,
-            inSheet = true
-        )
-    }
-}
 
-/** 弹层内容（不含开窗）：经典弹层与官方底部面板共用 */
+/** 弹层内容（不含开窗） */
 @Composable
 fun SpeedSheetBody(
     current: Float,

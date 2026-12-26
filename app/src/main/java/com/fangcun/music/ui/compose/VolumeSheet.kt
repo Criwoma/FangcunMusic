@@ -33,7 +33,6 @@ import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Slider
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
-import top.yukonga.miuix.kmp.extra.WindowBottomSheet
 
 /**
  * 应用音量弹层。
@@ -46,6 +45,7 @@ import top.yukonga.miuix.kmp.extra.WindowBottomSheet
  * 滑杆是应用音量（0–100，叠加在系统音量之上），按设置里的「细度」吸附；
  * 拖动即落盘并下发 [MusicService.ACTION_SET_VOLUME]，「完成」只负责关窗。
  */
+/** 经典居中弹层（MIMUX / iPod / Cover Flow 样式共用） */
 @Composable
 fun VolumeSheet(onDismiss: () -> Unit) {
     Dialog(
@@ -53,18 +53,6 @@ fun VolumeSheet(onDismiss: () -> Unit) {
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         VolumeSheetBody(onDismiss = onDismiss, inSheet = false)
-    }
-}
-
-/** MIMUX 样式：官方 WindowBottomSheet 宿主 */
-@Composable
-fun MimuxVolumeSheet(onDismiss: () -> Unit) {
-    WindowBottomSheet(
-        show = true,
-        title = stringResource(R.string.volume_dialog_title),
-        onDismissRequest = onDismiss
-    ) {
-        VolumeSheetBody(onDismiss = onDismiss, inSheet = true)
     }
 }
 

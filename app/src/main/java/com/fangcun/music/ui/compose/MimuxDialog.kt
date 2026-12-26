@@ -1,5 +1,6 @@
 package com.fangcun.music.ui.compose
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -17,25 +19,29 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.basic.TextField
-import top.yukonga.miuix.kmp.extra.WindowDialog
 
 /**
- * 通用对话框（0.11.6 起改为 miuix 官方 [WindowDialog]）。
+ * 通用 MIMUX 对话框（0.11.9 回退版）。
  *
- * 为什么之前不用官方 SuperDialog：播放页/列表页没有 miuix Scaffold，
- * 缺少 MiuixPopupHost，SuperDialog 不会显示。0.8.8 提供了窗口级的
- * [WindowDialog]，不依赖 Scaffold，所以这里可以直接换成官方控件，
- * 标题排版、圆角、遮罩与进出场动画都由 miuix 统一处理。
+ * ★ 0.11.6 曾换成 miuix 官方 WindowDialog，但它和 WindowDropdown / WindowBottomSheet 同属
+ *   窗口级实现，在 Android 8.1 手表上会崩溃（样式下拉已确认）。为保证稳定，
+ *   这里回到「Compose Dialog 开窗 + miuix 官方控件」的自绘方案：
+ *   卡片、圆角、标题与按钮全部用 miuix 官方控件与 [MimuTheme] 配色，
+ *   只是宿主窗口用 Compose 原生 Dialog，而不是 miuix 的窗口级实现。
  *
- * @param message 正文；过长时在弹层内滚动，不会把按钮挤出屏幕
+ * @param message 正文；过长时在卡片内滚动，不会把按钮挤出屏幕
  * @param dismissText 取消按钮文案；传 null 表示只有一个确认按钮
  */
 @Composable
@@ -47,13 +53,27 @@ fun MimuxDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    WindowDialog(
-        show = true,
-        title = title,
-        onDismissRequest = onDismiss
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(MimuTheme.CardSurface)
+                .padding(horizontal = 18.dp, vertical = 16.dp)
+        ) {
+            Text(
+                text = title,
+                modifier = Modifier.fillMaxWidth(),
+                style = MimuTheme.body(16.sp, MimuTheme.TextPrimary),
+                textAlign = TextAlign.Center
+            )
+
             if (message.isNotBlank()) {
+                Spacer(Modifier.height(8.dp))
                 Text(
                     text = message,
                     modifier = Modifier
@@ -97,7 +117,7 @@ data class MimuxMenuItem(
 )
 
 /**
- * MIMUX 操作菜单（0.11.6：官方 [WindowDialog] + 官方 [BasicComponent] 行）。
+ * MIMUX 操作菜单：Compose Dialog 开窗 + miuix 官方 [BasicComponent] 行。
  * 点任意一项或「取消」关闭，具体业务逻辑由 [MimuxMenuItem.onClick] 负责。
  */
 @Composable
@@ -106,12 +126,26 @@ fun MimuxMenuDialog(
     items: List<MimuxMenuItem>,
     onDismiss: () -> Unit
 ) {
-    WindowDialog(
-        show = true,
-        title = title,
-        onDismissRequest = onDismiss
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(MimuTheme.CardSurface)
+                .padding(horizontal = 14.dp, vertical = 14.dp)
+        ) {
+            Text(
+                text = title,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 6.dp),
+                style = MimuTheme.body(15.sp, MimuTheme.TextPrimary),
+                textAlign = TextAlign.Center
+            )
             items.forEach { item ->
                 BasicComponent(
                     modifier = Modifier.fillMaxWidth(),
@@ -142,7 +176,7 @@ fun MimuxMenuDialog(
 }
 
 /**
- * 单行输入对话框（歌单改名等），0.11.6 起改为官方 [WindowDialog]。
+ * 单行输入对话框（歌单改名等）。
  *
  * @param errorText 校验失败时的红字提示；由调用方在 onConfirm 里设置，弹层保持打开
  * @param onValueChange 每次输入回调，方便调用方同步自己的状态（如 renameText）
@@ -164,13 +198,31 @@ fun MimuxInputDialog(
     // 若把 initial 当 key，输入框状态会被重建，光标会跳。
     var value by remember { mutableStateOf(initial) }
 
-    WindowDialog(
-        show = true,
-        title = title,
-        summary = message.takeIf { it.isNotBlank() },
-        onDismissRequest = onDismiss
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Column(Modifier.fillMaxWidth()) {
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .clip(RoundedCornerShape(22.dp))
+                .background(MimuTheme.CardSurface)
+                .padding(horizontal = 18.dp, vertical = 16.dp)
+        ) {
+            Text(
+                text = title,
+                modifier = Modifier.fillMaxWidth(),
+                style = MimuTheme.body(16.sp, MimuTheme.TextPrimary),
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = message,
+                modifier = Modifier.fillMaxWidth(),
+                style = MimuTheme.body(11.sp, MimuTheme.TextSecondary)
+            )
+            Spacer(Modifier.height(8.dp))
             TextField(
                 value = value,
                 onValueChange = {
